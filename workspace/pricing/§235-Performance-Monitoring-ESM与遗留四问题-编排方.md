@@ -2201,3 +2201,43 @@ typecheck RC=0；`eslint --no-fix`（只读）我改动的 5 文件 **0 error 0 
 | develop（本地 / Gitee / GitHub） | `2929cba94816070d2d269aee099c0e90a4ba79b3`（三端一致） |
 | release（Gitee / GitHub） | `1e94c2ce4c4cfa6274cda2534564e8e45f8560a1`（**未动**） |
 
+#### 13.36.7 ⚠️ GitHub CI 红灯：**基础设施失败，不是代码红灯**（2026-11-17 14:0x）
+
+推送 `2929cba9` 后，CI `44027741327` 与 Performance `44027741296` **全部 failure**。
+按流程先归因，**结论：runner 从未被分配，与代码无关**。
+
+| 证据 | 值 |
+|---|---|
+| 所有 job `started_at → completed_at` | **2–3 秒** |
+| job `runner_name` | **空字符串** ⇒ 从未分配 runner |
+| `billable.UBUNTU.total_ms` / 每个 job `duration_ms` | **0**（零计费时长） |
+| `run_duration_ms` | 3000（只有调度开销，无实际执行） |
+| job `steps` | **空数组** ⇒ 没有任何 step 被执行 |
+| check-run `output.title` / `output.summary` | 全部 **null** |
+| `gh run rerun --failed`（attempt 2） | **同样 3 秒失败** ⇒ 不可复现于代码 |
+| GitHub 状态页 Actions 组件 | **operational**（排除平台级故障） |
+| 同一时段 `fe57e1fe` 的定时 Performance run `43838559668` | **同样 3 秒失败**（11-15 那次还成功） |
+
+**排查边界**：账户 Actions 额度/账单需 `user` scope 才能查，当前 gh token 只有
+`gist, read:org, repo, workflow` ⇒ `gh api users/.../settings/billing/actions` 返回 404
+（提示 `needs the "user" scope`）⇒ **该步只能由用户本人**在
+GitHub → Settings → Billing and licensing → Actions 侧查看（额度用尽 / 付款失败 / 私有仓库分钟数上限）。
+
+**编排方不能凭红灯改代码**，故改用**本地 CI 等价命令**独立判定代码状态
+（干净 worktree + `2929cba9` + 清除 `PYTHONPATH`/`VIRTUAL_ENV`）：
+
+| CI job | 等价命令（本地实跑） | 结果 |
+|---|---|---|
+| Backend · pytest | `pytest -q --tb=short -m 'not external'` | **1459 passed / 6 skipped / 2 xfailed** |
+| PostgreSQL · Alembic | `alembic heads` + `alembic upgrade head`（sqlite 临时库） | 单 head `geo_ai_visibility_p0_v1`，upgrade **RC=0** |
+| Frontend · quality and build | `vue-tsc --noEmit` | **RC=0** |
+| Frontend · unit | `npm test` | **31 files / 331 passed / 3 skipped** |
+| Frontend · lint | `eslint src --ext .vue,.ts,.js`（CI 只读命令，无 `--fix`） | **0 errors**（15983 warnings 为存量），RC=0 |
+| Frontend · build | `npm run build` | **RC=0** |
+
+⇒ **代码侧全绿**；红灯 100% 归因于 GitHub 账户侧 runner 分配（额度/账单）。
+
+⚠️ **判据教训**：CI 红灯**不等于**代码红灯。判别顺序必须是
+① job 耗时（秒级 = 未执行）→ ② `runner_name` 是否为空 → ③ `duration_ms` 是否为 0
+→ ④ 有无 logs/annotations → ⑤ 再谈代码。**跳过这四步就改代码 = 拿基础设施故障背代码锅。**
+
