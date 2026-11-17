@@ -229,6 +229,59 @@ describe("AITrendChart · comparison 五态", () => {
     expect(emptyArea).not.toContain("%");
   });
 
+  it("数据点按完成率渲染：<90% 空心（透明底+描边），≥90% 实心", () => {
+    // 判据来自渲染层 option.series[].data[].itemStyle，而非源码字符串匹配
+    const wrapper = shallowMount(AITrendChart, {
+      props: { trend: makeTrend({}), days: 7 },
+      global: { stubs: pageStubs },
+    });
+    const chart = wrapper.findComponent({ name: "VChart" });
+    expect(chart.exists()).toBe(true);
+    const option = chart.props("option") as any;
+    const series = option.series ?? [];
+    expect(series.length).toBeGreaterThan(0);
+    const mention = series.find((s: any) =>
+      String(s.name ?? "").includes("提及"),
+    );
+    expect(mention).toBeTruthy();
+    const pts = mention.data ?? [];
+    // makeTrend 的 run1 = 10/10 (100%) → 实心；run2 = 9/10 (90%) → 实心（恰在门禁上）
+    expect(pts.length).toBe(2);
+    expect(pts[0].itemStyle.color).not.toBe("transparent");
+    expect(pts[0].itemStyle.color).toBeTruthy();
+    expect(pts[1].itemStyle.color).not.toBe("transparent");
+    // 低于 90% 的点必须空心
+    const lowTrend = makeTrend({
+      runs: [
+        {
+          run_id: 9,
+          created_at: "2026-11-12T09:00:00Z",
+          mention_rate: 60,
+          citation_rate: 30,
+          coverage: {
+            runs: 1,
+            expected: 10,
+            answered: 8,
+            no_answer: 0,
+            failed: 2,
+          },
+        },
+      ],
+    });
+    const w2 = shallowMount(AITrendChart, {
+      props: { trend: lowTrend, days: 7 },
+      global: { stubs: pageStubs },
+    });
+    const opt2 = w2.findComponent({ name: "VChart" }).props("option") as any;
+    const m2 = (opt2.series ?? []).find((s: any) =>
+      String(s.name ?? "").includes("提及"),
+    );
+    const p2 = (m2?.data ?? [])[0];
+    expect(p2.itemStyle.color).toBe("transparent");
+    expect(p2.itemStyle.borderColor).toBeTruthy();
+    expect(p2.itemStyle.borderWidth).toBeGreaterThan(0);
+  });
+
   it("图例包含空心点 = 完成率低于 90% 门禁说明", () => {
     const wrapper = shallowMount(AITrendChart, {
       props: { trend: makeTrend({}), days: 7 },
