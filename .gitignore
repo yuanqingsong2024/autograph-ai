@@ -150,3 +150,6 @@ frontend/performance-reports/
 # 本地 agent worktree 与参考镜像（MIT, every-app/open-seo）—— 禁止入库
 .worktrees/
 workspace/openseo-reference/
+
+# 线上测试版 compose 环境变量（含真实 JWT 密钥与数据库口令，禁止入库）
+deploy/docker/.env.test

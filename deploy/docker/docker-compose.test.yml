@@ -1,0 +1,169 @@
+# Autograph AI · 线上测试版 Docker Compose
+#
+# 目标：本机 Docker 起一套完整的 Autograph（PostgreSQL + Redis + 后端 + 前端网关），
+#       通过 cloudflared 隧道以固定域名对外暴露，作为线上测试版。
+#
+# 关键设计（与生产/本地开发的差异，都是有意为之）：
+#
+#   1. ENVIRONMENT=production
+#      后端在 production 模式下【不会】执行 create_all，而是在启动时调用
+#      validate_production_migrations() 校验 alembic_version。
+#      ⇒ 必须由 migrate 服务先跑 `alembic upgrade head`，否则启动直接失败。
+#      这正是防止「90 张表但无 alembic_version」半迁移假绿库的机制。
+#
+#   2. 独立的 pg 服务（不复用本机已有的 autograph-pg 容器）
+#      本机 autograph-pg 是 create_all 形态的旧库（90 表 / 无 alembic_version / users 空），
+#      不能直接用；这里起一个干净的新实例，数据卷独立，便于随时重建。
+#
+#   3. migrate 是一次性服务
+#      `alembic upgrade head` 由独立容器执行，跑完退出；backend 依赖它成功完成。
+#      避免多副本同时抢跑迁移。
+#
+#   4. 前端 nginx 反代 /api → backend ⇒ 前后端同源，不需要跨域白名单。
+#
+# 用法：
+#   docker --context orbstack compose -f deploy/docker/docker-compose.test.yml up -d --build
+#   迁移重建（清库重来）：
+#   docker --context orbstack compose -f deploy/docker/docker-compose.test.yml down -v
+#        && docker --context orbstack compose -f deploy/docker/docker-compose.test.yml up -d --build
+
+name: autograph-test
+
+services:
+  # ------------------------------------------------------------------
+  # PostgreSQL：干净的新实例
+  # ------------------------------------------------------------------
+  pg:
+    image: postgres:16-alpine
+    container_name: autograph-test-pg
+    environment:
+      POSTGRES_USER: ${PG_USER:-autograph}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-autograph_test_pw}
+      POSTGRES_DB: ${PG_DB:-autograph}
+    ports:
+      # 宿主机端口 5434，避开本机已在用的 autograph-pg(5433)
+      - "5434:5432"
+    volumes:
+      - autograph_test_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-autograph} -d ${PG_DB:-autograph}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - autograph-test-net
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # Redis：配额引擎
+  # ------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: autograph-test-redis
+    ports:
+      # 宿主机 8480 —— 避开本机已在使用的 autograph-redis(8479)
+      - "8480:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - autograph_test_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - autograph-test-net
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # migrate：一次性执行 alembic upgrade head
+  # ------------------------------------------------------------------
+  migrate:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.backend
+    container_name: autograph-test-migrate
+    environment:
+      ENVIRONMENT: production
+      DATABASE_TYPE: postgresql
+      DATABASE_URL: postgresql://${PG_USER:-autograph}:${PG_PASSWORD:-autograph_test_pw}@pg:5432/${PG_DB:-autograph}
+      REDIS_ENABLE: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY 必须显式提供（生产模式要求 >=32 字符）}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://autograph.storyfactory.dpdns.org}
+    depends_on:
+      pg:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+    working_dir: /app/backend
+    networks:
+      - autograph-test-net
+    restart: "no"
+
+  # ------------------------------------------------------------------
+  # backend：FastAPI
+  # ------------------------------------------------------------------
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.backend
+    container_name: autograph-test-backend
+    environment:
+      ENVIRONMENT: production
+      DATABASE_TYPE: postgresql
+      DATABASE_URL: postgresql://${PG_USER:-autograph}:${PG_PASSWORD:-autograph_test_pw}@pg:5432/${PG_DB:-autograph}
+      REDIS_ENABLE: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY 必须显式提供（生产模式要求 >=32 字符）}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://autograph.storyfactory.dpdns.org}
+      # MinIO 不在本次范围内；显式关闭以走优雅降级（不因缺对象存储而启动失败）
+      MINIO_ENABLED: "false"
+      # 调度器在测试版关闭，避免后台任务反复打外部 API
+      SKIP_SCHEDULER: "true"
+    depends_on:
+      pg:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "8488:8488"
+    networks:
+      - autograph-test-net
+    restart: unless-stopped
+
+  # ------------------------------------------------------------------
+  # frontend：nginx 托管 SPA + 反代 /api
+  # ------------------------------------------------------------------
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.frontend
+      args:
+        # 留空 => 前端用相对路径 /api/v1，由 nginx 同源反代
+        VITE_API_BASE_URL: ""
+    container_name: autograph-test-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # 宿主机 9290：cloudflared 隧道指向这个端口
+      - "9290:80"
+    networks:
+      - autograph-test-net
+    restart: unless-stopped
+
+volumes:
+  autograph_test_pgdata:
+    driver: local
+  autograph_test_redisdata:
+    driver: local
+
+networks:
+  autograph-test-net:
+    driver: bridge
+    name: autograph-test-net

@@ -1,0 +1,74 @@
+# Autograph AI · Docker 构建上下文排除规则
+#
+# ⛔ 安全红线：本文件是防止「真实凭据被打进镜像」的最后一道闸门。
+#    backend/.env 与 backend/.env.production 含真实凭据（JWT 密钥、数据库口令、
+#    第三方 API Key），一旦进入镜像层就等于公开分发（镜像层不可删除，只能重建）。
+#    ⇒ 必须排除。容器内的配置一律通过 compose 的 environment 注入。
+
+# ---- 凭据与本地配置（绝对不能进镜像）----
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
+*.pem
+*.key
+!**/cert.pem
+
+# ---- Python 虚拟环境与缓存 ----
+**/venv
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+
+# ---- node ----
+**/node_modules
+**/.npm
+**/.vite
+**/dist
+**/.output
+**/.cache
+
+# ---- 版本控制与 IDE ----
+.git
+.gitignore
+.github
+.idea
+.vscode
+*.swp
+.DS_Store
+
+# ---- 本地数据与产物 ----
+database/
+**/logs/
+*.log
+# ⚠️ Docker 的 `*.db` 只匹配【根层级】，不会命中 backend/autograph.db 等子目录文件。
+#    本地 SQLite 库可能含真实用户数据 ⇒ 必须用 ** 形式覆盖任意层级。
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/.coverage
+**/artifacts/
+**/coverage/
+**/.pytest_cache/
+
+# ---- 文档（排除顶层文档，但【不得】排除后端运行时需要的 .md）----
+# ⚠️ backend/vendor/aaron-marketing-skills-v20.2.0/**/SKILL.md 与 references/*.md
+#    是 CORE-EEAT 审计的 fail-closed 必需文件
+#    （backend/services/core_eeat_audit_service.py 的 REQUIRED_VENDOR_FILES），
+#    排除它们会让审计运行时不可用（CoreEeaTRuntimeUnavailable）。
+#    ⇒ 只排除仓库顶层 docs/ 与 workspace/，不排除任何 backend 内的 .md。
+docs/
+
+# ---- CI / 部署配置（镜像内不需要）----
+railway.json
+vercel.json
+deploy.bat
+deploy.sh
+Procfile

@@ -1,0 +1,234 @@
+# Autograph AI · 线上测试版部署指南
+
+本机 Docker 起一套完整 Autograph（PostgreSQL + Redis + 后端 + 前端网关），
+通过 Cloudflare 隧道以固定域名对外暴露，作为**线上测试版**。
+
+---
+
+## 0. 现状摘要（取数时刻 2026-11-19 +0800）
+
+| 项 | 值 |
+|---|---|
+| 容器运行时 | **OrbStack 2.2.5**（`/usr/local/bin/docker` 指向 OrbStack 的 xbin） |
+| Docker context | 默认是 `desktop-linux`（Docker.app 是空壳 ⇒ socket 无响应 ⇒ 命令挂起）<br>⇒ **必须显式 `--context orbstack`** |
+| Compose | v2.39.2 |
+| 隧道 | `cloudflared` + `soloforge` 隧道（`~/.cloudflared/config.yml`），**已在运行** |
+| 域名 | `autograph.storyfactory.dpdns.org`（DNS CNAME 已创建并生效） |
+| 宿主机端口 | 前端网关 `9290`、后端 `8488`、PG `5434`、Redis `8479` |
+
+---
+
+## 1. 一次性准备
+
+### 1.1 生成凭据文件
+
+```bash
+cd /Volumes/software/new-code/autograph.ai
+cp deploy/docker/.env.test.example deploy/docker/.env.test
+```
+
+编辑 `deploy/docker/.env.test`，至少设置：
+
+| 变量 | 说明 |
+|---|---|
+| `JWT_SECRET_KEY` | **必填**，生产模式要求 ≥32 字符<br>`python -c "import secrets;print(secrets.token_urlsafe(48))"` |
+| `PG_PASSWORD` | PostgreSQL 口令 |
+| `ALLOWED_ORIGINS` | `https://autograph.storyfactory.dpdns.org` |
+
+> `deploy/docker/.env.test` 已加入 `.gitignore`，且被 `.dockerignore` 排除 ⇒ 不会入库、不会进镜像。
+
+### 1.2 确认容器运行时可用
+
+```bash
+docker --context orbstack ps
+docker --context orbstack compose version
+```
+
+---
+
+## 2. 构建与启动
+
+```bash
+cd /Volumes/software/new-code/autograph.ai
+
+# 构建两个镜像
+docker --context orbstack compose -f deploy/docker/docker-compose.test.yml \
+  --env-file deploy/docker/.env.test build
+
+# 起服务（pg / redis 会先 healthy，migrate 跑一次 alembic upgrade head，backend 再起）
+docker --context orbstack compose -f deploy/docker/docker-compose.test.yml \
+  --env-file deploy/docker/.env.test up -d
+```
+
+### 2.1 验收：容器状态
+
+```bash
+docker --context orbstack compose -f deploy/docker/docker-compose.test.yml \
+  --env-file deploy/docker/.env.test ps
+```
+
+期望：`pg` / `redis` / `backend` / `frontend` 均 `Up (healthy)`，`migrate` 为 `Exited (0)`。
+
+### 2.2 验收：迁移真的执行了（不是 create_all 假绿）
+
+```bash
+docker --context orbstack exec autograph-test-pg psql -U autograph -d autograph \
+  -tAc "select version_num from alembic_version"
+```
+
+期望输出：`geo_ai_visibility_p0_v1`
+
+```bash
+docker --context orbstack exec autograph-test-pg psql -U autograph -d autograph \
+  -tAc "select count(*) from information_schema.tables where table_schema='public'"
+```
+
+⚠️ **判读**：必须同时满足「`alembic_version` 存在且为 head」+「表数 > 100」。
+只看到表多而 `alembic_version` 不存在 ⇒ 是 `create_all` 半迁移假绿库，**不可信**。
+
+### 2.3 验收：HTTP
+
+```bash
+curl -fsS http://127.0.0.1:8488/api/health
+curl -fsSI http://127.0.0.1:9290/ | head -1
+```
+
+### 2.4 创建测试账号
+
+```bash
+docker --context orbstack exec -e SEED_USERNAME=testadmin \
+  -e SEED_PASSWORD='<你的密码>' \
+  autograph-test-backend python -m scripts.seed_test_user
+```
+
+脚本 `scripts/seed_test_user.py`：幂等、bcrypt 哈希（与 `backend/routers/auth.py` 同算法）、
+凭据只从环境变量读取（不硬编码）。
+
+---
+
+## 3. 隧道与固定域名
+
+### 3.1 DNS 记录（已完成）
+
+```bash
+cloudflared tunnel route dns --overwrite-dns soloforge autograph.storyfactory.dpdns.org
+```
+
+DNS CNAME 指向 soloforge 隧道 ⇒ 解析到 Cloudflare 代理 IP。
+
+### 3.2 ingress 路由
+
+`~/.cloudflared/config.yml` 的 `ingress` 段需含一条（已写入）：
+
+```yaml
+  - hostname: autograph.storyfactory.dpdns.org
+    service: http://127.0.0.1:9290
+```
+
+> 改动前已备份为 `~/.cloudflared/config.yml.bak.<时间戳>`。
+> ⚠️ 改完需**重启 cloudflared 隧道进程**才生效（ingress 在启动时读取）。
+
+### 3.3 隧道重启
+
+先确认当前 cloudflared 进程怎么起的（可能是 launchd / 后台脚本）：
+
+```bash
+ps aux | grep '[c]loudflared'
+```
+
+按原方式重启即可（若不确定，先 `kill` 再手工起）：
+
+```bash
+cloudflared tunnel run soloforge
+```
+
+### 3.4 验收
+
+```bash
+curl -fsSI https://autograph.storyfactory.dpdns.org/ | head -1
+curl -fsS https://autograph.storyfactory.dpdns.org/api/health
+```
+
+浏览器打开 <https://autograph.storyfactory.dpdns.org>，用测试账号登录。
+
+---
+
+## 4. 重建（清库重来）
+
+```bash
+docker --context orbstack compose -f deploy/docker/docker-compose.test.yml \
+  --env-file deploy/docker/.env.test down -v
+docker --context orbstack compose -f deploy/docker/docker-compose.test.yml \
+  --env-file deploy/docker/.env.test up -d --build
+```
+
+`-v` 会删除 `autograph_test_pgdata` / `autograph_test_redisdata` 卷 ⇒ 数据全清。
+
+---
+
+## 5. 排查手册
+
+### 5.1 `docker` 命令挂起（无响应）
+
+**症状**：`docker --version` 一直不返回。
+**原因**：context 是 `desktop-linux`，但 `Docker.app` 只是空壳目录（无 daemon）。
+**处置**：加 `--context orbstack`。
+
+### 5.2 构建时 apt / pip / npm 拉不动
+
+**症状**：`Unable to locate package curl` / `npm error ERESOLVE` / pip 超时。
+**原因**：容器内直连 `deb.debian.org` / `pypi.org` / `registry.npmjs.org` 会被**宿主代理的
+fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应出口。
+**处置**：Dockerfile 已显式指定国内镜像源：
+
+| 用途 | 源 | 可覆盖的 build-arg |
+|---|---|---|
+| apt | `mirrors.aliyun.com/debian` | `APT_MIRROR` / `APT_SECURITY_MIRROR` |
+| pip | `mirrors.aliyun.com/pypi/simple/` | `PIP_INDEX_URL` |
+| npm | `registry.npmmirror.com` | `NPM_REGISTRY` |
+
+境外构建环境用 `--build-arg` 覆盖回官方源即可。
+
+### 5.3 前端容器 `npm ci` 报 ERESOLVE
+
+**原因**：`frontend/.npmrc` 里有 `legacy-peer-deps=true`，但 Dockerfile 若漏 COPY 该文件，
+容器内 npm 就会因 peer 冲突失败（而本机 npm ci 因读到该文件所以成功）。
+**处置**：Dockerfile 已 `COPY frontend/.npmrc`；勿删。
+
+### 5.4 后端启动报 `CoreEeaTRuntimeUnavailable`
+
+**原因**：`backend/vendor/aaron-marketing-skills-v20.2.0/**/SKILL.md` 与 `references/*.md`
+是 CORE-EEAT 审计的 fail-closed 必需文件，被 `.dockerignore` 排除。
+**处置**：`.dockerignore` **不得**排除 backend 内的 `.md`。
+
+### 5.5 后端启动报 pricing 相关异常
+
+**原因**：`pricing.json` 缺失或解析失败 ⇒ 后端 fail-fast 抛错终止启动（这是有意的）。
+**处置**：确认镜像里有 `/app/pricing.json`（Dockerfile 已 COPY）。
+
+### 5.6 端口冲突
+
+| 服务 | 宿主机端口 | 冲突对象 |
+|---|---|---|
+| 前端网关 | 9290 | — |
+| 后端 | 8488 | 本机开发后端也在 8488 ⇒ 先停本机开发服务 |
+| PostgreSQL | 5434 | 本机 `autograph-pg` 用 5433 |
+| Redis | 8480 | 本机 `autograph-redis` 已占 8479 ⇒ 本方案改用 8480 |
+
+---
+
+## 6. 与生产环境的关系
+
+本方案**不是**生产部署。差异：
+
+| 维度 | 线上测试版（本方案） | 生产（Railway） |
+|---|---|---|
+| 数据库 | 本机 Docker PG（新建干净库） | Railway PostgreSQL |
+| 后端 | 容器内 uvicorn | Railway（nixpacks） |
+| 前端 | 容器内 nginx | Vercel（`frontend/vercel.json`） |
+| 域名 | `autograph.storyfactory.dpdns.org`（Cloudflare 隧道） | 待定（`vercel.json` 仍是占位符 Railway 域名） |
+| 数据 | 空库 + 种子账号 | 真实用户数据 |
+
+⚠️ 本机 PG 库里**没有**真实用户数据；线上测试版看到的是空数据视图。
+⚠️ 新迁移 `geo_ai_visibility_p0_v1` 是否已在**真实生产库**执行仍未确认
+（需 Railway 部署日志 + 生产五值）。

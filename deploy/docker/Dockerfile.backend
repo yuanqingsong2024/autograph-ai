@@ -1,0 +1,102 @@
+# Autograph AI · 后端运行镜像（线上测试版）
+#
+# 用途：把 FastAPI 后端打包为可复现的运行镜像，供 docker-compose.test.yml 使用。
+#
+# 设计要点：
+#   1. 依赖层与代码层分离 —— requirements 变更才重建依赖层，日常改代码不重装依赖。
+#   2. 不安装 requirements-optional.txt（playwright 等）：线上测试版不需要浏览器自动化发布器，
+#      装它会引入 Chromium 系统依赖，显著拉大镜像且与本次目标无关。
+#   3. 非 root 用户运行：镜像内不保留 root 写权限。
+#   4. 迁移不在镜像内自动执行 —— 由 compose 用一次性 migrate 服务跑 `alembic upgrade head`，
+#      避免多副本同时抢跑迁移（与 Railway releaseCommand 的职责分离思路一致）。
+#   5. apt / pip 走国内镜像源：容器内直连 deb.debian.org 与 pypi.org 会被宿主代理的
+#      fake-IP DNS 污染（解析到 198.18.x.x 但无对应出口）⇒ 必须显式指定可达源。
+#      源地址可用 build-arg 覆盖以适应境外构建环境。
+
+FROM python:3.12-slim
+
+# ---- 国内镜像源（可覆盖）----
+ARG APT_MIRROR="https://mirrors.aliyun.com/debian"
+ARG APT_SECURITY_MIRROR="https://mirrors.aliyun.com/debian-security"
+ARG PIP_INDEX_URL="https://mirrors.aliyun.com/pypi/simple/"
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    TZ=Asia/Shanghai \
+    PIP_INDEX_URL=${PIP_INDEX_URL} \
+    PIP_TRUSTED_HOST=mirrors.aliyun.com
+
+# 切换 apt 源到国内镜像（必须在 apt-get update 之前）
+RUN set -eux; \
+    if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|https\\?://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; \
+                s|https\\?://deb.debian.org/debian|${APT_MIRROR}|g; \
+                s|https\\?://security.debian.org/debian-security|${APT_SECURITY_MIRROR}|g" \
+            /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    if [ -f /etc/apt/sources.list ]; then \
+        sed -i "s|https\\?://deb.debian.org/debian-security|${APT_SECURITY_MIRROR}|g; \
+                s|https\\?://deb.debian.org/debian|${APT_MIRROR}|g; \
+                s|https\\?://security.debian.org/debian-security|${APT_SECURITY_MIRROR}|g" \
+            /etc/apt/sources.list; \
+    fi; \
+    cat /etc/apt/sources.list.d/debian.sources 2>/dev/null || cat /etc/apt/sources.list
+
+# curl 用于容器健康检查；libpq5 是 psycopg2 的运行时依赖。
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends curl libpq5; \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# ---- 依赖层（仅 requirements 变化时重建）----
+#
+# ⚠️ backend/requirements.txt 含本地可编辑依赖 `-e ../autograph-content-sdk`
+#    （仓库内的独立包，pyproject.toml 定义）⇒ 必须先把该目录 COPY 到
+#    /app/autograph-content-sdk，否则 pip install 报
+#    "not a valid editable requirement"。该包是后端 Content SDK 能力的依赖，
+#    不是可选组件。
+COPY autograph-content-sdk/ ./autograph-content-sdk/
+COPY backend/requirements.txt ./backend/requirements.txt
+# ⚠️ 必须在 /app/backend 目录执行 pip install：
+#    requirements.txt 里的 `-e ../autograph-content-sdk` 是【相对路径】，
+#    pip 以当前工作目录为基准解析 ⇒ 在 /app 下执行会解析成 /autograph-content-sdk（不存在）。
+WORKDIR /app/backend
+RUN pip install -r requirements.txt
+WORKDIR /app
+
+# ---- 代码层 ----
+COPY backend/ ./backend/
+COPY scripts/ ./scripts/
+
+# ⚠️ pricing.json 必须进镜像：后端启动时 fail-fast 加载它
+#    （backend/services/billing/pricing_service.py，缺失或解析失败直接抛错终止启动）。
+#    路径由 _project_root 推导 = backend/ 的上一级 ⇒ 容器内即 /app/pricing.json。
+COPY pricing.json ./pricing.json
+
+# 非 root 运行
+RUN useradd --create-home --shell /bin/bash autograph \
+    && chown -R autograph:autograph /app
+USER autograph
+
+EXPOSE 8488
+
+# 健康检查打 /api/health —— 该端点在 backend/main.py 中已注册，
+# 且在生产环境下不依赖外部凭据。
+HEALTHCHECK --interval=20s --timeout=5s --start-period=40s --retries=5 \
+    CMD curl -fsS http://127.0.0.1:8488/api/health || exit 1
+
+# ⚠️ 工作目录必须是 /app（仓库根），不是 /app/backend：
+#    backend/main.py:13 用 `from backend.middleware.auth_middleware import ...`
+#    这种【包绝对导入】，且该 import 发生在 main.py 内 sys.path 注入（第 38 行）之前
+#    ⇒ 必须让 /app 位于 sys.path，`backend` 才能作为隐式命名空间包被解析。
+#    若在 /app/backend 下跑 `uvicorn main:app`，会报
+#    "ModuleNotFoundError: No module named 'backend.middleware'"。
+#    （backend/ 没有 __init__.py，依赖 Python 3 的隐式命名空间包机制。）
+#
+#    与本机开发方式一致：在仓库根执行 uvicorn backend.main:app。
+WORKDIR /app
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8488"]
