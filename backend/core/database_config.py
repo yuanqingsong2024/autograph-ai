@@ -223,7 +223,13 @@ class UnifiedDatabaseManager:
             return cursor.rowcount
     
     def _execute_postgresql_query(self, query: str, params: Union[tuple, list] = None) -> List[Dict]:
-        """执行PostgreSQL查询"""
+        """执行PostgreSQL查询。
+
+        BUG-PGWRITE 修复：执行完毕后必须 commit。
+        历史缺陷：本方法从不 commit ⇒ INSERT/UPDATE/DELETE 退出 with 时被回滚（静默丢失），
+        而 SQLite 分支（autocommit）从不暴露。commit 与 SQLite autocommit 语义对齐，
+        保证 execute_query 在两种方言下「执行即持久化」一致（不解析 SQL、不分方言分支）。
+        """
         from sqlalchemy import text
         
         with self.get_postgresql_session() as session:
@@ -246,6 +252,9 @@ class UnifiedDatabaseManager:
             results = []
             for row in result.fetchall():
                 results.append(dict(zip(columns, row)))
+            
+            # BUG-PGWRITE: 先取完结果再提交，与 SQLite autocommit 语义一致
+            session.commit()
             
             return results
     
