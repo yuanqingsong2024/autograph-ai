@@ -13,10 +13,10 @@
  */
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { service } from '@/api/client'
 import { geoBriefs } from '@/api/modules/geoBriefs'
 import { geoScore } from '@/api/modules/seoGrowth'
 import { websiteAudit, type AuditHistoryItem, type AuditReport } from '@/api/modules/websiteAudit'
+import { getCitationTracks } from '@/api/modules/citationTracker'
 
 // 行动项类型
 export interface NextAction {
@@ -145,19 +145,24 @@ export function useNextActions() {
   /**
    * 加载引用追踪状态
    * 注：无法准确判断用户是否看过 Playbook，用追踪记录数量粗略判断
+   *
+   * BUG-CIT405-01：此前在 composable 内直接调用 HTTP GET 到只支持 POST 的
+   * /citation/track 端点（405），且把列表端点的响应读成 data.items 而非 data.tracks
+   * （只改 URL 不改字段会静默失效）。现复用 citationTracker 模块的 getCitationTracks()，
+   * 走 GET /citation/tracks?page=1&page_size=1，并按真实契约读 data.tracks。
    */
   async function loadCitationSignals() {
     signals.value.citationLoading = true
     try {
-      // 获取引用追踪列表
-      const response = await service.get('/citation/track', { params: { limit: 1 } }) as {
+      // 获取引用追踪列表（列表端点参数为 page/page_size，无 limit）
+      const response = await getCitationTracks({ page: 1, page_size: 1 }) as {
         success: boolean
-        data?: { items: any[] }
+        data?: { page?: number; page_size?: number; total?: number; tracks: any[] }
       }
 
       // 有追踪记录说明用户至少看过引用追踪页面
-      if (response.success && response.data?.items !== undefined) {
-        signals.value.citationTrackerViewed = (response.data.items?.length ?? 0) > 0
+      if (response.success && response.data?.tracks !== undefined) {
+        signals.value.citationTrackerViewed = (response.data.tracks?.length ?? 0) > 0
       }
     } catch (err) {
       console.warn('[NextActions] 加载引用追踪信号失败:', err)

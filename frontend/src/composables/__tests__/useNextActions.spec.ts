@@ -44,6 +44,10 @@ vi.mock('@/api/modules/websiteAudit', () => ({
   },
 }))
 
+vi.mock('@/api/modules/citationTracker', () => ({
+  getCitationTracks: vi.fn(),
+}))
+
 describe('useNextActions', () => {
   let router: any
 
@@ -187,7 +191,7 @@ describe('useNextActions', () => {
       const { geoScore } = await import('@/api/modules/seoGrowth')
       const { geoBriefs } = await import('@/api/modules/geoBriefs')
       const { websiteAudit } = await import('@/api/modules/websiteAudit')
-      const { service } = await import('@/api/client')
+      const { getCitationTracks } = await import('@/api/modules/citationTracker')
 
       // Citability：有 1 次跑分，最新一条综合分 65 + 经验 60 → 低分维度
       vi.mocked(geoScore.history).mockResolvedValue({
@@ -275,7 +279,10 @@ describe('useNextActions', () => {
       })
 
       // 引用追踪：无记录 → citationTrackerViewed=false
-      vi.mocked(service.get).mockResolvedValue({ success: true, data: { items: [] } })
+      vi.mocked(getCitationTracks).mockResolvedValue({
+        success: true,
+        data: { page: 1, page_size: 1, total: 0, tracks: [] },
+      })
 
       const { useNextActions } = await import('@/composables/useNextActions')
       const { loadSignals, actions } = useNextActions()
@@ -300,7 +307,7 @@ describe('useNextActions', () => {
       const { geoScore } = await import('@/api/modules/seoGrowth')
       const { geoBriefs } = await import('@/api/modules/geoBriefs')
       const { websiteAudit } = await import('@/api/modules/websiteAudit')
-      const { service } = await import('@/api/client')
+      const { getCitationTracks } = await import('@/api/modules/citationTracker')
 
       // 无 Citability 记录 → 走规则 1（首次评估），可减少干扰
       vi.mocked(geoScore.history).mockResolvedValue({
@@ -332,7 +339,10 @@ describe('useNextActions', () => {
       })
       vi.mocked(websiteAudit.getReport).mockRejectedValue(new Error('report not ready'))
       vi.mocked(geoBriefs.list).mockResolvedValue({ success: true, data: { items: [] } })
-      vi.mocked(service.get).mockResolvedValue({ success: true, data: { items: [] } })
+      vi.mocked(getCitationTracks).mockResolvedValue({
+        success: true,
+        data: { page: 1, page_size: 1, total: 0, tracks: [] },
+      })
 
       const { useNextActions } = await import('@/composables/useNextActions')
       const { loadSignals, actions } = useNextActions()
@@ -343,6 +353,103 @@ describe('useNextActions', () => {
       expect(auditAction?.evidence).toBe('最近审计 critical=2')
       // 拉取失败时不得追加任何 issue 标题
       expect(auditAction?.evidence).not.toContain('Top：')
+    })
+  })
+
+  describe('引用追踪信号（BUG-CIT405-01）', () => {
+    /**
+     * 其余信号统一置空，聚焦引用追踪分支。
+     * 返回 getCitationTracks 的 vi.fn，供各用例单独设置返回值。
+     */
+    async function setupEmptySignals() {
+      const { geoScore } = await import('@/api/modules/seoGrowth')
+      const { geoBriefs } = await import('@/api/modules/geoBriefs')
+      const { websiteAudit } = await import('@/api/modules/websiteAudit')
+      const { getCitationTracks } = await import('@/api/modules/citationTracker')
+      const { service } = await import('@/api/client')
+
+      vi.mocked(geoScore.history).mockResolvedValue({
+        success: true,
+        data: { items: [], total: 0 },
+      })
+      vi.mocked(geoBriefs.list).mockResolvedValue({ success: true, data: { items: [] } })
+      vi.mocked(websiteAudit.getHistory).mockResolvedValue({
+        success: true,
+        data: { reports: [] },
+      })
+
+      return { getCitationTracks, service }
+    }
+
+    it('应请求列表端点 GET /citation/tracks（参数 page/page_size），不直接调用 service.get', async () => {
+      const { getCitationTracks, service } = await setupEmptySignals()
+      vi.mocked(getCitationTracks).mockResolvedValue({
+        success: true,
+        data: { page: 1, page_size: 1, total: 0, tracks: [] },
+      })
+
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { loadSignals } = useNextActions()
+      await loadSignals()
+
+      // 第一必改点：必须走列表端点封装，且参数名是 page/page_size（后端无 limit）
+      expect(getCitationTracks).toHaveBeenCalledTimes(1)
+      expect(getCitationTracks).toHaveBeenCalledWith({ page: 1, page_size: 1 })
+      // 变异鉴别：若改回 service.get('/citation/track', { params: { limit: 1 } })，本断言变红
+      expect(service.get).not.toHaveBeenCalled()
+    })
+
+    it('有追踪记录（data.tracks 非空）时 citationTrackerViewed=true，不再推荐引用追踪行动', async () => {
+      const { getCitationTracks } = await setupEmptySignals()
+      // 只给 tracks 字段，不给 items —— 若代码改回读 data.items，本用例即红（静默失效鉴别）
+      vi.mocked(getCitationTracks).mockResolvedValue({
+        success: true,
+        data: {
+          page: 1,
+          page_size: 1,
+          total: 1,
+          tracks: [{ id: 1, content_title: 'QA 追踪记录', platform: 'google' }],
+        },
+      })
+
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { loadSignals, signals, actions } = useNextActions()
+      await loadSignals()
+
+      expect(signals.value.citationTrackerViewed).toBe(true)
+      // 已看过引用追踪 → 规则 5 不再产出「了解 AI 引用追踪」
+      expect(actions.value.find((a) => a.id === 'citation_playbook')).toBeUndefined()
+    })
+
+    it('无追踪记录（data.tracks 为空数组）时 citationTrackerViewed=false，保留引用追踪行动', async () => {
+      const { getCitationTracks } = await setupEmptySignals()
+      vi.mocked(getCitationTracks).mockResolvedValue({
+        success: true,
+        data: { page: 1, page_size: 1, total: 0, tracks: [] },
+      })
+
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { loadSignals, signals, actions } = useNextActions()
+      await loadSignals()
+
+      expect(signals.value.citationTrackerViewed).toBe(false)
+      expect(actions.value.find((a) => a.id === 'citation_playbook')).toBeDefined()
+    })
+
+    it('契约异常（data.tracks 缺失）时按未查看处理，不误报已查看', async () => {
+      const { getCitationTracks } = await setupEmptySignals()
+      // 模拟响应结构完全不含 tracks（后端契约变化或静默失败场景）
+      vi.mocked(getCitationTracks).mockResolvedValue({
+        success: true,
+        data: { page: 1, page_size: 1, total: 0, tracks: undefined },
+      } as any)
+
+      const { useNextActions } = await import('@/composables/useNextActions')
+      const { loadSignals, signals } = useNextActions()
+      await loadSignals()
+
+      // 无 tracks 字段时不应误判「已查看」（诚实空态，宁缺毋假）
+      expect(signals.value.citationTrackerViewed).toBe(false)
     })
   })
 })
