@@ -51,7 +51,23 @@ def _db_query_rows(db_manager, sql: str, params=None) -> list:
 
     session = db_manager.get_postgresql_session()
     try:
-        rows = session.execute(text(sql), params or {})
+        if params:
+            if isinstance(params, (list, tuple)):
+                # BUG-QUOTA-PG-01：SQLite 风格 `?` 位置占位符 + list 位置参数，
+                # SQLAlchemy text() 不识别 `?` 且 execute 不接受 list（抛
+                # ArgumentError: List argument must consist only of dictionaries）。
+                # 与 db_manager._execute_postgresql_query 同一转换算法：
+                # `?` → :param_N 命名占位符，list → dict 命名参数绑定。
+                param_dict = {f"param_{i}": p for i, p in enumerate(params)}
+                formatted_sql = sql
+                for i in range(len(params)):
+                    formatted_sql = formatted_sql.replace("?", f":param_{i}", 1)
+                rows = session.execute(text(formatted_sql), param_dict)
+            else:
+                # dict 命名参数（:name 风格）原样绑定
+                rows = session.execute(text(sql), params)
+        else:
+            rows = session.execute(text(sql))
         return [dict(r._mapping) for r in rows]
     finally:
         session.close()
