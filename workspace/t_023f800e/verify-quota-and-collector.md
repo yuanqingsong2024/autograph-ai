@@ -966,7 +966,7 @@ TS_RC=0        （输出文件 0 行 —— 无任何类型错误）
 
 | # | 问题 | 严重程度 | 影响 | 建议 |
 |---|---|---|---|---|
-| 1 | **`quota_engine._db_query_rows` 与 `database_config._execute_postgresql_query/update` 的 `?`→`:param_N` 转换不感知引号**，会误伤 SQL 字面量里的 `?`（§3.3） | **P2** | 当前仓库无调用点命中 ⇒ **无线上触发路径**；但算法本身不安全，未来任何带 `?` 字面量的 SQL 都会踩坑 | 统一改用 `backend/core/compat_db.py:46` 的 `_convert_qmarks()`（**引号感知**，项目内已有正确实现）；补一条含 `?` 字面量的回归用例 |
+| 1 | **`quota_engine._db_query_rows` 与 `database_config._execute_postgresql_query/update` 的 `?`→`:param_N` 转换不感知引号**，会误伤 SQL 字面量里的 `?`（§3.3） | **P2** | 当前仓库无调用点命中 ⇒ **无线上触发路径**；但算法本身不安全，未来任何带 `?` 字面量的 SQL 都会踩坑 | **已另派单 `t_e212520f` → backend**：统一改用 `backend/core/compat_db.py:46` 的 `_convert_qmarks()`（**引号感知**，项目内已有正确实现）；补一条含 `?` 字面量的回归用例（判据：转换后**残留裸 `?` 数 == 0**，参数个数一致性恒成立不可用作判据） |
 | 2 | 本机 **Docker daemon 不可用**（`docker ps` 全程超时），无法做容器级重启取证（§9） | 环境 | 不影响任何断言 | Docker 恢复后补跑「重启容器 + 查启动日志」 |
 
 ---
