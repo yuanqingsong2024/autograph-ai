@@ -58,10 +58,14 @@ def _db_query_rows(db_manager, sql: str, params=None) -> list:
                 # ArgumentError: List argument must consist only of dictionaries）。
                 # 与 db_manager._execute_postgresql_query 同一转换算法：
                 # `?` → :param_N 命名占位符，list → dict 命名参数绑定。
-                param_dict = {f"param_{i}": p for i, p in enumerate(params)}
-                formatted_sql = sql
-                for i in range(len(params)):
-                    formatted_sql = formatted_sql.replace("?", f":param_{i}", 1)
+                #
+                # BUG-QMARK-LITERAL-01：转换改为**引号感知**（唯一事实源
+                # backend/core/qmark_params.py）。旧实现按字符位置逐个
+                # replace("?", ...) ⇒ SQL 字面量里的 `?`（排在真占位符之前时）
+                # 会抢先被替换，真占位符残留为裸 `?`（PG 里是 JSONB 存在操作符）
+                # 且字面量内容被污染（'why?' → 'why:param_0'）。
+                formatted_sql, _n = convert_qmarks(sql, prefix="param_")
+                param_dict = named_bindings(params, prefix="param_")
                 rows = session.execute(text(formatted_sql), param_dict)
             else:
                 # dict 命名参数（:name 风格）原样绑定
@@ -111,6 +115,8 @@ except ImportError:  # pragma: no cover
     redis = None  # type: ignore
 
 from backend.core.exceptions import QuotaExceededError, AppException
+# BUG-QMARK-LITERAL-01：? → 命名占位符的引号感知转换（唯一事实源）
+from backend.core.qmark_params import convert_qmarks, named_bindings
 
 
 class QuotaBackendUnavailableError(AppException):
