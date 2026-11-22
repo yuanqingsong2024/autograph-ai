@@ -48,3 +48,47 @@ sqlalchemy.exc.ArgumentError: List argument must consist only of dictionaries
 ## 备注
 - 本机 Docker 测试版（`https://autograph.storyfactory.dpdns.org`）当前后端镜像**尚未包含**本修复，
   配额相关端点在真实 PG 下会 500；修复合并后需重新构建镜像并复验。
+
+---
+
+## 五、补充：线上测试版已实际触发该缺陷（2026-11-22 13:33 后端启动日志）
+
+线上 Docker 后端（真实 PostgreSQL）启动日志实测：
+
+```
+2026-11-22 13:33:22 - WARNING - [backend.main] quota 缓存启动重建失败（回退空缓存）: List argument must consist only of dictionaries
+```
+
+对应代码 `backend/main.py:243-252`：
+
+```python
+# PM 决策 32 选乙（AC-40）：启动重建 quota 缓存（memory/redis 通用）——
+# 从 quota_usage 聚合月度累计回填缓存，进程重启不丢额度、不白拿满额。
+...
+startup_logger.warning("quota 缓存启动重建失败（回退空缓存）: %s", exc)
+```
+
+### 这意味着两个线上后果（不是理论推断，是实测日志）
+
+1. **配额缓存回填失败** ⇒ 后端每次重启后 `quota_usage` 的月度累计**无法回填**到缓存，
+   按该注释的语义即「进程重启不丢额度、不白拿满额」这一保证**失效**
+   ⇒ 重启后存在**白拿满额**（配额被绕过）的风险。
+2. **运行时读取配额同样抛 ArgumentError** ⇒ 带配额闸的端点返回 HTTP 500
+   （`_get_db_usage` → `_db_query_rows` 是同一条调用链）。
+
+### 对本卡修复的额外要求（基于以上实测）
+
+- 修复后必须确认**启动日志中出现** `quota 缓存启动重建完成（回填 N 个 key）`，
+  而不是 `回退空缓存`。请在报告中贴出该行日志原文与 N 的具体值；
+  N 为 0 时必须说明原因（测试库确实没有 quota_usage 行 vs 修复失效）。
+- 必须验证**重启后端容器**后配额缓存确实被回填（不能只在热状态下测）。
+- 该缺陷影响面覆盖 §39.1 的 memory/redis 两条路径，回退空缓存时
+  **不得静默**（现有实现已 warning，但需确认修复后不再触发）。
+
+### 取数环境
+
+- 线上测试版：`https://autograph.storyfactory.dpdns.org`（Cloudflare 隧道 → 本机 Docker）
+- 容器：`autograph-test-backend`（`ENVIRONMENT=production`，真实 PG）
+- 日志命令：
+  `docker --context orbstack logs autograph-test-backend | grep 'quota 缓存'`
+- 取数时刻：2026-11-22 13:33:22 CST
