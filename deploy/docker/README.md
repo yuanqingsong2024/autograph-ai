@@ -307,3 +307,11 @@ docker --context orbstack logs autograph-test-backend | grep 'quota 缓存'
 
 **注意**：修复代码合入 `develop` 后**必须重建镜像并重启容器**，
 否则线上跑的还是旧代码（本节列的缺陷依然存在）。
+
+### 为什么不能用 `--edge-ip-band` 强制就近边缘
+
+本机 cloudflared **2025.10.1** 的 `tunnel run --help` 中**没有** `--edge-ip-band` /
+`--edge-ip-version` / `--region` 选项（该能力为旧版或内部功能）。
+连接器连到哪些边缘 POP 由 **Cloudflare 侧按 zone 决定**，客户端无法干预。
+
+⇒ 想改善延迟只能换部署位置（境内 / 港日边缘），不能靠调本机参数。
