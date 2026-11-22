@@ -1,13 +1,18 @@
 ## 目标
 
-在 **真实 PostgreSQL** 环境下独立复验两项修复，确认缺陷已消除且未引入回归：
-`BUG-QUOTA-PG-01`（quota_engine 参数绑定）与 `BUG-COLLECT-TZ-01`（CollectorManager 缺参 + 会话时区）。
+在 **真实 PostgreSQL** 环境下独立复验**三项**修复，确认缺陷已消除且未引入回归：
+`BUG-QUOTA-PG-01`（quota_engine 参数绑定）、`BUG-COLLECT-TZ-01`（CollectorManager 缺参 + 会话时区）、
+`BUG-TESTDIALECT-01`（测试夹具 SQLite 方言）。
+其中 dialect 修复是**其它修复能否被真实验证的前提** —— 夹具坏了则用例根本没跑到被测逻辑。
 
 ## 上下文文件
 
 - **上游修复卡**：`t_44656ae9`（quota）、`t_8aabf6b7`（collector）—— 读取其交接文档中的
   修复说明与**变异鉴别力结论**（仅作参考，**不得直接引用其结论作为通过依据**）。
+- **上游修复卡**：`t_56b2e02d`（dialect）—— 其交接文档与修复说明。
 - **编排方实测证据**：`workspace/t_44656ae9/quota-pg-evidence.md`
+- **编排方实测证据**：`workspace/t_56b2e02d/test-dialect-evidence.md`
+- **编排方实测证据**：`workspace/t_8aabf6b7/tz-write-read-asymmetry-evidence.md`
   （修复前真实 PG 全量 `114 failed / 1352 passed`，根因 `quota_engine.py:54`）。
 - **原始 QA 报告**：`workspace/t_d16ba4fc/bug-report-pg-write-and-citation-405.md`。
 - **仓库**：`/Volumes/software/new-code/autograph.ai`，分支 `develop`。
@@ -45,6 +50,17 @@
 - [ ] 复核 `_exec_collect` 的返回值：`collect()` 返回 dataclass `CollectionResult`，
       用例须断言 `collected_count` / `items` 取自其字段，
       且断言 workflow 的 `status` 不再是 `failed`（旧行为因缺 `config_manager` 必崩）。
+- [ ] **核验 dialect 修复**：确认 6 个夹具文件
+      （`test_p1a_batch_operations_auth.py`、`test_p1a_publish_consistency.py`、
+      `test_p1b_quota_usage.py`、`test_qa_r2_batch_publish_status.py`、
+      `test_p1b_org_unification.py`、`test_p1b_keyword_quota.py`）在
+      **PG 与 SQLite 两侧都通过**，且改动**只限测试夹具层**（业务代码零改动）。
+- [ ] **核验 dialect 修复的鉴别力**：自行把某条夹具改回 SQLite 方言
+      （`datetime('now')` 或 `?`），确认该文件用例在 PG 下**变红**；
+      变异后仍绿 ⇒ 用例无鉴别力，必须重写。
+- [ ] **核验 quota 修复的线上等价性**：确认修复后**重启后端容器**，
+      启动日志出现 `quota 缓存启动重建完成（回填 N 个 key）` 而非
+      `回退空缓存`；N=0 时必须说明是测试库确无 `quota_usage` 行还是修复失效。
 - [ ] 迁移链未回归：`alembic_version` 仍为 `geo_ai_visibility_p0_v1`，
       且真实表/列数与修复前一致（**修复前后必须都取数并标注时刻**，只报一个数字无效）。
 
