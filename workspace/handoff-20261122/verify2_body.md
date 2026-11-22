@@ -146,3 +146,111 @@
   「SQLite `CURRENT_TIMESTAMP` 默认格式」。**该判断错误**，实际是
   **PostgreSQL `timestamp without time zone` 的回读格式**（PG 规范化并截断偏移）。
   撤回理由：同一文件 SQLite 下 `7 passed`、真实 PG 下 `3 failed`，格式差异正是 PG 行为。
+
+
+## 九、编排方已独立完成 quota 变异验证（2026-11-22 18:50）—— 可直接复用，但回归卡仍须自行复核
+
+编排方在隔离 worktree（基于 develop `6e37856c`）对 quota 修复点做了独立变异：
+
+- **基线**：真实 PG 跑 `backend/tests/integration/test_pgwrite_quota_param_binding.py`
+  → `4 passed`，**RC=0**
+- **变异**：把 `quota_engine.db_query_rows` 的 PG 分支改回
+  `session.execute(text(sql), params)`（修复前行为）
+  → `3 failed`，**RC=1**，错误签名与原缺陷完全一致：
+  `sqlalchemy.exc.ArgumentError: List argument must consist only with dictionaries`
+
+⇒ **该回归用例对 BUG-QUOTA-PG-01 有鉴别力**（铁律③/④成立）。
+证据文件：`workspace/t_44656ae9/mutation-verification-quota.md`
+
+**要求**：回归卡**不得**直接引用本结论作为通过依据；
+必须自行做一次**独立**变异（不得复用上述变异模板）并确认变红。
+
+附带发现：变异后日志出现
+`feature=citation_check: List argument must consist only with dictionaries`
+⇒ 同一缺陷不只影响 quota 引擎，**citation_check 链路同样受影响**；
+修复点选在通用 PG 分支 ⇒ 覆盖面正确。回归卡应顺带确认 citation 链路端到端不再 500。
+
+## 十、编排方已定位 dialect 卡剩余失败的真正根因（2026-11-22 18:35）
+
+**这是本轮最重要的发现，回归卡必须知晓，否则会重复踩坑。**
+
+`test_p1a_publish_consistency.py` 的 2 条失败（`test_alembic_head_has_publish_org_id_column`、
+`test_alembic_publish_org_id_column_nullable_and_indexed`）**不是 SQL 方言问题**：
+
+### 根因：Inspector 惰性 + `finally` 里 DROP DATABASE
+
+`_fresh_alembic_inspector` 的 PG 分支执行顺序：
+
+```
+CREATE DATABASE "ag_fresh_xxx"      # 成功
+alembic upgrade head                 # 成功（迁移链完整跑通）
+insp = sa.inspect(eng)               # ← 惰性：此刻不建连接
+eng.dispose(); return insp            # ← 返回惰性对象
+finally: DROP DATABASE IF EXISTS     # ← 库在此被删
+```
+
+测试体里第一次真正调用 `insp.get_table_names()` 时，库**已被 DROP**
+⇒ `FATAL: database "ag_fresh_xxx" does not exist`。
+
+**编排方最小复现实测输出**：
+
+```
+inspect created (lazy), no connection yet
+finally DROP executed
+→ sqlalchemy.exc.OperationalError: (psycopg2.errors.ObjectInUse)
+  database "ag_fresh_8ff4670e82" is being accessed by other users
+```
+
+**为什么 SQLite 永远绿灯（假绿）**：SQLite 分支的临时文件在 session 结束前一直存在，
+Inspector 之后连接照样读得到 ⇒ **SQLite 全绿是假绿**，PG 才暴露。
+这正是「稳定≠正确」的教科书案例。
+
+### 已实测排除的假设（回归卡不必重复排查）
+
+| 假设 | 实测结果 |
+|---|---|
+| CREATE DATABASE 权限不足 | `agtest` 为 superuser（`rolcreatedb=t`） |
+| CREATE 语句失败 | 独立脚本实测库**确实被创建**（`exists after create: 1`） |
+| DSN 密码被脱敏成 `***` | `render_as_string(hide_password=False)` 已用；`make_url(...).password` 非空 |
+| alembic 解析 DSN 时选错库 | `resolve_db_url` 分支 2（URL 以 postgres 开头）返回的正是临时库 URL |
+| alembic upgrade 把库 DROP 了 | 独立脚本：upgrade 前后 `exists: 1` |
+
+### 正确修法（dialect 卡应采用）
+
+必须让**实际元数据查询发生在 DROP 之前**：在 try 块内把
+`get_table_names()` / `get_columns()` 等结果**物化成 dict/list** 再返回，
+**不得**把惰性 Inspector 返回给测试体。
+
+证据文件：`workspace/t_56b2e02d/root-cause-lazy-inspector.md`
+
+### 对回归卡的额外要求
+
+回归卡在核验 dialect 修复时，必须额外确认：
+**修复后的夹具在 DROP 之前就取完了元数据**（读代码确认返回值不是惰性 Inspector）；
+并对该修复点做**独立变异**（把返回值改回惰性 Inspector 形态）确认在 PG 下变红。
+若 dialect 卡仍返回惰性 Inspector，**该卡不得判定通过**。
+
+## 十一、编排方最新实测基线（2026-11-22 18:30，取数时刻）
+
+| 阶段 | 结果 |
+|---|---|
+| 修复前（develop `329d1389`） | `115 failed, 1351 passed, 8 skipped, 2 xfailed`（69.16s） |
+| + quota 卡 + collector 卡（组合 worktree） | `15 failed, 1471 passed, 8 skipped, 2 xfailed, 55 warnings`（90.97s） |
+
+剩余 15 条归类（编排方实测归因）：
+
+| 类别 | 条数 | 归属 |
+|---|---|---|
+| collector 卡新增 PG 时区用例不自洽 | 3 | 已在 `workspace/t_08eac8c5/collect-tz-regression-findings.md` 归档；**回归卡须正式判定是「用例缺陷」还是「实现缺陷」** |
+| dialect 卡的惰性 Inspector + 待覆盖文件 | 12 | dialect 卡处理中 |
+
+## 十二、线上测试版当前状态（2026-11-22 18:47，编排方实测）
+
+- 固定域名 `https://autograph.storyfactory.dpdns.org` **端到端登录成功**，
+  跳转 `/dashboard`，「增长工作台」正常渲染（浏览器实测，非仅 HTTP 码）。
+- `/geo/ai-visibility` 正常渲染（**注意正确路径是 `/geo/ai-visibility`，
+  `/ai-visibility` 是 404 —— 不要误判为回归**）。
+- 线上 quota 三个端点全部 HTTP 200；后端日志 `ArgumentError` 计数 **0**。
+- 四个容器全部 healthy；`alembic_version = geo_ai_visibility_p0_v1`，110 表。
+- 固定域名跨境延迟 1.3–11.2 秒，偶发一次 URLError（LAX 链路波动，非应用故障；
+  本地网关瞬时毫秒级）。**不得把跨境波动写成应用缺陷。**
