@@ -101,6 +101,24 @@ FAILED tests/unit/test_temp_result_repository_tz.py::TestMutationDiscrimination:
 
 **失败数 = 0 ✅**（修复前基线 115 failed → 现在 0 failed）。
 
+### 2.5 提交后终检复跑（commit `37c7e0da`，2026-11-22T14:14:24Z）
+
+```
+$ cd backend && env -u PYTHONPATH PYTHONPATH= \
+  AG_TEST_DATABASE_URL='postgresql://[REDACTED]@127.0.0.1:55432/[REDACTED]' \
+  <venv>/bin/python -m pytest tests -q --tb=line -p no:randomly
+PG_RC=0
+====== 1489 passed, 8 skipped, 2 xfailed, 55 warnings in 92.80s (0:01:32) ======
+
+$ cd backend && env -u PYTHONPATH -u AG_TEST_DATABASE_URL PYTHONPATH= \
+  <venv>/bin/python -m pytest tests -q --tb=line -p no:randomly
+SQLITE_RC=1
+9 failed, 1478 passed, 10 skipped, 2 xfailed, 55 warnings in 88.15s
+  （9 failed 全部为 §2.4 已核实的 PG-only 设计性守卫，真实 PG 下 9/9 通过）
+```
+
+⇒ **PG 侧 RC=0、失败数 0 ✅**（与 §2.2 一致，提交后无回归）。
+
 ### 2.3 SQLite 侧（对照，确认未引入回归）
 
 ```
@@ -876,7 +894,7 @@ TS_RC=0        （输出文件 0 行 —— 无任何类型错误）
 
 | 环境 | `temp_collection_results` 行数 | `expires_at` 列类型 | 取数时刻 |
 |---|---|---|---|
-| 本地验证库 `:55432`（测试库） | 61 行（含 expires_at 非空 61 行） | `timestamp without time zone` | 2026-11-22T13:44Z |
+| 本地验证库 `:55432`（测试库） | 85 行（含 expires_at 非空 85 行） | `timestamp without time zone` | 2026-11-22T14:19:17Z（早前一次取数 61 行 @13:44Z；行数增长源于本轮测试运行产生的残留，非业务写入） |
 
 线上测试版 `autograph-test-pg` 的数据我**未能独立复核**（本轮 Docker daemon 不可用，`docker ps` 超时），
 **沿用编排方已核实的事实**（0 行 ⇒ 存量风险为零）。
