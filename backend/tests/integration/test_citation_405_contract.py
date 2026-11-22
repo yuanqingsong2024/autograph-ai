@@ -17,18 +17,17 @@ BUG-PGWRITE-01 回归用例 B：前端「建议下一步」的 GET 契约必须�
      必须存在且允许 GET；
   2. 对 /citation/tracks 的响应必须按真实契约读 `data.tracks`（禁止读 data.items）。
 
-鉴别力（变异）自证（同一 `_verify_contract` 函数，喂不同源码变体）：
-  1. 当前源码            → 必失败（405 URL + 错误字段）→ 红
-  2. 完整修复源码（URL + 字段都改）→ 通过 → 绿（证明用例能识别正确修复）
-  3. 只改 URL 不改字段   → 仍失败 → 红（证明第二个必改点被单独钉住）
-  4. 只改字段不改 URL    → 仍失败 → 红（证明第一个必改点被单独钉住）
-
 运行（任意环境，不依赖 PG）：
   cd <仓库根>
   backend/venv/bin/python -m pytest backend/tests/integration/test_citation_405_contract.py -v
 
 说明：直接读取前端源码文件做契约校验，不 import 前端（避免 node 依赖）。
 路径基于仓库根推导，worktree/主仓均可运行。
+
+修复后（BUG-CIT405-01 已修复）语义调整：useNextActions.ts 已改用 citationTracker 模块的
+getCitationTracks()（源码中不再直接拼 service.get 字面量），故下方两个「部分修复模拟」
+变体相应改为「回归变异」：把修复后代码替换回 buggy 形态（URL 重打 POST-only 的 /track、
+读取字段改回 items），断言必须重新变红 —— 证明两个必改点各有鉴别力。
 """
 
 import re
@@ -106,7 +105,9 @@ def _current_src() -> str:
 
 
 def _full_fix_src() -> str:
-    """完整修复变体：URL 改 /citation/tracks，字段改 data?.tracks。"""
+    """完整修复变体：URL /citation/tracks + 字段 tracks。
+    修复后当前源码已是完整修复形态，replace 均为 no-op，
+    本函数等价于 _current_src()（保证 test_full_fix_passes 语义为「完整修复为绿」）。"""
     src = _current_src()
     src = src.replace("service.get('/citation/track', { params: { limit: 1 } })",
                       "service.get('/citation/tracks', { params: { page: 1, page_size: 1 } })")
@@ -115,19 +116,23 @@ def _full_fix_src() -> str:
     return src
 
 
-def _url_only_fix_src() -> str:
-    """只改 URL 不改字段（模拟修复不完整）——必须仍失败。"""
+def _url_regression_src() -> str:
+    """URL 回归变异（修复后形态）：把 getCitationTracks 调用改回直接 GET POST-only 的
+    /citation/track + limit —— 必须仍失败（FAIL_URL_405）。"""
     src = _current_src()
-    src = src.replace("service.get('/citation/track', { params: { limit: 1 } })",
-                      "service.get('/citation/tracks', { params: { page: 1, page_size: 1 } })")
+    src = src.replace(
+        "getCitationTracks({ page: 1, page_size: 1 })",
+        "service.get('/citation/track', { params: { limit: 1 } })",
+    )
     return src
 
 
-def _field_only_fix_src() -> str:
-    """只改字段不改 URL——必须仍失败。"""
+def _field_regression_src() -> str:
+    """字段回归变异（修复后形态）：把 data.tracks 读取改回 data.items —— 必须仍失败
+    （FAIL_FIELD，静默失效场景）。"""
     src = _current_src()
-    src = src.replace("response.data?.items !== undefined", "response.data?.tracks !== undefined")
-    src = src.replace("(response.data.items?.length ?? 0)", "(response.data.tracks?.length ?? 0)")
+    src = src.replace("response.data?.tracks !== undefined", "response.data?.items !== undefined")
+    src = src.replace("(response.data.tracks?.length ?? 0)", "(response.data.items?.length ?? 0)")
     return src
 
 
@@ -148,12 +153,12 @@ class TestCitationNextActionsContract:
         bad = _verify_contract(_full_fix_src(), openapi_paths)
         assert bad == BOTH_OK, f"完整修复后仍失败 bits={bad}"
 
-    def test_url_only_fix_still_red(self, openapi_paths):
-        """只改 URL 不改字段 → 仍红（第二必改点被单独钉住）。"""
-        bad = _verify_contract(_url_only_fix_src(), openapi_paths)
-        assert bad & FAIL_FIELD, "只改 URL 后仍应因 data.items 字段违规而红（FAIL_FIELD）"
+    def test_url_regression_goes_red(self, openapi_paths):
+        """URL 回归变异（改回打 POST-only 的 /track）→ 必须红（第一必改点有鉴别力）。"""
+        bad = _verify_contract(_url_regression_src(), openapi_paths)
+        assert bad & FAIL_URL_405, "URL 回归（GET 打 POST-only /track）应被检出为 FAIL_URL_405"
 
-    def test_field_only_fix_still_red(self, openapi_paths):
-        """只改字段不改 URL → 仍红（第一必改点被单独钉住）。"""
-        bad = _verify_contract(_field_only_fix_src(), openapi_paths)
-        assert bad & FAIL_URL_405, "只改字段后仍应因 GET /citation/track 405 而红（FAIL_URL_405）"
+    def test_field_regression_goes_red(self, openapi_paths):
+        """字段回归变异（读回 data.items）→ 必须红（第二必改点有鉴别力）。"""
+        bad = _verify_contract(_field_regression_src(), openapi_paths)
+        assert bad & FAIL_FIELD, "字段回归（读 data.items）应被检出为 FAIL_FIELD"
