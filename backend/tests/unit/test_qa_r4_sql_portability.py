@@ -92,9 +92,13 @@ def test_tag_relation_insert_is_idempotent():
     tag = db_manager.execute_insert(
         "INSERT INTO content_tags (user_id, name, color, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)",
         [1, name, "#000"])
+    # ⚠️ content_id 必须**每次唯一**：content_tag_relations 的唯一约束是 (content_id, tag_id)，
+    #    而 tag_id 每次新建都不同 ⇒ 固定 content_id 会让历史轮次留下的行被一起 COUNT 进来
+    #    （SQLite 临时库每轮全新 ⇒ 从不暴露；PG 测试库跨轮次复用 ⇒ n 累积 → 假红）。
+    content_id = 900000000 + (int(uuid.uuid4().int % 900000000))
     sql = ("INSERT INTO content_tag_relations (content_id, tag_id, created_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
            "ON CONFLICT (content_id, tag_id) DO NOTHING")
-    db_manager.execute_update(sql, [987654, tag])
-    db_manager.execute_update(sql, [987654, tag])
-    n = db_manager.execute_query("SELECT COUNT(*) AS n FROM content_tag_relations WHERE content_id = ?", [987654])[0]["n"]
+    db_manager.execute_update(sql, [content_id, tag])
+    db_manager.execute_update(sql, [content_id, tag])
+    n = db_manager.execute_query("SELECT COUNT(*) AS n FROM content_tag_relations WHERE content_id = ?", [content_id])[0]["n"]
     assert n == 1

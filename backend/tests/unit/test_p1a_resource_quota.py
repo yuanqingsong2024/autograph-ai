@@ -85,6 +85,42 @@ def _cleanup_org(org_id):
             pytest.fail(f"teardown 未清干净：{table} 仍残留 organization_id={org_id} 的 {rows[0]['c']} 行")
 
 
+# ---------------------------------------------------------------------------
+# FK 兼容层（BUG-TESTDIALECT-01）
+#
+# SQLite 默认**不强制**外键（PRAGMA foreign_keys 默认 OFF），PG 强制：
+#   brand_profiles.user_id        → users.id
+#   organization_members.user_id  → users.id
+#   publish_records.user_id       → users.id
+#   publish_records.content_id    → generated_contents.id
+# ⇒ 原夹具直接写 user_id=1 / 随机 uid / 不存在的 content_id，在 PG 下直接
+# ForeignKeyViolation（用例根本没跑到被测逻辑）。这里统一补齐被引用行。
+# ---------------------------------------------------------------------------
+
+def _ensure_user(uid, org_id):
+    """确保 users 表存在该 id 的行（幂等）。"""
+    from backend.tests.unit._dialect_compat import ensure_user
+
+    return ensure_user(uid, org_id)
+
+
+def _ensure_generated_content(cid, uid, org_id):
+    """确保 generated_contents 表存在该 id 的行（publish_records.content_id 的 FK 目标）。"""
+    from backend.tests.unit._dialect_compat import ensure_generated_content
+
+    return ensure_generated_content(cid, uid, org_id)
+
+
+def _fixture_user_id(org_id):
+    """本文件夹具统一使用的 user_id（随 org 唯一，落在 users 表内）。
+
+    原夹具硬编码 user_id=1 —— SQLite 下 users 表里恰好有 id=1 的残留行就永不报错，
+    PG 下若 id=1 不存在则 ForeignKeyViolation（不可靠 + 假绿）。
+    """
+    uid = org_id + 900000
+    return _ensure_user(uid, org_id)
+
+
 @pytest.fixture(autouse=True)
 def _setup_cleanup(org_id):
     yield
@@ -96,7 +132,7 @@ def _seed_websites(org_id, count):
         db_manager.execute_update(
             "INSERT INTO brand_profiles (user_id, organization_id, name, status) "
             "VALUES (?, ?, ?, 'active')",
-            [1, org_id, f"wp-{org_id}-{i}"],
+            [_fixture_user_id(org_id), org_id, f"wp-{org_id}-{i}"],
         )
 
 
@@ -112,14 +148,19 @@ def _archive_one_website(org_id):
 
 
 def _seed_members(org_id, owners, members):
+    # ⚠️ PG 强制 organization_members.user_id → users.id（SQLite 默认不强制）。
+    #    原夹具用随机 uid 直接插成员行 ⇒ PG 下 ForeignKeyViolation。
+    #    改为先确保 user 行存在再插成员行（BUG-TESTDIALECT-01 夹具适配）。
     uid = org_id + 100000 + (int(datetime.datetime.now().microsecond) % 50000)
     for _ in range(owners):
+        _ensure_user(uid, org_id)
         db_manager.execute_update(
             "INSERT INTO organization_members (organization_id, user_id, role) VALUES (?, ?, 'owner')",
             [org_id, uid],
         )
         uid += 1
     for _ in range(members):
+        _ensure_user(uid, org_id)
         db_manager.execute_update(
             "INSERT INTO organization_members (organization_id, user_id, role) VALUES (?, ?, 'member')",
             [org_id, uid],
@@ -130,19 +171,23 @@ def _seed_members(org_id, owners, members):
 def _seed_publish(org_id, contents, with_publish_time=True):
     now = datetime.datetime.utcnow().isoformat()
     month_start = datetime.datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+    uid = _fixture_user_id(org_id)
     for cid, platform in contents:
+        # ⚠️ PG 强制 publish_records.content_id → generated_contents.id（SQLite 不强制）
+        #    与 publish_records.user_id → users.id ⇒ 先补齐被引用行（BUG-TESTDIALECT-01）。
+        _ensure_generated_content(cid, uid, org_id)
         if with_publish_time:
             db_manager.execute_update(
                 "INSERT INTO publish_records (user_id, organization_id, content_id, platform, "
                 "status, publish_time, created_at) VALUES (?, ?, ?, ?, 'success', ?, ?)",
-                [1, org_id, cid, platform, now, now],
+                [uid, org_id, cid, platform, now, now],
             )
         else:
             # 失败发布：publish_time=NULL，created_at 在当月初（确保计入月度窗口）
             db_manager.execute_update(
                 "INSERT INTO publish_records (user_id, organization_id, content_id, platform, "
                 "status, publish_time, created_at) VALUES (?, ?, ?, ?, 'failed', NULL, ?)",
-                [1, org_id, cid, platform, month_start],
+                [uid, org_id, cid, platform, month_start],
             )
 
 

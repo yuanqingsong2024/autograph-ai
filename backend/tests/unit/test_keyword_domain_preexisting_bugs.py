@@ -532,7 +532,24 @@ def test_mcp_group_tool_reports_actual_group_count():
 
 # 共享 builder：构造「已鉴权 + 内存配额 + 抬限额」的最小 app（照 fanout_client 范式）
 def _mk_user(suffix: int) -> dict:
-    return {"id": 778899 + suffix, "role": "user", "username": f"qa_db_refund_{suffix}"}
+    """构造一个「DB 里真实存在」的临时用户。
+
+    ⚠️ PG 强制外键（SQLite 默认不强制 ⇒ 永不暴露）：
+    geo_citability_runs.user_id → users.id ⇒ 被测端点落历史时若 users 表没有该行
+    ⇒ ForeignKeyViolation ⇒ 500 ⇒ 用例根本没跑到「净退 1 次」的断言。
+    这里把用户行补齐（id/username 唯一，organization_id 留 NULL ⇒ 归属口径
+    与原先「无组织 → user:{id} + free」完全一致，不改变被测语义）。
+    """
+    uid = 778899 + suffix
+    from backend.core.database_config import db_manager
+
+    db_manager.execute_update(
+        "INSERT INTO users (id, username, password_hash, organization_id, "
+        "created_at, updated_at) VALUES (?, ?, 'x', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
+        "ON CONFLICT(id) DO NOTHING",
+        [uid, f"qa_db_refund_{suffix}"],
+    )
+    return {"id": uid, "role": "user", "username": f"qa_db_refund_{suffix}"}
 
 
 def _used_for(user: dict, feature: str) -> int:
