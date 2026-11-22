@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "cross-env VITE_CJS_IGNORE_WARNING=true vite",
     "build": "vite build",
+    "build:vercel": "node scripts/verify-vercel-config.mjs && npm run build",
     "test": "vitest run",
     "test:smoke": "vitest run --tag smoke",
     "test:e2e": "playwright test",
