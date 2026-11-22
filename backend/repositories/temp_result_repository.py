@@ -12,7 +12,7 @@
 import json
 from backend.core import compat_db
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Any
 from pathlib import Path
 
@@ -68,7 +68,11 @@ class TempResultRepository:
             session_id = self.generate_session_id()
         
         # 计算过期时间
-        expires_at = datetime.now() + timedelta(hours=self.DEFAULT_EXPIRY_HOURS)
+        # BUG-COLLECT-TZ-01 缺陷 B 修复：过期时间统一 UTC（aware，isoformat 带 +00:00），
+        # 与 PG 会话时区（core/db_timezone.py 强制 UTC）及 SQLite CURRENT_TIMESTAMP（UTC 语义）对齐。
+        # 旧写法 datetime.now()（进程本地 naive）写入无时区墙钟字面量，判定结果依赖进程时区
+        # （PG UTC 存 vs 本地 CST 读 → 提前 8 小时误判过期；反向 → 晚 8 小时）。
+        expires_at = datetime.now(timezone.utc) + timedelta(hours=self.DEFAULT_EXPIRY_HOURS)
         
         # 提取数据
         title = result_data.get('title', '')
@@ -244,7 +248,7 @@ class TempResultRepository:
                 WHERE user_id = ? AND expires_at > ?
                 ORDER BY created_at DESC
                 """
-                cursor.execute(query, (user_id, datetime.now().isoformat()))
+                cursor.execute(query, (user_id, datetime.now(timezone.utc).isoformat()))
             
             rows = cursor.fetchall()
             return [self._row_to_dict(row) for row in rows]
@@ -411,7 +415,7 @@ class TempResultRepository:
         
         try:
             query = "DELETE FROM temp_collection_results WHERE expires_at < ?"
-            cursor.execute(query, (datetime.now().isoformat(),))
+            cursor.execute(query, (datetime.now(timezone.utc).isoformat(),))
             
             conn.commit()
             deleted_count = cursor.rowcount
@@ -479,9 +483,17 @@ class TempResultRepository:
             
             if not row or not row[0]:
                 return True  # 会话不存在视为已过期
-            
+
+            # BUG-COLLECT-TZ-01 缺陷 B 修复：过期判定统一 UTC 基准。
+            # - PG 列 timestamp without time zone 回读为 naive（无偏移）：其墙钟为 UTC
+            #   （写入侧统一 UTC + 会话时区被 core/db_timezone.py 强制 UTC），显式补 UTC。
+            # - SQLite TEXT 回读修复后写入的字符串带 +00:00（aware），直接用。
+            # 旧写法 datetime.now()（进程本地 naive）与库内 UTC 墙钟字面量比较 →
+            # 判定结果依赖进程时区（CST 进程提前 8 小时误判过期 / UTC 进程晚 8 小时）。
             expires_at = datetime.fromisoformat(row[0])
-            return datetime.now() > expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            return datetime.now(timezone.utc) > expires_at
             
         finally:
             conn.close()
@@ -598,7 +610,8 @@ class TempResultRepository:
         if hours is None:
             hours = self.DEFAULT_EXPIRY_HOURS
         
-        new_expires_at = datetime.now() + timedelta(hours=hours)
+        # BUG-COLLECT-TZ-01 缺陷 B 修复：延长过期时间统一 UTC（与 create/is_session_expired 一致）
+        new_expires_at = datetime.now(timezone.utc) + timedelta(hours=hours)
         
         conn = self._get_connection()
         cursor = conn.cursor()
@@ -658,7 +671,7 @@ class TempResultRepository:
                 GROUP BY session_id
                 ORDER BY created_at DESC
                 """
-                cursor.execute(query, (user_id, datetime.now().isoformat()))
+                cursor.execute(query, (user_id, datetime.now(timezone.utc).isoformat()))
             
             rows = cursor.fetchall()
             

@@ -187,26 +187,43 @@ class NodeExecutor:
 
     async def _exec_collect(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
         """数据采集节点"""
-        try:
-            from backend.services.collector_manager import CollectorManager
-        except ImportError:
-            from backend.services.collector_manager import CollectorManager
+        from backend.services.collector_manager import CollectorManager
+        from backend.services.config_manager import ConfigManager
 
         params = node.params
         platforms = params.get("platforms", ["weibo"])
         keywords = params.get("keywords", [])
         max_count = params.get("max_count", 10)
 
-        collector = CollectorManager()
-        results = await collector.collect(
-            platforms=platforms,
-            keywords=keywords,
-            max_count=max_count
-        )
+        # BUG-COLLECT-TZ-01 缺陷 A 修复：CollectorManager() 缺必需参数 config_manager
+        # 必崩（QA 实测 workflow_runs.status='failed'：missing 1 required positional
+        # argument: 'config_manager'）。与 routers/data_collection.py get_collector_manager
+        # 及 services/collector_manager.py create_collector_manager 用法对齐：
+        #   构造(config_manager, user_id) -> initialize(user_id) -> collect -> cleanup
+        # user_id 由 WorkflowEngine.run() 注入 node.params（用于按用户加载 API 配置）。
+        user_id = params.get("user_id")
 
+        config_manager = ConfigManager()
+        collector = CollectorManager(config_manager, user_id=user_id)
+        try:
+            await collector.initialize(user_id=user_id)
+            results = await collector.collect(
+                platforms=platforms,
+                keywords=keywords,
+                max_count=max_count
+            )
+        finally:
+            # 释放适配器资源（与 data_collection.get_collector_manager 重置时一致）
+            try:
+                await collector.cleanup()
+            except Exception as e:
+                logger.warning(f"[WorkflowEngine] 清理采集管理器失败: {e}")
+
+        # 注意：collect() 返回 CollectionResult（dataclass，无 __len__），
+        # 不能 len(results)；items/collected_count 是其字段。
         return {
-            "collected_count": len(results) if results else 0,
-            "items": results or []
+            "collected_count": results.collected_count if results else 0,
+            "items": results.items if results else []
         }
 
     async def _exec_ai_generate(self, node: NodeConfig, context: Dict[str, Any]) -> Any:
