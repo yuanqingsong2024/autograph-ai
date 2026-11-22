@@ -79,7 +79,7 @@ def _seed_org_and_users(org_plan="free", n_users=2):
         db_manager.execute_update(
             "INSERT INTO users "
             "(id, username, password_hash, organization_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+            "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
             "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
             [uid, f"p1b_t3_u{uid}", "x", org_id],
         )
@@ -102,8 +102,10 @@ def test_saved_keyword_has_organization_id_column():
 
 def test_saved_keywords_table_has_org_column():
     """隔离库中 saved_keywords 表含 organization_id 列（迁移 p1b_saved_keywords_org_v1）。"""
-    rows = db_manager.execute_query("PRAGMA table_info(saved_keywords)")
-    cols = {r["name"] for r in rows}
+    # PRAGMA 为 SQLite 专有，PG 走 information_schema（BUG-TESTDIALECT-01）
+    from backend.tests.unit.test_p1b_quota_usage import _table_column_names
+
+    cols = _table_column_names("saved_keywords")
     assert "organization_id" in cols, f"表缺 organization_id，现有：{sorted(cols)}"
 
 

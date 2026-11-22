@@ -100,7 +100,7 @@ def _seed_users_and_orgs():
         db_manager.execute_update(
             "INSERT INTO users "
             "(id, username, password_hash, organization_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+            "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
             "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
             [uid, f"bo_user_{uid}", "x", org_a],
         )
@@ -114,7 +114,7 @@ def _seed_users_and_orgs():
     db_manager.execute_update(
         "INSERT INTO users "
         "(id, username, password_hash, organization_id, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+        "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
         "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
         [997_300_003, "bo_user_997_300_003", "x", org_b],
     )
@@ -125,7 +125,7 @@ def _seed_publish_record(rid, uid, content_id=None, org_id=997_300_100):
     db_manager.execute_update(
         "INSERT INTO publish_records "
         "(id, user_id, organization_id, content_id, platform, status, created_at) "
-        "VALUES (?, ?, ?, ?, 'weibo', 'success', datetime('now'))",
+        "VALUES (?, ?, ?, ?, 'weibo', 'success', CURRENT_TIMESTAMP)",
         [rid, uid, org_id, content_id if content_id is not None else None],
     )
 
@@ -139,7 +139,7 @@ def _seed_generated_content(cid, uid, org_id=997_300_100):
     db_manager.execute_update(
         "INSERT INTO generated_contents "
         "(id, user_id, organization_id, title, content, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+        "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
         [cid, uid, org_id, f"gc-{cid}", "正文"],
     )
 

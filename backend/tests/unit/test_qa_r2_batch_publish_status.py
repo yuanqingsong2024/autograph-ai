@@ -24,7 +24,7 @@ def test_unconfigured_platforms_counts_match_failed_status():
     db_manager.execute_update(
         "INSERT INTO users "
         "(id, username, password_hash, organization_id, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+        "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
         "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
         [_TMP_UID, f"r2_test_b_{_TMP_UID}", "x", _TMP_ORG],
     )
@@ -34,7 +34,10 @@ def test_unconfigured_platforms_counts_match_failed_status():
             user_id=_TMP_UID,
         ))
     finally:
-        # 清理：只删自己的临时数据，绝不触碰 id=1
+        # 清理：只删自己的临时数据，绝不触碰 id=1。
+        # ⚠️ PG 强制 publish_records.user_id FK（SQLite 默认不强制）：发布流程可能已写
+        # publish_records 行引用本 user → 必须先删子表再删 users（BUG-TESTDIALECT-01 夹具适配）。
+        db_manager.execute_update("DELETE FROM publish_records WHERE user_id = ?", [_TMP_UID])
         db_manager.execute_update("DELETE FROM users WHERE id = ?", [_TMP_UID])
         db_manager.execute_update("DELETE FROM organizations WHERE id = ?", [_TMP_ORG])
 
@@ -61,14 +64,17 @@ def test_router_top_level_success_false_when_failed(monkeypatch):
     db_manager.execute_update(
         "INSERT INTO users "
         "(id, username, password_hash, organization_id, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, datetime('now'), datetime('now')) "
+        "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
         "ON CONFLICT(id) DO UPDATE SET organization_id=excluded.organization_id",
         [_TMP_UID, f"r2_test_{_TMP_UID}", "x", _TMP_ORG],
     )
     try:
         _run_router_test(monkeypatch, _TMP_UID)
     finally:
-        # 清理：只删自己的临时数据，绝不触碰 id=1（避免污染其他测试）
+        # 清理：只删自己的临时数据，绝不触碰 id=1（避免污染其他测试）。
+        # ⚠️ PG 强制 publish_records.user_id FK：router 流程会写 publish_records 行 →
+        # 必须先删子表再删 users（BUG-TESTDIALECT-01 夹具适配）。
+        db_manager.execute_update("DELETE FROM publish_records WHERE user_id = ?", [_TMP_UID])
         db_manager.execute_update("DELETE FROM users WHERE id = ?", [_TMP_UID])
         db_manager.execute_update("DELETE FROM organizations WHERE id = ?", [_TMP_ORG])
 

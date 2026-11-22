@@ -72,11 +72,27 @@ def _cleanup_quota_usage():
 # 表结构与迁移
 # ---------------------------------------------------------------------------
 
+def _table_column_names(table: str) -> set:
+    """跨方言取表列名（SQLite 用 PRAGMA / PG 用 information_schema），返回列名集合。
+
+    测试夹具层方言适配：PRAGMA 是 SQLite 专有语法，PG 下必须换 information_schema
+    （BUG-TESTDIALECT-01）。
+    """
+    if db_manager.db_type == "sqlite":
+        rows = db_manager.execute_query(f"PRAGMA table_info({table})")
+        return {r["name"] for r in rows} if rows else set()
+    rows = db_manager.execute_query(
+        "SELECT column_name AS name FROM information_schema.columns "
+        "WHERE table_name = ?",
+        [table],
+    )
+    return {r["name"] for r in rows} if rows else set()
+
+
 def test_quota_usage_table_exists_with_required_columns():
     """quota_usage 表存在且字段齐全（subject_type/subject_id/feature/month/usage_count/updated_at）。"""
-    rows = db_manager.execute_query("PRAGMA table_info(quota_usage)")
-    assert rows, "quota_usage 表应存在"
-    cols = {r["name"] for r in rows}
+    cols = _table_column_names("quota_usage")
+    assert cols, "quota_usage 表应存在"
     for required in ("subject_type", "subject_id", "feature", "month", "usage_count", "updated_at"):
         assert required in cols, f"quota_usage 缺列 {required}"
 
@@ -87,15 +103,17 @@ def test_quota_usage_unique_constraint_on_subject_feature_month():
     month = _current_month()
     db_manager.execute_update(
         "INSERT INTO quota_usage (subject_type, subject_id, feature, month, usage_count, updated_at) "
-        "VALUES ('org', ?, 'ai_generation', ?, 1, datetime('now'))",
+        "VALUES ('org', ?, 'ai_generation', ?, 1, CURRENT_TIMESTAMP)",
         [sid, month],
     )
     # 同一组合再写 → 必须自增（不新增行）
     db_manager.execute_update(
         "INSERT INTO quota_usage (subject_type, subject_id, feature, month, usage_count, updated_at) "
-        "VALUES ('org', ?, 'ai_generation', ?, 1, datetime('now')) "
+        "VALUES ('org', ?, 'ai_generation', ?, 1, CURRENT_TIMESTAMP) "
         "ON CONFLICT(subject_type, subject_id, feature, month) "
-        "DO UPDATE SET usage_count = usage_count + excluded.usage_count",
+        # ⚠️ PG 的 ON CONFLICT DO UPDATE 中裸 usage_count 歧义（目标表 vs excluded），
+        # SQLite 宽容；业务侧 quota_engine 已写 quota_usage. 前缀 —— 夹具对齐（BUG-TESTDIALECT-01）。
+        "DO UPDATE SET usage_count = quota_usage.usage_count + excluded.usage_count",
         [sid, month],
     )
     rows = db_manager.execute_query(
@@ -248,7 +266,7 @@ def test_month_rollover_creates_new_row():
     for month in (last_month, this_month):
         db_manager.execute_update(
             "INSERT INTO quota_usage (subject_type, subject_id, feature, month, usage_count, updated_at) "
-            "VALUES ('org', ?, 'ai_generation', ?, 1, datetime('now'))",
+            "VALUES ('org', ?, 'ai_generation', ?, 1, CURRENT_TIMESTAMP)",
             [sid, month],
         )
     rows = db_manager.execute_query(
@@ -264,7 +282,12 @@ def test_month_rollover_creates_new_row():
 # ---------------------------------------------------------------------------
 
 def test_alembic_single_head_and_upgrade_isolated_db():
-    """隔离库 alembic upgrade 成功，且 alembic heads 只有一个 head（接在 p1a_publish_batch_id_v1 之后）。"""
+    """隔离库 alembic upgrade 成功，且 alembic heads 只有一个 head（接在 p1a_publish_batch_id_v1 之后）。
+
+    方言分支（BUG-TESTDIALECT-01）：SQLite 用临时文件库（原口径）；PG 下 SQLITE_DATABASE_FILE
+    会被 resolve_db_url 忽略（DATABASE_TYPE=postgresql 优先）→ 必须起一次性临时 PG 库，
+    否则 alembic 会 upgrade 到当前测试库、sqlite3 查询空临时库 → 假红。
+    """
     import tempfile
     from alembic.config import Config as _AlembicConfig
     from alembic.script import ScriptDirectory
@@ -275,25 +298,75 @@ def test_alembic_single_head_and_upgrade_isolated_db():
     heads = script.get_heads()
     assert len(heads) == 1, f"alembic heads 必须单 head，实际 {heads}"
 
-    # 隔离库 upgrade（模拟 conftest 机制，但用独立 DB 文件）
-    with tempfile.TemporaryDirectory() as tmp:
-        db_file = os.path.join(tmp, "p1b_isolated.db")
-        old = os.environ.get("SQLITE_DATABASE_FILE")
-        os.environ["SQLITE_DATABASE_FILE"] = db_file
+    from alembic import command as _alembic_command
+
+    if db_manager.db_type == "sqlite":
+        # 隔离库 upgrade（模拟 conftest 机制，但用独立 DB 文件）
+        with tempfile.TemporaryDirectory() as tmp:
+            db_file = os.path.join(tmp, "p1b_isolated.db")
+            old = os.environ.get("SQLITE_DATABASE_FILE")
+            os.environ["SQLITE_DATABASE_FILE"] = db_file
+            try:
+                _alembic_command.upgrade(_cfg, "head")
+            finally:
+                if old is None:
+                    os.environ.pop("SQLITE_DATABASE_FILE", None)
+                else:
+                    os.environ["SQLITE_DATABASE_FILE"] = old
+
+            import sqlite3
+            conn = sqlite3.connect(db_file)
+            cols = [r[1] for r in conn.execute("PRAGMA table_info(quota_usage)")]
+            conn.close()
+            assert cols, "隔离库 upgrade 后 quota_usage 应存在"
+        return
+
+    # PostgreSQL：一次性临时库 fresh upgrade（不 create_all），用完 DROP。
+    import uuid
+
+    import sqlalchemy as _sa
+    from sqlalchemy.engine import make_url as _make_url
+
+    base = _make_url(db_manager.config.postgresql_url)
+    tmp_db = f"ag_fresh_{uuid.uuid4().hex[:10]}"
+
+    def _admin_conn():
+        eng = _sa.create_engine(base.set(database="postgres"))
+        return eng, eng.connect().execution_options(isolation_level="AUTOCOMMIT")
+
+    eng, conn = _admin_conn()
+    try:
+        conn.execute(_sa.text(f'CREATE DATABASE "{tmp_db}"'))
+    finally:
+        conn.close()
+        eng.dispose()
+
+    try:
+        tmp_url = base.set(database=tmp_db)
+        old_url = os.environ.get("DATABASE_URL")
+        # ⚠️ SQLAlchemy 2.x 的 str(URL) 默认隐藏密码（渲染成 ***）→ alembic 解析后
+        # PG 认证失败。必须显式 render_as_string(hide_password=False)（BUG-TESTDIALECT-01 踩坑）。
+        os.environ["DATABASE_URL"] = tmp_url.render_as_string(hide_password=False)
         try:
-            from alembic import command as _alembic_command
             _alembic_command.upgrade(_cfg, "head")
         finally:
-            if old is None:
-                os.environ.pop("SQLITE_DATABASE_FILE", None)
+            if old_url is None:
+                os.environ.pop("DATABASE_URL", None)
             else:
-                os.environ["SQLITE_DATABASE_FILE"] = old
+                os.environ["DATABASE_URL"] = old_url
 
-        import sqlite3
-        conn = sqlite3.connect(db_file)
-        cols = [r[1] for r in conn.execute("PRAGMA table_info(quota_usage)")]
-        conn.close()
-        assert cols, "隔离库 upgrade 后 quota_usage 应存在"
+        rows = db_manager.execute_query(
+            "SELECT column_name AS name FROM information_schema.columns "
+            "WHERE table_name = 'quota_usage'"
+        )
+        assert rows, "PG 隔离库 upgrade 后 quota_usage 应存在"
+    finally:
+        eng, conn = _admin_conn()
+        try:
+            conn.execute(_sa.text(f'DROP DATABASE IF EXISTS "{tmp_db}"'))
+        finally:
+            conn.close()
+            eng.dispose()
 
 
 # ---------------------------------------------------------------------------

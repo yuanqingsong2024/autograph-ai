@@ -12,6 +12,7 @@ P1b T4 —— 多组织归属顺序统一（决策 27 修订/方案一，速查�
 
 测试卫生：独占 id 段 997_800_xxx 起；teardown 自证清理。
 """
+import datetime as _dt
 import inspect
 import itertools as _itertools
 import re
@@ -67,7 +68,7 @@ def _seed_multi_org_user(n=2):
     db_manager.execute_update(
         "INSERT INTO users "
         "(id, username, password_hash, organization_id, created_at, updated_at) "
-        "VALUES (?, ?, ?, NULL, datetime('now'), datetime('now')) "
+        "VALUES (?, ?, ?, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
         "ON CONFLICT(id) DO UPDATE SET organization_id=NULL",
         [user_id, f"p1b_t4_u{user_id}", "x"],
     )
@@ -82,11 +83,14 @@ def _seed_multi_org_user(n=2):
             [oid, f"p1b-t4-org-{oid}", "pro" if i == 0 else "free"],
         )
         # joined_at：i=0 最早（-600s），i=1 较晚（-300s）
+        # ⚠️ datetime('now', ?) 是 SQLite 专有 modifier 语法，PG 不支持 → Python 参数化
+        # （BUG-TESTDIALECT-01）；UTC 与 SQLite datetime('now') 同语义。
+        joined_at = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(seconds=600 - i * 300)
         db_manager.execute_update(
             "INSERT INTO organization_members (user_id, organization_id, joined_at) "
-            "VALUES (?, ?, datetime('now', ?)) "
+            "VALUES (?, ?, ?) "
             "ON CONFLICT(user_id, organization_id) DO UPDATE SET joined_at=excluded.joined_at",
-            [user_id, oid, f"-{600 - i * 300} seconds"],
+            [user_id, oid, joined_at],
         )
     # org_ids[0] = 插入序最先（较晚加入）；expect_org = joined_at 最早 = org_ids[-1]
     return user_id, org_ids
