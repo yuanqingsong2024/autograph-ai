@@ -284,3 +284,26 @@ backend 等 `service_completed_successfully`）→ 等待全部 healthy →
 - 凭据只从 `deploy/docker/.env.test` 读取；该文件已被 `.gitignore` 排除，**不得**入库。
 - 若部分路径未返回 200，先看第 7 节：跨境链路延迟属物理限制，
   排查顺序为 本地 9290 → 隧道 `total_requests` 是否增长 → 边缘 RTT。
+
+---
+
+## 9. 线上测试版的已知功能缺陷（2026-11-22 登记）
+
+本测试版后端运行在**真实 PostgreSQL** 上，因此会暴露 SQLite 下看不到的缺陷。
+当前**已知未修复**（修复进行中，修复后需重建镜像才会生效）：
+
+| 缺陷 | 现象 | 卡 |
+|---|---|---|
+| `quota_engine` PG 参数绑定 | 后端启动日志出现 `quota 缓存启动重建失败（回退空缓存）: List argument must consist only of dictionaries`；带配额闸的端点可能 500；**重启后配额缓存无法回填**（代码语义为「进程重启不丢额度、不白拿满额」，该保证此时失效） | `t_44656ae9` |
+| 测试夹具 SQLite 方言 | 部分后端测试在真实 PG 下于 INSERT 阶段即失败，**没跑到被测逻辑** | `t_56b2e02d` |
+| `CollectorManager` 缺参 / 会话时区 | 工作流 collect 节点执行失败；会话过期判定存在 8 小时时区错位 | `t_8aabf6b7` |
+
+**自查方法**（线上测试版）：
+```bash
+docker --context orbstack logs autograph-test-backend | grep 'quota 缓存'
+# 期望：quota 缓存启动重建完成（回填 N 个 key）
+# 若仍为「回退空缓存」⇒ quota 缺陷未修复
+```
+
+**注意**：修复代码合入 `develop` 后**必须重建镜像并重启容器**，
+否则线上跑的还是旧代码（本节列的缺陷依然存在）。
