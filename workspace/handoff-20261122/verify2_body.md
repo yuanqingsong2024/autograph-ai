@@ -254,3 +254,67 @@ Inspector 之后连接照样读得到 ⇒ **SQLite 全绿是假绿**，PG 才暴
 - 四个容器全部 healthy；`alembic_version = geo_ai_visibility_p0_v1`，110 表。
 - 固定域名跨境延迟 1.3–11.2 秒，偶发一次 URLError（LAX 链路波动，非应用故障；
   本地网关瞬时毫秒级）。**不得把跨境波动写成应用缺陷。**
+
+
+## 十三、最终基线更新（2026-11-22 20:00，dialect 卡已合并后）
+
+**develop 合并提交**：`bfddcd56`（含 `6ed3dd7c` + `c8048281`），交接文档 `f6070c20`。
+
+### 编排方在合并后独立复跑的真实 PostgreSQL 全量
+
+```
+3 failed, 1484 passed, 8 skipped, 2 xfailed, 55 warnings in 89.41s
+```
+
+演进曲线（全部真实 PG、同一 DSN 口径）：
+
+| 时刻 | commit | 结果 |
+|---|---|---|
+| 17:37 | `329d1389`（修复前） | `115 failed, 1351 passed` |
+| 18:03 | quota + collector | `16 failed, 1470 passed` |
+| 19:20 | `6ed3dd7c`（dialect 第一批） | `13 failed, 1474 passed` |
+| **20:00** | **`bfddcd56`（dialect 全部）** | **`3 failed, 1484 passed`** |
+
+### 剩余 3 条 —— 全部是 collector 卡的新增用例
+
+```
+tests/unit/test_temp_result_repository_tz.py::TestTimeZoneAgnosticExpiry::test_past_expiry_consistent_across_representations
+tests/unit/test_temp_result_repository_tz.py::TestTimeZoneAgnosticExpiry::test_create_writes_aware_utc_expiry_and_session_not_expired
+tests/unit/test_temp_result_repository_tz.py::TestMutationDiscrimination::test_legacy_naive_compare_breaks_aware_row
+```
+
+⇒ **本卡的核心任务就是裁决这 3 条**：是「用例设计缺陷」还是「实现缺陷」。
+编排方已完成的独立取证见 `workspace/t_08eac8c5/collect-tz-regression-findings.md`，
+**但本卡必须自行判定，不得直接采信编排方或 collector 卡的结论**。
+
+### SQLite 侧数字（编排方 20:01 实测）
+
+```
+9 failed, 1476 passed, 10 skipped, 2 xfailed
+```
+
+**这 9 条全部是设计意图的 fail-closed 守卫，不是缺陷**：
+- `tests/integration/test_pgwrite_execute_query_commit.py`（3 条）
+- `tests/integration/test_pgwrite_retain_tz.py`（6 条）
+
+二者均为 **PostgreSQL 专属回归**，在 `db_type != "postgresql"` 时显式失败
+（`test_pgwrite_retain_tz.py:31-35`），以防有人在 SQLite 下误以为已验证。
+**判据**：这些用例在**真实 PG** 下必须绿 —— 编排方实测它们在 PG 全量中**已不在失败清单**。
+本卡须复核这一点，**不得**把 SQLite 下这 9 条记为失败。
+
+### dialect 卡的独立性核验（编排方已做，本卡须复核）
+
+- `6ed3dd7c` + `c8048281` **只改 `backend/tests/**`**，业务代码零改动 ✔
+- Inspector 惰性物化形态正确：`insp.get_table_names()` 在 try 块内立即调用并物化，DROP 在 finally ✔
+  ⇒ **本卡须自行确认修复后的夹具返回值不是惰性 Inspector**，
+  并对该修复点做**独立变异**（改回惰性形态）确认 PG 下变红。
+
+## 十四、模型可用性提示
+
+上一轮 dialect 卡因 worker profile 的 `glm-kimi` provider 持续返回
+`502 Upstream request failed` 而长时间零产出（3h45m）。
+本卡若遇到同类情况：
+**读 `~/.hermes/profiles/qa/logs/agent.log` 确认是否 provider 故障**，
+若是，用 `hermes kanban set-model <task_id> claude-opus-5-5 --provider cc-unlimited`
++ `hermes kanban reclaim <task_id>` + `hermes kanban dispatch --max N` 重新派发
+（**reclaim 不会删除 worktree，未提交改动不丢**）。
