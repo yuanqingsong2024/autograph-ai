@@ -37,16 +37,18 @@ services:
     image: postgres:16-alpine
     container_name: autograph-test-pg
     environment:
-      POSTGRES_USER: ${PG_USER:-autograph}
-      POSTGRES_PASSWORD: ${PG_PASSWORD:-autograph_test_pw}
-      POSTGRES_DB: ${PG_DB:-autograph}
+      # fail-closed：口令必须显式提供（.env.test），不再提供弱默认值，
+      # 避免「忘配 env 就静默起一个弱口令库」。
+      POSTGRES_USER: ${PG_USER:?PG_USER 必须显式提供（见 deploy/docker/.env.test）}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?PG_PASSWORD 必须显式提供（见 deploy/docker/.env.test）}
+      POSTGRES_DB: ${PG_DB:?PG_DB 必须显式提供（见 deploy/docker/.env.test）}
     ports:
       # 宿主机端口 5434，避开本机已在用的 autograph-pg(5433)
       - "5434:5432"
     volumes:
       - autograph_test_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-autograph} -d ${PG_DB:-autograph}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -87,7 +89,7 @@ services:
     environment:
       ENVIRONMENT: production
       DATABASE_TYPE: postgresql
-      DATABASE_URL: postgresql://${PG_USER:-autograph}:${PG_PASSWORD:-autograph_test_pw}@pg:5432/${PG_DB:-autograph}
+      DATABASE_URL: postgresql://${PG_USER}:${PG_PASSWORD}@pg:5432/${PG_DB}
       REDIS_ENABLE: "true"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -113,7 +115,7 @@ services:
     environment:
       ENVIRONMENT: production
       DATABASE_TYPE: postgresql
-      DATABASE_URL: postgresql://${PG_USER:-autograph}:${PG_PASSWORD:-autograph_test_pw}@pg:5432/${PG_DB:-autograph}
+      DATABASE_URL: postgresql://${PG_USER}:${PG_PASSWORD}@pg:5432/${PG_DB}
       REDIS_ENABLE: "true"
       REDIS_HOST: redis
       REDIS_PORT: "6379"

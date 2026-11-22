@@ -78,3 +78,71 @@
 - 若修复未合入 `develop`：等待上游，**不得**自行合并或自行修复。
 - 若复验失败：不得自行修复，须写全证据交回编排方重新派单。
 - 凭据（DSN 口令等）一律写 `[REDACTED]`，不得写入报告或看板。
+
+## 四、编排方已实测发现的疑点（必须独立判定，不得直接采信）
+
+编排方在 **真实 PostgreSQL** 下把已合并的两个修复合到一起跑全量，得到：
+
+```
+16 failed, 1470 passed, 8 skipped, 2 xfailed   （修复前为 115 failed）
+```
+
+其中 **3 条失败来自 collector 卡自己新增的测试**（worker 自报该文件通过，两者矛盾，必须查清）：
+
+| 失败用例 | 实测报错 | 疑点 |
+|---|---|---|
+| `test_past_expiry_consistent_across_representations` | `assert repo.is_session_expired(sid_cst) is True` 实际为 `False` | 插入 CST 表示（`+08:00`）后判定为「未过期」 |
+| `test_create_writes_aware_utc_expiry_and_session_not_expired` | 写入的 expires_at 实际为 `'2026-11-23 09:45:14.069640'`（**空格分隔、无 `+00:00`**） | 断言以为拿到 `isoformat()`，实际像是 SQLite `CURRENT_TIMESTAMP` 默认格式 ⇒ **该用例可能根本没走到修复后的写入路径** |
+| `test_legacy_naive_compare_breaks_aware_row` | `pytest.raises(TypeError)` 未触发 | 旧实现比较时未抛 TypeError ⇒ 变异模拟可能与真实旧实现不一致 |
+
+**要求**：
+- 逐条判定这是「**用例设计错误**」还是「**实现缺陷**」，给出判定依据（读代码 + 实测），
+  结论写进报告；**两者都不可接受** —— 用例错误要修用例（并说明为何原用例不成立），
+  实现缺陷要退回修复方。
+- 特别核验 `test_temp_result_repository_tz.py` 的 fixture 是否在**真实 PG** 下真的连到了 PG：
+  该文件的 `_insert_expiry` 用 `?` 占位符直插，SQLite 下可用、PG 下会报错
+  ⇒ 若该文件实际只跑在 SQLite，则它对 PG 路径**没有鉴别力**，
+  必须在 PG 下重跑（这正是本卡要抓的点）。
+- 若判定为用例缺陷，**不得**为了让「全绿」而删断言或放宽断言；
+  修好的用例必须仍能对旧实现变红。
+
+## 五、真实 PG 全量的基线（编排方已取数，供对比）
+
+| 阶段 | 命令 | 结果 |
+|---|---|---|
+| 修复前（develop `329d1389`） | `AG_TEST_DATABASE_URL=... pytest tests -q --tb=line -p no:randomly` | `115 failed, 1351 passed` |
+| 合并 quota+collector 后（编排方组合 worktree 实测） | 同上 | `16 failed, 1470 passed` |
+
+失败数从 115 降到 16；剩余 16 条须逐条判定。
+
+## 六、编排方已核实的存量数据事实（2026-11-22 17:58）
+
+| 环境 | `temp_collection_results` 行数 | `expires_at` 列类型 |
+|---|---|---|
+| 本机 Docker 线上测试版（`autograph-test-pg`） | **0 行**（含 `expires_at` 非空 0 行） | `timestamp without time zone` |
+| 本地验证库（`:55432`） | 测试残留 | `timestamp without time zone` |
+
+⇒ **线上测试版无存量行 ⇒ 存量误判风险为零**，可直接验证修复。
+⇒ 但**生产库有存量**：旧实现写入的是**本地墙钟**（CST），修复后判定侧按 **UTC 墙钟**解读
+⇒ 存量行会被误判「未过期」最多 8 小时。**回归卡必须给出生产侧结论**：
+① 是否需要数据迁移（把存量 `expires_at` 按 UTC 重新解读）；② 若不迁移，误判窗口多长；
+③ 该风险是否阻断本次上线。
+
+## 七、编排方对 quota 修复的技术预审结论（已核实，非阻塞）
+
+- `quota_engine._db_query_rows` 的转换算法（`?`→`:param_N` + list→dict）
+  与 `database_config._execute_postgresql_update` **完全一致**，方向正确。
+- 全仓扫描确认：**无 JSONB `?` 操作符**、**无 SQL 字符串字面量内含 `?`**（仅有正则里的 `?`）
+  ⇒ 按序替换**无操作符误伤风险**。
+- `quota_engine.py` 内 3 条走 PG 分支的 SQL，占位符数与参数列表长度**逐一核对一致**
+  （含 `usage_count - ?` 重复占位那条 = 6 占位符 / 6 参数）。
+- ⇒ **quota 修复技术预审通过**，回归卡重点放在「端到端是否真的不再 500」。
+
+## 八、编排方自查撤回记录（诚实性要求）
+
+- 我曾怀疑 `quota_engine.py:727` 那条 UPDATE 有「7 个 `?` 对 6 个参数 ⇒ 残留 `?`」的缺陷。
+  **实测证伪**：实际为 6 占位符 / 6 参数，残留 0。**该怀疑撤回。**
+- 我曾判断 collector 失败 2 的实测值 `'2026-11-23 09:45:14.069640'` 是
+  「SQLite `CURRENT_TIMESTAMP` 默认格式」。**该判断错误**，实际是
+  **PostgreSQL `timestamp without time zone` 的回读格式**（PG 规范化并截断偏移）。
+  撤回理由：同一文件 SQLite 下 `7 passed`、真实 PG 下 `3 failed`，格式差异正是 PG 行为。
