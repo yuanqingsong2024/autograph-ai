@@ -26,6 +26,14 @@ load_dotenv()
 # 应用侧连 SQLite、与迁移落库不一致（同 env.py 历史缺陷）。
 from backend.core.db_url_resolution import resolve_db_url as _resolve_db_url
 
+# BUG-QMARK-LITERAL-01：? → 命名占位符的引号感知转换（唯一事实源）
+# 绝对导入 + fallback（与本文件既有的 `backend.core.db_url_resolution` 双路径兼容写法一致）
+# —— 保证 qmark_params 在两条导入路径下都是**同一个模块对象**。
+try:
+    from backend.core.qmark_params import convert_qmarks, named_bindings
+except ImportError:  # pragma: no cover - 兼容 core.* 导入路径
+    from core.qmark_params import convert_qmarks, named_bindings
+
 _db_resolved_url, _db_resolved_type = _resolve_db_url(
     database_type=os.getenv('DATABASE_TYPE'),
     database_url=os.getenv('DATABASE_URL', ''),
@@ -229,19 +237,21 @@ class UnifiedDatabaseManager:
         历史缺陷：本方法从不 commit ⇒ INSERT/UPDATE/DELETE 退出 with 时被回滚（静默丢失），
         而 SQLite 分支（autocommit）从不暴露。commit 与 SQLite autocommit 语义对齐，
         保证 execute_query 在两种方言下「执行即持久化」一致（不解析 SQL、不分方言分支）。
+
+        BUG-QMARK-LITERAL-01 修复：`?` → 命名占位符的转换改为**引号感知**
+        （backend/core/qmark_params.py，唯一事实源）。旧实现按字符位置逐个
+        replace('?', ...) ⇒ SQL 字面量里的 `?`（排在真占位符之前时）会抢先被替换，
+        真占位符残留为裸 `?`（PG 里是 JSONB 存在操作符）且字面量内容被污染。
         """
         from sqlalchemy import text
-        
+
         with self.get_postgresql_session() as session:
             if params:
                 # 转换参数格式
                 if isinstance(params, (list, tuple)):
-                    # 将位置参数转换为命名参数
-                    param_dict = {f"param_{i}": param for i, param in enumerate(params)}
-                    # 替换查询中的?为:param_0, :param_1等
-                    formatted_query = query
-                    for i in range(len(params)):
-                        formatted_query = formatted_query.replace('?', f':param_{i}', 1)
+                    # 将位置参数转换为命名参数（引号感知转换）
+                    formatted_query, _n = convert_qmarks(query, prefix="param_")
+                    param_dict = named_bindings(params, prefix="param_")
                     result = session.execute(text(formatted_query), param_dict)
                 else:
                     result = session.execute(text(query), params)
@@ -259,22 +269,25 @@ class UnifiedDatabaseManager:
             return results
     
     def _execute_postgresql_update(self, query: str, params: Union[tuple, list] = None) -> int:
-        """执行PostgreSQL更新"""
+        """执行PostgreSQL更新。
+
+        BUG-QMARK-LITERAL-01：`?` → 命名占位符的转换改为**引号感知**
+        （backend/core/qmark_params.py，唯一事实源）—— 与 _execute_postgresql_query
+        同一算法，避免两处口径分裂。
+        """
         from sqlalchemy import text
-        
+
         with self.get_postgresql_session() as session:
             if params:
                 if isinstance(params, (list, tuple)):
-                    param_dict = {f"param_{i}": param for i, param in enumerate(params)}
-                    formatted_query = query
-                    for i in range(len(params)):
-                        formatted_query = formatted_query.replace('?', f':param_{i}', 1)
+                    formatted_query, _n = convert_qmarks(query, prefix="param_")
+                    param_dict = named_bindings(params, prefix="param_")
                     result = session.execute(text(formatted_query), param_dict)
                 else:
                     result = session.execute(text(query), params)
             else:
                 result = session.execute(text(query))
-            
+
             session.commit()
             return result.rowcount
     
@@ -283,6 +296,10 @@ class UnifiedDatabaseManager:
 
         使用 ``INSERT ... RETURNING``（SQLite>=3.35 与 PostgreSQL 通用），替代 SQLite 专有且
         跨连接无效的 last_insert_rowid 查询。
+
+        BUG-QMARK-LITERAL-01：`?` → 命名占位符的转换改为**引号感知**
+        （backend/core/qmark_params.py，唯一事实源）—— 与 _execute_postgresql_query /
+        _execute_postgresql_update 同一算法。
         """
         sql = query.rstrip().rstrip(";")
         if "RETURNING" not in sql.upper():
@@ -296,9 +313,8 @@ class UnifiedDatabaseManager:
         with self.get_postgresql_session() as session:
             bind = {}
             if params:
-                for i, p in enumerate(params):
-                    sql = sql.replace('?', f':param_{i}', 1)
-                    bind[f"param_{i}"] = p
+                sql, _n = convert_qmarks(sql, prefix="param_")
+                bind = named_bindings(params, prefix="param_")
             row = session.execute(text(sql), bind).fetchone()
             session.commit()
             return row[0] if row else None

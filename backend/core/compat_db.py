@@ -21,6 +21,14 @@ from typing import Any, Iterable, Optional, Sequence
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
+# BUG-QMARK-LITERAL-01：? → 命名占位符的引号感知转换（唯一事实源）
+# 绝对导入 + fallback（与本模块既有的 `backend.core.database_config` / `core.database_config`
+# 双路径兼容写法一致）—— 保证 qmark_params 在两条导入路径下都是**同一个模块对象**。
+try:
+    from backend.core.qmark_params import convert_qmarks
+except ImportError:  # pragma: no cover - 兼容 core.* 导入路径
+    from core.qmark_params import convert_qmarks
+
 _engines: dict[str, Engine] = {}
 _lock = threading.Lock()
 
@@ -44,22 +52,12 @@ def get_app_engine() -> Engine:
 
 
 def _convert_qmarks(sql: str) -> tuple[str, int]:
-    """把 ? 占位符替换为 :_p0.. （跳过引号内的字面量）。"""
-    out, n, quote = [], 0, None
-    for ch in sql:
-        if quote:
-            out.append(ch)
-            if ch == quote:
-                quote = None
-        elif ch in ("'", '"'):
-            quote = ch
-            out.append(ch)
-        elif ch == "?":
-            out.append(f":_p{n}")
-            n += 1
-        else:
-            out.append(ch)
-    return "".join(out), n
+    """把 ? 占位符替换为 :_p0.. （跳过引号内的字面量）。
+
+    BUG-QMARK-LITERAL-01：唯一事实源已收敛到 ``backend/core/qmark_params.py``
+    （引号感知 + 注释感知）。本函数保留为兼容薄封装（占位符名前缀 ``_p``）。
+    """
+    return convert_qmarks(sql, prefix="_p")
 
 
 def _norm(v: Any) -> Any:
