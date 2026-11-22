@@ -78,15 +78,9 @@ def _table_column_names(table: str) -> set:
     测试夹具层方言适配：PRAGMA 是 SQLite 专有语法，PG 下必须换 information_schema
     （BUG-TESTDIALECT-01）。
     """
-    if db_manager.db_type == "sqlite":
-        rows = db_manager.execute_query(f"PRAGMA table_info({table})")
-        return {r["name"] for r in rows} if rows else set()
-    rows = db_manager.execute_query(
-        "SELECT column_name AS name FROM information_schema.columns "
-        "WHERE table_name = ?",
-        [table],
-    )
-    return {r["name"] for r in rows} if rows else set()
+    from backend.tests.unit._dialect_compat import table_column_names
+
+    return table_column_names(table)
 
 
 def test_quota_usage_table_exists_with_required_columns():

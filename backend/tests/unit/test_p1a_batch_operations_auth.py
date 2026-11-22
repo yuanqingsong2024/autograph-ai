@@ -121,7 +121,14 @@ def _seed_users_and_orgs():
 
 
 def _seed_publish_record(rid, uid, content_id=None, org_id=997_300_100):
-    """向 publish_records 插入一条记录。默认组织 A；可传 org_id 造跨组织记录。"""
+    """向 publish_records 插入一条记录。默认组织 A；可传 org_id 造跨组织记录。
+
+    ⚠️ PG 强制 fk_publish_records_content_id_generated_contents（SQLite 默认不强制 →
+    从不报错）。给了 content_id 就必须先有对应的 generated_contents 行，否则 PG 直接
+    ForeignKeyViolation（BUG-TESTDIALECT-01 夹具适配：内容行按需自动补齐）。
+    """
+    if content_id is not None:
+        _seed_generated_content(content_id, uid=uid, org_id=org_id)
     db_manager.execute_update(
         "INSERT INTO publish_records "
         "(id, user_id, organization_id, content_id, platform, status, created_at) "
@@ -139,7 +146,8 @@ def _seed_generated_content(cid, uid, org_id=997_300_100):
     db_manager.execute_update(
         "INSERT INTO generated_contents "
         "(id, user_id, organization_id, title, content, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+        "VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
+        "ON CONFLICT(id) DO NOTHING",
         [cid, uid, org_id, f"gc-{cid}", "正文"],
     )
 
