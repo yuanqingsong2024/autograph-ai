@@ -232,3 +232,55 @@ fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应�
 ⚠️ 本机 PG 库里**没有**真实用户数据；线上测试版看到的是空数据视图。
 ⚠️ 新迁移 `geo_ai_visibility_p0_v1` 是否已在**真实生产库**执行仍未确认
 （需 Railway 部署日志 + 生产五值）。
+
+---
+
+## 7. 已知限制：跨境链路延迟（2026-11-22 实测）
+
+固定域名经 Cloudflare 隧道从本机家宽回源。实测结论：
+
+| 环节 | 实测 |
+|---|---|
+| 本地网关 9290 | 6 ms |
+| 本地后端 8488 | 120 ms |
+| Cloudflare 边缘 TCP 握手 | **190 ms+**（`cf-ray` 显示落点 `-LAX` 洛杉矶） |
+| 固定域名端到端 | 1.3 s – 26 s，15 次采样 13 次成功 |
+
+**判定**：家宽出口在中国，Cloudflare 把该 zone 分配到 LAX 边缘，跨境往返是**物理限制**，
+不是应用、Docker 或隧道配置问题。对照证据：同隧道上的老域名
+`storyfactory.dpdns.org` 表现完全相同（同样 30 s 超时）。
+
+**处置**：
+- 功能验收、内部试用：**可正常使用**（页面与 API 均正确返回）。
+- 面向国内用户的正式上线：改用境内或香港/日本边缘的部署
+  （Railway / Vercel 亚洲区，或国内云 + 自有域名）。
+- 若要排查隧道本身是否健康，判据是
+  `cloudflared tunnel info soloforge` 有 connector，且
+  `http://127.0.0.1:20241/metrics` 的 `cloudflared_tunnel_total_requests`
+  在发请求前后**增长**（不增长 = 请求没到隧道，瓶颈在边缘侧）。
+
+**隧道运维要点**：
+- 本机隧道由 launchd 服务 `com.soloforge.storyfactory-tunnel` 托管（`KeepAlive`），
+  重启用 `launchctl kickstart -k gui/$(id -u)/com.soloforge.storyfactory-tunnel`，
+  不要直接 `kill`（可能留下孤儿 connector 互相顶替）。
+- 协议已设为 `--protocol http2`（QUIC 在家宽链路上会出现
+  `failed to accept QUIC stream: timeout: no recent network activity` 导致请求 30 s 超时）。
+
+---
+
+## 8. 一键恢复（重启机器后）
+
+```bash
+bash deploy/docker/bring-up-test-version.sh
+```
+
+脚本按序完成：检查 OrbStack → 构建三镜像 → 启动栈（migrate 先跑完整 Alembic 链，
+backend 等 `service_completed_successfully`）→ 等待全部 healthy →
+`launchctl kickstart -k` 重启隧道（清理可能存在的孤儿 connector）→
+等待隧道连接 → 对固定域名 5 个路径做 HTTP 验收。
+
+**注意**
+- 必须用 `docker --context orbstack`（默认 `docker` 指向空壳 Docker.app），脚本已内置。
+- 凭据只从 `deploy/docker/.env.test` 读取；该文件已被 `.gitignore` 排除，**不得**入库。
+- 若部分路径未返回 200，先看第 7 节：跨境链路延迟属物理限制，
+  排查顺序为 本地 9290 → 隧道 `total_requests` 是否增长 → 边缘 RTT。

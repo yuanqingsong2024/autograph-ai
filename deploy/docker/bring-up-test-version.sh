@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# 一键恢复本机 Docker 线上测试版（固定域名 autograph.storyfactory.dpdns.org）
+#
+# 用途：Mac 重启 / OrbStack 重启 / 隧道进程异常后，一条命令恢复整套服务。
+#
+# 注意：
+#   - 必须用 `docker --context orbstack`（默认 docker 指向空壳 Docker.app）
+#   - 凭据只从 deploy/docker/.env.test 读取，不写入本脚本、不打印
+#   - 隧道由 launchd 托管，本脚本只负责重启它，不改配置
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$REPO_ROOT"
+
+COMPOSE_FILE="deploy/docker/docker-compose.test.yml"
+ENV_FILE="deploy/docker/.env.test"
+DC=(docker --context orbstack compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
+
+say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+
+# ---------- 1. 前置检查 ----------
+say "检查 OrbStack 与 Compose"
+docker --context orbstack version >/dev/null 2>&1 || {
+  echo "❌ OrbStack 不可用：请先启动 OrbStack（open -a OrbStack）" >&2
+  exit 1
+}
+docker --context orbstack compose version >/dev/null 2>&1 || {
+  echo "❌ docker compose 插件不可用" >&2
+  exit 1
+}
+
+[ -f "$ENV_FILE" ] || {
+  echo "❌ 缺少 $ENV_FILE（应已被 .gitignore 排除，需本地重建，凭据 [REDACTED]）" >&2
+  exit 1
+}
+
+# ---------- 2. 构建镜像 ----------
+say "构建镜像（backend / frontend / migrate）"
+"${DC[@]}" build
+
+# ---------- 3. 启动栈 ----------
+say "启动服务栈（migrate 会先跑完整 Alembic 链，backend 等它成功退出）"
+"${DC[@]}" up -d
+
+say "等待服务健康"
+for i in $(seq 1 60); do
+  pending="$(docker --context orbstack ps --filter name=autograph-test \
+    --format '{{.Names}} {{.Status}}' \
+    | grep -Ev 'healthy|Exited \(0\)' || true)"
+  if [ -z "$pending" ]; then
+    echo "✅ 全部服务已就绪"
+    break
+  fi
+  [ "$i" -eq 60 ] && {
+    echo "❌ 等待超时，仍未就绪：" >&2
+    docker --context orbstack ps --filter name=autograph-test >&2
+    exit 1
+  }
+  sleep 2
+done
+
+# ---------- 4. 重启隧道（清理可能存在的孤儿 connector） ----------
+say "重启 Cloudflare 隧道（launchd 托管，避免孤儿 connector 互顶替）"
+if launchctl list | grep -q com.soloforge.storyfactory-tunnel; then
+  launchctl kickstart -k "gui/$(id -u)/com.soloforge.storyfactory-tunnel"
+else
+  echo "⚠️  未找到 launchd 服务 com.soloforge.storyfactory-tunnel，隧道未重启"
+fi
+
+# 等待隧道注册连接
+say "等待隧道连接建立"
+for i in $(seq 1 30); do
+  if cloudflared tunnel info soloforge 2>/dev/null | grep -q 'CONNECTOR ID'; then
+    echo "✅ 隧道已连接"
+    break
+  fi
+  [ "$i" -eq 30 ] && { echo "❌ 隧道未建立连接，请查 ~/Library/Logs/soloforge-cloudflared.log" >&2; exit 1; }
+  sleep 2
+done
+
+# ---------- 5. 端到端验收 ----------
+say "端到端验收（固定域名）"
+DOMAIN="https://autograph.storyfactory.dpdns.org"
+fail=0
+for path in / /login /dashboard /geo/ai-visibility /api/health; do
+  code="$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$DOMAIN$path" || echo 000)"
+  printf '  %-22s HTTP %s\n' "$path" "$code"
+  case "$code" in
+    200) ;;
+    *) fail=1 ;;
+  esac
+done
+
+if [ "$fail" -ne 0 ]; then
+  echo ""
+  echo "⚠️  部分路径未返回 200。"
+  echo "   本机出口在中国、Cloudflare 该 zone 落点在 LAX 边缘，跨境链路会出现"
+  echo "   190ms+ 基础 RTT 与间歇性超时（属物理限制，非本栈故障）。"
+  echo "   排查顺序：本地 9290 → 隧道 metrics total_requests 是否增长 → 边缘 RTT。"
+  echo "   详见 deploy/docker/README.md 第 7 节。"
+fi
+
+say "完成：$DOMAIN"
