@@ -287,22 +287,43 @@ backend 等 `service_completed_successfully`）→ 等待全部 healthy →
 
 ---
 
-## 9. 线上测试版的已知功能缺陷（2026-11-22 登记）
+## 9. 线上测试版的已知功能缺陷（2026-11-22 22:50 更新）
 
 本测试版后端运行在**真实 PostgreSQL** 上，因此会暴露 SQLite 下看不到的缺陷。
-当前**已知未修复**（修复进行中，修复后需重建镜像才会生效）：
+
+### 9.1 已修复并已部署（2026-11-22 22:42 重建镜像后生效）
+
+| 缺陷 | 现象 | 卡 | 状态 |
+|---|---|---|---|
+| `quota_engine` PG 参数绑定 | 后端启动日志 `quota 缓存启动重建失败（回退空缓存）: List argument must consist only with dictionaries`；带配额闸的端点 500；重启后配额缓存无法回填 | `t_44656ae9` | ✅ 已修（`8c0cdb0e`） |
+| 测试夹具 SQLite 方言 | 部分后端测试在真实 PG 下于 INSERT 阶段即失败，没跑到被测逻辑 | `t_56b2e02d` | ✅ 已修（`bfddcd56`） |
+| `CollectorManager` 缺参 / 会话时区 | 工作流 collect 节点执行失败；会话过期判定存在 8 小时时区错位 | `t_8aabf6b7` | ✅ 已修（`9d35315e`） |
+
+**修复后的真实 PostgreSQL 全量测试结果**（编排方与独立回归卡 `t_023f800e` 各自独立复跑）：
+
+```
+0 failed, 1489 passed, 8 skipped, 2 xfailed
+```
+
+（修复前为 `115 failed, 1351 passed`）
+
+### 9.2 当前已知未修复
 
 | 缺陷 | 现象 | 卡 |
 |---|---|---|
-| `quota_engine` PG 参数绑定 | 后端启动日志出现 `quota 缓存启动重建失败（回退空缓存）: List argument must consist only of dictionaries`；带配额闸的端点可能 500；**重启后配额缓存无法回填**（代码语义为「进程重启不丢额度、不白拿满额」，该保证此时失效） | `t_44656ae9` |
-| 测试夹具 SQLite 方言 | 部分后端测试在真实 PG 下于 INSERT 阶段即失败，**没跑到被测逻辑** | `t_56b2e02d` |
-| `CollectorManager` 缺参 / 会话时区 | 工作流 collect 节点执行失败；会话过期判定存在 8 小时时区错位 | `t_8aabf6b7` |
+| `?` → `:param_N` 转换不感知引号（P2） | SQL **字面量内含 `?`** 且排在真占位符之前时，真占位符被抢先替换 ⇒ 残留裸 `?`（PG 中是 JSONB 操作符）⇒ 语法/语义错误；同时字面量内容被污染。**当前仓库无调用点命中 ⇒ 无线上触发路径** | `t_e212520f`（进行中） |
 
-**自查方法**（线上测试版）：
+### 9.3 自查方法（线上测试版）
+
 ```bash
+# ① quota 缺陷是否已修复
 docker --context orbstack logs autograph-test-backend | grep 'quota 缓存'
 # 期望：quota 缓存启动重建完成（回填 N 个 key）
 # 若仍为「回退空缓存」⇒ quota 缺陷未修复
+
+# ② 历史错误签名是否复发（应为 0）
+docker --context orbstack logs autograph-test-backend \
+  | grep -cE 'List argument must consist only|ForeignKeyViolation|missing 1 required positional'
 ```
 
 **注意**：修复代码合入 `develop` 后**必须重建镜像并重启容器**，
