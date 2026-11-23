@@ -16,6 +16,9 @@ COMPOSE_FILE="deploy/docker/docker-compose.test.yml"
 ENV_FILE="deploy/docker/.env.test"
 DC=(docker --context orbstack compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
 
+# 隧道 connector 数量门禁（BUG-TUNNEL-GATE-01）
+TUNNEL_GATE="$REPO_ROOT/deploy/docker/scripts/check-tunnel-connector-count.sh"
+
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
 # ---------- 1. 前置检查 ----------
@@ -61,6 +64,30 @@ done
 
 # ---------- 4. 重启隧道（清理可能存在的孤儿 connector） ----------
 say "重启 Cloudflare 隧道（launchd 托管，避免孤儿 connector 互顶替）"
+
+# 4.1 门禁前置检查：在重启之前确认「同一时刻只有 1 个 connector」。
+#     理由：孤儿 connector 与权威实例并存会互相顶替 ⇒ 固定域名间歇性 curl 000（40s 超时）。
+#     该缺陷已复发四次 ⇒ 由机器拦截，不依赖人记得。
+#     fail-closed：门禁返回非 0 ⇒ 立即退出，不继续拉起第二个 connector。
+if [ -x "$TUNNEL_GATE" ]; then
+  if ! "$TUNNEL_GATE"; then
+    echo "" >&2
+    echo "❌ 隧道 connector 门禁未通过，已中止（fail-closed）：不继续重启隧道。" >&2
+    echo "   原因：同一时刻存在 0 个或 >1 个 cloudflared connector。" >&2
+    echo "   - >1 个：孤儿实例与 launchd 权威实例互相顶替 ⇒ 固定域名间歇 000（40s 超时）。" >&2
+    echo "     处置：只 kill 未被 launchd 托管的孤儿 PID（门禁输出里会标明哪些是孤儿）；" >&2
+    echo "           权威实例（launchd 托管）用下面的 kickstart 重启。" >&2
+    echo "   - 0 个：隧道未运行。" >&2
+    echo "     处置：直接执行下面的 launchctl kickstart -k 拉起 launchd 托管的权威实例。" >&2
+    echo "   ⛔ 不要 kill 被 launchd 托管的权威实例。" >&2
+    echo "   ⛔ 不要用裸 cloudflared 命令手工起隧道（那是孤儿 connector 的来源）。" >&2
+    echo "   详见 deploy/docker/README.md 第 7 节「隧道 connector 门禁」。" >&2
+    exit 1
+  fi
+else
+  echo "⚠️  未找到门禁脚本 $TUNNEL_GATE，跳过 connector 数量检查（建议恢复该脚本）"
+fi
+
 if launchctl list | grep -q com.soloforge.storyfactory-tunnel; then
   launchctl kickstart -k "gui/$(id -u)/com.soloforge.storyfactory-tunnel"
 else
