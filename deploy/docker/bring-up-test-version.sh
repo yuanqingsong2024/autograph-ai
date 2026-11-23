@@ -21,6 +21,19 @@ TUNNEL_GATE="$REPO_ROOT/deploy/docker/scripts/check-tunnel-connector-count.sh"
 
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
+# ---------- 0. 门禁可用性检查（fail-closed，必须早于任何副作用） ----------
+# ⛔ BUG-TUNNEL-GATE-02 缺口 1：门禁脚本不存在 / 不可执行 ⇒ 立即非 0 退出。
+#    绝不允许「打印 warning 后继续」—— 那等于让文档约定被静默绕过，
+#    恢复流程会继续拉起第二个 connector（孤儿 connector 的来源）。
+if [ ! -f "$TUNNEL_GATE" ] || [ ! -x "$TUNNEL_GATE" ]; then
+  echo "❌ 门禁脚本缺失或不可执行：$TUNNEL_GATE" >&2
+  echo "   fail-closed：已中止恢复流程，不做任何后续动作（不重启隧道、不拉起第二个 connector）。" >&2
+  echo "   处置：从仓库恢复 deploy/docker/scripts/check-tunnel-connector-count.sh" >&2
+  echo "         并确保其可执行（chmod +x），然后重新执行本脚本。" >&2
+  echo "   详见 deploy/docker/README.md 第 7.1 节「隧道 connector 门禁」。" >&2
+  exit 1
+fi
+
 # ---------- 1. 前置检查 ----------
 say "检查 OrbStack 与 Compose"
 docker --context orbstack version >/dev/null 2>&1 || {
@@ -69,23 +82,21 @@ say "重启 Cloudflare 隧道（launchd 托管，避免孤儿 connector 互顶�
 #     理由：孤儿 connector 与权威实例并存会互相顶替 ⇒ 固定域名间歇性 curl 000（40s 超时）。
 #     该缺陷已复发四次 ⇒ 由机器拦截，不依赖人记得。
 #     fail-closed：门禁返回非 0 ⇒ 立即退出，不继续拉起第二个 connector。
-if [ -x "$TUNNEL_GATE" ]; then
-  if ! "$TUNNEL_GATE"; then
-    echo "" >&2
-    echo "❌ 隧道 connector 门禁未通过，已中止（fail-closed）：不继续重启隧道。" >&2
-    echo "   原因：同一时刻存在 0 个或 >1 个 cloudflared connector。" >&2
-    echo "   - >1 个：孤儿实例与 launchd 权威实例互相顶替 ⇒ 固定域名间歇 000（40s 超时）。" >&2
-    echo "     处置：只 kill 未被 launchd 托管的孤儿 PID（门禁输出里会标明哪些是孤儿）；" >&2
-    echo "           权威实例（launchd 托管）用下面的 kickstart 重启。" >&2
-    echo "   - 0 个：隧道未运行。" >&2
-    echo "     处置：直接执行下面的 launchctl kickstart -k 拉起 launchd 托管的权威实例。" >&2
-    echo "   ⛔ 不要 kill 被 launchd 托管的权威实例。" >&2
-    echo "   ⛔ 不要用裸 cloudflared 命令手工起隧道（那是孤儿 connector 的来源）。" >&2
-    echo "   详见 deploy/docker/README.md 第 7 节「隧道 connector 门禁」。" >&2
-    exit 1
-  fi
-else
-  echo "⚠️  未找到门禁脚本 $TUNNEL_GATE，跳过 connector 数量检查（建议恢复该脚本）"
+#     ⛔ 门禁脚本本身的存在性/可执行性已在第 0 步 fail-closed 检查过，
+#        此处不再有「脚本缺失 ⇒ 跳过」的分支（那会让门禁被静默绕过）。
+if ! "$TUNNEL_GATE"; then
+  echo "" >&2
+  echo "❌ 隧道 connector 门禁未通过，已中止（fail-closed）：不继续重启隧道。" >&2
+  echo "   原因：同一时刻存在 0 个或 >1 个 cloudflared connector，或存在未被 launchd 托管的孤儿实例。" >&2
+  echo "   - >1 个：孤儿实例与 launchd 权威实例互相顶替 ⇒ 固定域名间歇 000（40s 超时）。" >&2
+  echo "     处置：只 kill 未被 launchd 托管的孤儿 PID（门禁输出里会标明哪些是孤儿）；" >&2
+  echo "           权威实例（launchd 托管）用下面的 kickstart 重启。" >&2
+  echo "   - 0 个：隧道未运行。" >&2
+  echo "     处置：直接执行下面的 launchctl kickstart -k 拉起 launchd 托管的权威实例。" >&2
+  echo "   ⛔ 不要 kill 被 launchd 托管的权威实例。" >&2
+  echo "   ⛔ 不要用裸 cloudflared 命令手工起隧道（那是孤儿 connector 的来源）。" >&2
+  echo "   详见 deploy/docker/README.md 第 7 节「隧道 connector 门禁」。" >&2
+  exit 1
 fi
 
 if launchctl list | grep -q com.soloforge.storyfactory-tunnel; then
