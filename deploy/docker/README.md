@@ -266,6 +266,81 @@ fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应�
 - 协议已设为 `--protocol http2`（QUIC 在家宽链路上会出现
   `failed to accept QUIC stream: timeout: no recent network activity` 导致请求 30 s 超时）。
 
+### 7.1 隧道 connector 门禁（BUG-TUNNEL-GATE-01）
+
+「孤儿 connector」缺陷已**复发四次**（2026-11-23 08:43 为第四次）。
+现已由机器门禁拦截，不依赖人记得检查。
+
+**脚本**：`deploy/docker/scripts/check-tunnel-connector-count.sh`
+
+**怎么用**
+
+```bash
+# 手动检查（退出码即结论）
+bash deploy/docker/scripts/check-tunnel-connector-count.sh
+
+# 跑脚本自带的自测（5 个场景，不需要真实进程状态）
+bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
+```
+
+`bring-up-test-version.sh` 已在**隧道重启之前**调用该门禁；
+门禁返回非 0 ⇒ 脚本 **fail-closed 退出**（不继续拉起第二个 connector）。
+
+**判据**（结构性质，与命令行写法无关）
+
+| 条件 | 结论 | 退出码 |
+|---|---|---|
+| connector 数 = 0 | 隧道未运行，不算通过 | 2 |
+| connector 数 > 1 | 孤儿与权威并存 ⇒ 互顶风险 | 1 |
+| 恰好 1 个且被 launchd 托管 | 正常 | 0 |
+| 恰好 1 个但未被 launchd 托管 | 孤儿独占，权威未运行 | 3 |
+
+「是否被 launchd 托管」的判据 = `launchctl list` 中存在该 PID 对应的 label。
+
+⛔ **不作为判据的三件事**（实测均为巧合，形态会变）：
+- 命令行**缺 `--config`** —— 本次两次孤儿都缺，但那只是巧合；
+  权威实例与孤儿实例的隧道名、协议参数可以完全相同。
+- **PPID == 1** —— 实测孤儿实例的 PPID 同样是 1（看起来像被 launchd 拉起，实则不是）。
+- **metrics 端口** —— 实测孤儿为随机高位（20242 / 20243），权威为 20241，端口不可当判据。
+
+**失败时怎么办**
+
+| 门禁输出 | 处置 |
+|---|---|
+| >1 个 connector | 只 `kill` **未被 launchd 托管**的那个 PID（输出里已标明「孤儿实例」）；⛔ 不要 kill 权威实例 |
+| 0 个 connector | `launchctl kickstart -k gui/$(id -u)/com.soloforge.storyfactory-tunnel` 拉起权威实例 |
+| 1 个但未被托管 | 先 `kill` 该孤儿，再用上面的 `kickstart` 拉起权威实例 |
+| 需要重启权威实例 | 一律用 `launchctl kickstart -k`，⛔ 不要直接 `kill` |
+
+⛔ **不要用裸 `cloudflared tunnel run <name>` 手工起隧道** —— 那正是孤儿 connector 的来源。
+
+**判据源可注入**（供隔离环境构造坏输入，不依赖真实进程状态）
+
+| 选项 | 环境变量 | 内容格式 |
+|---|---|---|
+| `--ps-file` | `CONNECTOR_PS_FILE` | 进程表快照：`PID 空格 命令行` |
+| `--launchctl-file` | `CONNECTOR_LAUNCHCTL_FILE` | launchd 表快照：`PID<TAB>Status<TAB>Label` |
+| `--est-file` | `CONNECTOR_EST_FILE` | 边缘连接数：`PID<TAB>数量` |
+| `--list-file` | `CONNECTOR_LIST_FILE` | 已算好的清单：`PID<TAB>yes\|no<TAB>连接数<TAB>命令行` |
+
+注入的是**原始证据表**，connector 数量与托管判定仍由脚本计算 ——
+避免把判据本身写进 fixture 导致自测变成同义反复。
+
+**⭐ 关键区分：`000` 超时 ≠ 跨境延迟**
+
+首次复发时该现象被错误结案为「Cloudflare zone 落 LAX 的跨境物理限制」—— **那是误判**。
+必须先在机器上把两类原因分开：
+
+| 现象 | 结论 | 可控性 |
+|---|---|---|
+| 连续探测**全部 200**，耗时 1–27 s 波动 | 跨境 LAX 物理延迟 | **不可控**（只能换部署位置） |
+| 出现 **`000` / 40 s 超时**（curl 超时返回码） | **孤儿 connector 互顶** | **可控**（清孤儿即可） |
+| 出现 502 / 530 | 边缘到 origin 路由不稳 | 先查 connector 数量，再查 ingress |
+
+⛔ 跨境延迟是**延迟**，**不会**产生 40 s 超时（curl 返回 `000`）。
+⛔ 不可用「固定域名比本地慢」直接归因为跨境 —— **必须先跑门禁排除孤儿 connector**，
+否则会把可修的本地问题错记成不可控的物理限制。
+
 ---
 
 ## 8. 一键恢复（重启机器后）
@@ -276,8 +351,8 @@ bash deploy/docker/bring-up-test-version.sh
 
 脚本按序完成：检查 OrbStack → 构建三镜像 → 启动栈（migrate 先跑完整 Alembic 链，
 backend 等 `service_completed_successfully`）→ 等待全部 healthy →
-`launchctl kickstart -k` 重启隧道（清理可能存在的孤儿 connector）→
-等待隧道连接 → 对固定域名 5 个路径做 HTTP 验收。
+**隧道 connector 门禁**（见第 7.1 节；返回非 0 ⇒ fail-closed 退出，不重启隧道）→
+`launchctl kickstart -k` 重启隧道 → 等待隧道连接 → 对固定域名 5 个路径做 HTTP 验收。
 
 **注意**
 - 必须用 `docker --context orbstack`（默认 `docker` 指向空壳 Docker.app），脚本已内置。
@@ -312,6 +387,18 @@ backend 等 `service_completed_successfully`）→ 等待全部 healthy →
 | 缺陷 | 现象 | 卡 |
 |---|---|---|
 | `?` → `:param_N` 转换不感知引号（P2） | SQL **字面量内含 `?`** 且排在真占位符之前时，真占位符被抢先替换 ⇒ 残留裸 `?`（PG 中是 JSONB 操作符）⇒ 语法/语义错误；同时字面量内容被污染。**当前仓库无调用点命中 ⇒ 无线上触发路径** | `t_e212520f`（进行中） |
+
+### 9.2.1 已修复：隧道孤儿 connector 门禁（BUG-TUNNEL-GATE-01）
+
+| 项 | 内容 |
+|---|---|
+| 现象 | 固定域名间歇 `curl 000`（40 s 超时），本地网关恒 200/4 ms；**已复发四次** |
+| 根因 | 孤儿 cloudflared connector 与 launchd 权威实例并存 ⇒ 向同一隧道注册并互相顶替 |
+| 误判记录 | 首次复发被结案为「跨境 LAX 物理限制」—— 跨境是**延迟**（1–27 s），不会产生 40 s 超时 |
+| 修复 | 新增 `deploy/docker/scripts/check-tunnel-connector-count.sh`（connector 数量 + launchd 托管态判据）+ 自测 + 接入 `bring-up-test-version.sh`（隧道重启前 fail-closed） |
+| 文档 | 第 7.1 节「隧道 connector 门禁」 |
+
+⛔ 判据**不**依赖「命令行缺 `--config`」「PPID == 1」「metrics 端口」—— 三者实测均为巧合，详见第 7.1 节。
 
 ### 9.3 自查方法（线上测试版）
 
