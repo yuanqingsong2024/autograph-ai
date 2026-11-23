@@ -279,23 +279,43 @@ fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应�
 # 手动检查（退出码即结论）
 bash deploy/docker/scripts/check-tunnel-connector-count.sh
 
-# 跑脚本自带的自测（5 个场景，不需要真实进程状态）
+# 跑脚本自带的自测（10 个场景，不需要真实进程状态）
 bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
 ```
 
-`bring-up-test-version.sh` 已在**隧道重启之前**调用该门禁；
-门禁返回非 0 ⇒ 脚本 **fail-closed 退出**（不继续拉起第二个 connector）。
+`bring-up-test-version.sh` 在**做任何副作用之前**（早于 docker 构建）就检查门禁脚本
+**是否存在且可执行**；随后在**隧道重启之前**调用该门禁。
+两道都是 **fail-closed**：
+
+| 情况 | 行为 |
+|---|---|
+| 门禁脚本**不存在或不可执行** | `bring-up-test-version.sh` **立即非 0 退出**，不做任何后续动作（不构建、不重启隧道、不拉起第二个 connector） |
+| 门禁脚本存在但**判定未通过**（返回非 0） | `bring-up-test-version.sh` **立即非 0 退出**，不执行 `launchctl kickstart` |
+
+⛔ 门禁**没有**「缺失 ⇒ 跳过检查」的路径 —— 否则等于让门禁被静默绕过，
+恢复流程会继续拉起第二个 connector（孤儿 connector 的来源）。
 
 **判据**（结构性质，与命令行写法无关）
 
 | 条件 | 结论 | 退出码 |
 |---|---|---|
 | connector 数 = 0 | 隧道未运行，不算通过 | 2 |
-| connector 数 > 1 | 孤儿与权威并存 ⇒ 互顶风险 | 1 |
+| connector 数 > 允许上限（默认 1） | 超过允许上限 | 1 |
+| 存在**未被 launchd 托管**的 connector（且数 ≤ 上限） | 孤儿实例存在 ⇒ 互顶风险 | 1 |
+| 恰好 1 个且未被 launchd 托管 | 孤儿独占，权威未运行 | 3 |
 | 恰好 1 个且被 launchd 托管 | 正常 | 0 |
-| 恰好 1 个但未被 launchd 托管 | 孤儿独占，权威未运行 | 3 |
+| 全部 connector 均被 launchd 托管且数 ≤ 上限 | 正常 | 0 |
+
+⛔ **孤儿豁免不存在**：放宽 `--max-connectors` / `TUNNEL_MAX_CONNECTORS` 到 ≥2
+**不会**让「未被 launchd 托管的孤儿」变得合法 —— 上限只放宽**数量**，
+「有没有孤儿」这一条判据始终生效。
+⛔ 托管状态**未知**（清单未提供该字段）按**未托管**处理 —— 无法证明托管 ⇒ fail-closed。
 
 「是否被 launchd 托管」的判据 = `launchctl list` 中存在该 PID 对应的 label。
+
+⛔ **判据与文案同源**：脚本先算出唯一结论（`VERDICT` + 退出码），
+再**由结论**渲染输出文案。⛔ 不存在「数量已超过上限却判通过」的分支，
+因此不会出现「数量 2 / 上限 1 / 未超过上限」这类自相矛盾输出。
 
 ⛔ **不作为判据的三件事**（实测均为巧合，形态会变）：
 - 命令行**缺 `--config`** —— 本次两次孤儿都缺，但那只是巧合；
@@ -310,6 +330,7 @@ bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
 | >1 个 connector | 只 `kill` **未被 launchd 托管**的那个 PID（输出里已标明「孤儿实例」）；⛔ 不要 kill 权威实例 |
 | 0 个 connector | `launchctl kickstart -k gui/$(id -u)/com.soloforge.storyfactory-tunnel` 拉起权威实例 |
 | 1 个但未被托管 | 先 `kill` 该孤儿，再用上面的 `kickstart` 拉起权威实例 |
+| 门禁脚本缺失 / 不可执行 | 从仓库恢复 `deploy/docker/scripts/check-tunnel-connector-count.sh` 并 `chmod +x`，再重跑 `bring-up-test-version.sh` |
 | 需要重启权威实例 | 一律用 `launchctl kickstart -k`，⛔ 不要直接 `kill` |
 
 ⛔ **不要用裸 `cloudflared tunnel run <name>` 手工起隧道** —— 那正是孤儿 connector 的来源。
