@@ -5,15 +5,15 @@
 
 ---
 
-## 0. 现状摘要（取数时刻 2026-11-19 +0800）
+## 0. 现状摘要（取数时刻 2026-11-25 +0800）
 
 | 项 | 值 |
 |---|---|
 | 容器运行时 | **OrbStack 2.2.5**（`/usr/local/bin/docker` 指向 OrbStack 的 xbin） |
 | Docker context | 默认是 `desktop-linux`（Docker.app 是空壳 ⇒ socket 无响应 ⇒ 命令挂起）<br>⇒ **必须显式 `--context orbstack`** |
 | Compose | v2.39.2 |
-| 隧道 | `cloudflared` + `soloforge` 隧道（`~/.cloudflared/config.yml`），**已在运行** |
-| 域名 | `autograph.storyfactory.dpdns.org`（DNS CNAME 已创建并生效） |
+| 隧道 | `cloudflared` + **本项目独立隧道 `autograph-preview`**（配置 `~/.cloudflared/config-autograph.yml`，launchd 服务 `com.autograph.storyfactory-tunnel`），**已在运行**<br>⚠️ 与 soloforge-storyfactory 的 `soloforge` 隧道**完全独立**（故障域隔离，见第 3.1 节） |
+| 域名 | `autograph.storyfactory.dpdns.org`（DNS CNAME → `autograph-preview`，已生效） |
 | 宿主机端口 | 前端网关 `9290`、后端 `8488`、PG `5434`、Redis `8479` |
 
 ---
@@ -111,36 +111,51 @@ docker --context orbstack exec -e SEED_USERNAME=testadmin \
 ### 3.1 DNS 记录（已完成）
 
 ```bash
-cloudflared tunnel route dns --overwrite-dns soloforge autograph.storyfactory.dpdns.org
+cloudflared tunnel route dns --overwrite-dns autograph-preview autograph.storyfactory.dpdns.org
 ```
 
-DNS CNAME 指向 soloforge 隧道 ⇒ 解析到 Cloudflare 代理 IP。
+DNS CNAME 指向 **`autograph-preview`** 隧道（本项目独立隧道）⇒ 解析到 Cloudflare 代理 IP。
+
+> ⭐ **2026-11-25 隧道已独立**：拆分为 `autograph-preview`（本项目）与 `soloforge`
+> （soloforge-storyfactory 项目）两条**完全独立**的隧道 —— 不同 tunnel name ⇒
+> 不同 connector 池 ⇒ 不同边缘连接 ⇒ **故障域隔离**。
+> ⛔ 不要再把本项目的 hostname 挂到 `soloforge` 上（那会重新回到共用隧道）。
 
 ### 3.2 ingress 路由
 
-`~/.cloudflared/config.yml` 的 `ingress` 段需含一条（已写入）：
+本项目的 ingress 在**独立配置文件** `~/.cloudflared/config-autograph.yml` 里（已写入）：
 
 ```yaml
+tunnel: 6d11e265-3eb8-4167-b10f-776ec000db68   # 隧道资源 ID（非凭据，可公开）
+credentials-file: ~/.cloudflared/<TUNNEL-UUID>.json  # 凭据文件，内容一律不落文档
+
+ingress:
   - hostname: autograph.storyfactory.dpdns.org
     service: http://127.0.0.1:9290
+  - service: http_status:404
 ```
 
-> 改动前已备份为 `~/.cloudflared/config.yml.bak.<时间戳>`。
-> ⚠️ 改完需**重启 cloudflared 隧道进程**才生效（ingress 在启动时读取）。
+> ⛔ 本项目的 ingress **不再**混在 `~/.cloudflared/config.yml` 里 —— 那份配置属于
+> soloforge-storyfactory 的 `soloforge` 隧道，两边各改各的，互不影响。
+> ⚠️ 改完需**重启 cloudflared 隧道进程**才生效（ingress 在启动时读取）：
+> 用下面的 `launchctl kickstart -k`，不要直接 `kill`。
 
 ### 3.3 隧道重启
 
-先确认当前 cloudflared 进程怎么起的（可能是 launchd / 后台脚本）：
+本项目隧道由 launchd 服务 `com.autograph.storyfactory-tunnel` 托管（`KeepAlive`）：
 
 ```bash
-ps aux | grep '[c]loudflared'
+# 确认当前 cloudflared 进程跑的是哪条隧道（本机可能同时有两个，属正常）
+ps -Ao pid=,command= | grep '[c]loudflared'
+
+# 只重启本项目自己的 launchd 服务
+launchctl kickstart -k gui/$(id -u)/com.autograph.storyfactory-tunnel
 ```
 
-按原方式重启即可（若不确定，先 `kill` 再手工起）：
-
-```bash
-cloudflared tunnel run soloforge
-```
+⛔ **不要** `kickstart` 别的项目的服务（例如 `com.soloforge.storyfactory-tunnel`）——
+那等于重启别人正在用的隧道。
+⛔ **不要**用裸 `cloudflared tunnel run autograph-preview` 手工起隧道 —— 那正是孤儿
+connector 的来源（见第 7.1 节）。
 
 ### 3.4 验收
 
@@ -261,20 +276,25 @@ fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应�
 - 面向国内用户的正式上线：改用境内或香港/日本边缘的部署
   （Railway / Vercel 亚洲区，或国内云 + 自有域名）。
 - 若要排查隧道本身是否健康，判据是
-  `cloudflared tunnel info soloforge` 有 connector，且
+  `cloudflared tunnel info autograph-preview` 有 connector，且
   `http://127.0.0.1:20241/metrics` 的 `cloudflared_tunnel_total_requests`
   在发请求前后**增长**（不增长 = 请求没到隧道，瓶颈在边缘侧）。
 
 **隧道运维要点**：
-- 本机隧道由 launchd 服务 `com.soloforge.storyfactory-tunnel` 托管（`KeepAlive`），
-  重启用 `launchctl kickstart -k gui/$(id -u)/com.soloforge.storyfactory-tunnel`，
+- ⭐ **本项目隧道已独立**（2026-11-25）：隧道名 `autograph-preview`，配置
+  `~/.cloudflared/config-autograph.yml`，launchd 服务 `com.autograph.storyfactory-tunnel`。
+  soloforge-storyfactory 项目用的是另一条隧道（`soloforge`）和另一个 launchd 服务，
+  两者 **connector 池独立、故障域隔离** —— 邻居项目重启/起孤儿都不会影响本项目。
+- 本机隧道由 launchd 服务 `com.autograph.storyfactory-tunnel` 托管（`KeepAlive`），
+  重启用 `launchctl kickstart -k gui/$(id -u)/com.autograph.storyfactory-tunnel`，
   不要直接 `kill`（可能留下孤儿 connector 互相顶替）。
+  ⛔ 不要 `kickstart` 邻居项目的 launchd 服务 —— 那等于重启别人正在用的隧道。
 - 协议已设为 `--protocol http2`（QUIC 在家宽链路上会出现
   `failed to accept QUIC stream: timeout: no recent network activity` 导致请求 30 s 超时）。
 
-### 7.1 隧道 connector 门禁（BUG-TUNNEL-GATE-01）
+### 7.1 隧道 connector 门禁（BUG-TUNNEL-GATE-01 / -02 / -03）
 
-「孤儿 connector」缺陷已**复发四次**（2026-11-23 08:43 为第四次）。
+「孤儿 connector」缺陷已**复发五次**（2026-11-23 08:43 为第四次，23:29 为第五次）。
 现已由机器门禁拦截，不依赖人记得检查。
 
 **脚本**：`deploy/docker/scripts/check-tunnel-connector-count.sh`
@@ -285,13 +305,35 @@ fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应�
 # 手动检查（退出码即结论）
 bash deploy/docker/scripts/check-tunnel-connector-count.sh
 
-# 跑脚本自带的自测（10 个场景，不需要真实进程状态）
+# 跑脚本自带的自测（20 个场景，不需要真实进程状态）
 bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
 ```
 
+⭐ **门禁只管本项目自己的隧道**（BUG-TUNNEL-GATE-03）
+
+隧道在 2026-11-25 拆分为独立隧道后，门禁**必须**只统计跑本项目隧道的 connector：
+
+| 项 | 值 | 来源 |
+|---|---|---|
+| 本项目隧道名 | `autograph-preview` | `--tunnel-name` / `TUNNEL_NAME` |
+| 本项目 launchd 服务 | `com.autograph.storyfactory-tunnel` | `--launchd-service` / `TUNNEL_LAUNCHD_SERVICE` |
+| 邻居项目（soloforge-storyfactory）隧道 | `soloforge`（**与本项目无关，不计入**） | — |
+
+判据（`cmd_runs_tunnel`）：把命令行**按空白切分成 token**，
+要求「某个 token 恰好是 `run`，且紧随其后的 token **恰好等于**隧道名」。
+
+- ✅ 精确 token 相等 ⇒ **不是子串匹配**：`--tunnel-name soloforge` 不会把
+  `run soloforge-preview` 误算进来（将来新增同前缀隧道也不会误伤）
+- ✅ 只看 `run` 的下一个 token ⇒ 不会命中 `--config .../config-autograph.yml` 这类路径
+- ✅ 不关心 `run` 前面有多少参数、顺序如何 ⇒ **不绑命令行整体形状**
+
+⛔ 所以现在本机同时跑着两个 cloudflared（本项目 1 个 + 邻居项目 1 个）时，
+门禁正确输出「检测到 connector 数量：1」并返回 0；**另一个隧道的 PID 会单列在
+「不计入的其它隧道 connector 数量」里，不影响判定**。
+
 `bring-up-test-version.sh` 在**做任何副作用之前**（早于 docker 构建）就检查门禁脚本
-**是否存在且可执行**；随后在**隧道重启之前**调用该门禁。
-两道都是 **fail-closed**：
+**是否存在且可执行**；随后在**隧道重启之前**调用该门禁（并把本项目隧道名 /
+launchd 服务名显式传给门禁）。两道都是 **fail-closed**：
 
 | 情况 | 行为 |
 |---|---|
@@ -301,11 +343,11 @@ bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
 ⛔ 门禁**没有**「缺失 ⇒ 跳过检查」的路径 —— 否则等于让门禁被静默绕过，
 恢复流程会继续拉起第二个 connector（孤儿 connector 的来源）。
 
-**判据**（结构性质，与命令行写法无关）
+**判据**（只针对本项目隧道的 connector；结构性质，与命令行写法无关）
 
 | 条件 | 结论 | 退出码 |
 |---|---|---|
-| connector 数 = 0 | 隧道未运行，不算通过 | 2 |
+| 本项目隧道 connector 数 = 0 | 隧道未运行，不算通过 | 2 |
 | connector 数 > 允许上限（默认 1） | 超过允许上限 | 1 |
 | 存在**未被 launchd 托管**的 connector（且数 ≤ 上限） | 孤儿实例存在 ⇒ 互顶风险 | 1 |
 | 恰好 1 个且未被 launchd 托管 | 孤儿独占，权威未运行 | 3 |
@@ -334,24 +376,38 @@ bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
 | 门禁输出 | 处置 |
 |---|---|
 | >1 个 connector | 只 `kill` **未被 launchd 托管**的那个 PID（输出里已标明「孤儿实例」）；⛔ 不要 kill 权威实例 |
-| 0 个 connector | `launchctl kickstart -k gui/$(id -u)/com.soloforge.storyfactory-tunnel` 拉起权威实例 |
+| 0 个 connector | `launchctl kickstart -k gui/$(id -u)/com.autograph.storyfactory-tunnel` 拉起权威实例 |
 | 1 个但未被托管 | 先 `kill` 该孤儿，再用上面的 `kickstart` 拉起权威实例 |
 | 门禁脚本缺失 / 不可执行 | 从仓库恢复 `deploy/docker/scripts/check-tunnel-connector-count.sh` 并 `chmod +x`，再重跑 `bring-up-test-version.sh` |
 | 需要重启权威实例 | 一律用 `launchctl kickstart -k`，⛔ 不要直接 `kill` |
 
-⛔ **不要用裸 `cloudflared tunnel run <name>` 手工起隧道** —— 那正是孤儿 connector 的来源。
+⛔ **不要用裸 `cloudflared tunnel run autograph-preview` 手工起隧道** —— 那正是孤儿 connector 的来源。
 
 **判据源可注入**（供隔离环境构造坏输入，不依赖真实进程状态）
 
 | 选项 | 环境变量 | 内容格式 |
 |---|---|---|
+| `--tunnel-name` | `TUNNEL_NAME` | 只统计跑这条隧道的 connector，默认 `autograph-preview` |
+| `--launchd-service` | `TUNNEL_LAUNCHD_SERVICE` | 本项目隧道的 launchd 服务名（仅用于提示文案与接入点对齐） |
 | `--ps-file` | `CONNECTOR_PS_FILE` | 进程表快照：`PID 空格 命令行` |
 | `--launchctl-file` | `CONNECTOR_LAUNCHCTL_FILE` | launchd 表快照：`PID<TAB>Status<TAB>Label` |
 | `--est-file` | `CONNECTOR_EST_FILE` | 边缘连接数：`PID<TAB>数量` |
-| `--list-file` | `CONNECTOR_LIST_FILE` | 已算好的清单：`PID<TAB>yes\|no<TAB>连接数<TAB>命令行` |
+| `--list-file` | `CONNECTOR_LIST_FILE` | 已算好的清单：`PID<TAB>yes\|no<TAB>连接数<TAB>命令行`（命令行列参与隧道归属判定，必须提供） |
 
-注入的是**原始证据表**，connector 数量与托管判定仍由脚本计算 ——
+注入的是**原始证据表**，connector 数量、隧道归属与托管判定仍由脚本计算 ——
 避免把判据本身写进 fixture 导致自测变成同义反复。
+
+**自测覆盖的隧道隔离回归**（`test-check-tunnel-connector-count.sh`）
+
+| 场景 | 内容 | 期望 |
+|---|---|---|
+| ⑪ | 同一份进程表里 `run autograph-preview`（托管）+ `run soloforge`（托管） | 数量 1、退出码 0 |
+| ⑫ | `--tunnel-name soloforge`，进程表同时有 `run soloforge` 与 `run soloforge-preview` | 数量 1（子串匹配会数成 2） |
+| ⑬ | 隧道名只出现在 `--config ...config-autograph-preview.yml` 路径里 | 数量 0、非 0 退出 |
+| ⑭ | `--config` 出现在 `run` **之后**（参数顺序变化） | 数量 1、退出码 0 |
+| ⑮ | 只有邻居隧道在跑，本项目 0 个 | 数量 0、非 0 退出（fail-closed） |
+| ⑯ | 门禁通过后 bring-up 的 `launchctl kickstart` 目标与 `cloudflared tunnel info` 目标 | 必须是**本项目**的服务/隧道 |
+| ⑰ | 静态守卫：生产脚本不得再出现邻居项目的服务名 / 隧道名 | 断言全绿 |
 
 **⭐ 关键区分：`000` 超时有两个成因，不要混为一谈**
 
@@ -374,9 +430,11 @@ bash deploy/docker/scripts/test-check-tunnel-connector-count.sh
      - **否** ⇒ 该域名的 ingress / 后端问题
 3. 本地端口直连恒 200 + 经隧道间歇 000 ⇒ 问题在隧道/边缘侧，**不在你的应用**
 
-⚠️ **2026-11-24 实测对照**（同一隧道 `soloforge`）：
+⚠️ **2026-11-24 实测对照**（拆分前，三个域名共用 `soloforge` 隧道）：
 `autograph.storyfactory.dpdns.org` 9/12、`storyfactory.dpdns.org` 9/10、`api.storyfactory.dpdns.org` 4/8，
 而三个本地端口（9290 / 9288）全部 200 ⇒ 残余 000 属**链路层**，与孤儿、与业务代码均无关。
+（2026-11-25 隧道已拆分，本项目走独立隧道 `autograph-preview`；此处的对照结论是**历史证据**，
+用来说明「清完孤儿仍 000」时如何定性。）
 
 ⛔ 跨境延迟是**延迟**，**不会**产生 40 s 超时（curl 返回 `000`）。
 ⛔ 不可用「固定域名比本地慢」直接归因为跨境 —— **必须先跑门禁排除孤儿 connector**，
@@ -394,7 +452,8 @@ bash deploy/docker/bring-up-test-version.sh
 脚本按序完成：检查 OrbStack → 构建三镜像 → 启动栈（migrate 先跑完整 Alembic 链，
 backend 等 `service_completed_successfully`）→ 等待全部 healthy →
 **隧道 connector 门禁**（见第 7.1 节；返回非 0 ⇒ fail-closed 退出，不重启隧道）→
-`launchctl kickstart -k` 重启隧道 → 等待隧道连接 → 对固定域名 5 个路径做 HTTP 验收。
+`launchctl kickstart -k` 重启**本项目**隧道（`com.autograph.storyfactory-tunnel`）→ 等待隧道连接
+（`cloudflared tunnel info autograph-preview`）→ 对固定域名 5 个路径做 HTTP 验收。
 
 **注意**
 - 必须用 `docker --context orbstack`（默认 `docker` 指向空壳 Docker.app），脚本已内置。
@@ -436,10 +495,10 @@ backend 等 `service_completed_successfully`）→ 等待全部 healthy →
 |---|---|
 | 现象 | 固定域名间歇 `curl 000`（40 s 超时），本地网关恒 200/4 ms；**已复发五次**（2026-11-23 08:43 为第四次，23:29 为第五次） |
 | 根因 ① | 孤儿 cloudflared connector 与 launchd 权威实例并存 ⇒ 向同一隧道注册并互相顶替 |
-| 根因 ②（第五次查明） | **跨项目**：`soloforge-storyfactory/scripts/online-up.sh` 会 `pkill -f "cloudflared tunnel .*run soloforge"`（连本项目的 launchd 权威实例一起杀）并裸起同名隧道 ⇒ **两个项目共用同一条 `soloforge` 隧道** |
+| 根因 ②（第五次查明） | **跨项目共用同一条隧道**：`soloforge-storyfactory/scripts/online-up.sh` 每次部署都会**裸起**一个 `soloforge` connector（同名隧道 ⇒ 同一 connector 池 ⇒ 与本项目实例互顶）。⚠️ 该脚本里的 `pkill -f "cloudflared tunnel .*run soloforge"` 经 2026-11-25 实测**匹配不到任何进程**（真实命令行在 `cloudflared` 与 `tunnel` 之间插了 `--config … --protocol http2`，正则断了），因此「它杀掉本项目权威实例」**未被证实**；但裸起同名隧道这一点是真实的，且它每次部署都会堆积一个 connector。✅ **已于 2026-11-25 隧道拆分根治**：本项目改用独立隧道 `autograph-preview` + 独立 launchd 服务 `com.autograph.storyfactory-tunnel` ⇒ 邻居的孤儿不再进入本项目故障域（实测邻居有孤儿时本项目域名仍 8/8 全 200） |
 | 误判记录 | 首次复发被结案为「跨境 LAX 物理限制」—— 跨境是**延迟**（1–27 s），不会产生 40 s 超时。⚠️ 反向也需订正：`000` **不是**孤儿专属症状，清完孤儿仍 000 ⇒ 链路层成因叠加（见第 7.1 节对照实验） |
-| 修复 | 新增 `deploy/docker/scripts/check-tunnel-connector-count.sh`（connector 数量 + launchd 托管态判据）+ 自测（10 场景）+ 接入 `bring-up-test-version.sh`（第 0 步可用性检查 + 隧道重启前 fail-closed） |
-| 能力边界 | 门禁能挡住**本项目内**重复拉起；⛔ **挡不住别的项目抢同一条隧道** ⇒ 根治要靠**隧道名隔离**（不同 tunnel name ⇒ 不同 connector 池） |
+| 修复 | ① 新增 `deploy/docker/scripts/check-tunnel-connector-count.sh`（connector 数量 + launchd 托管态判据）+ 自测 + 接入 `bring-up-test-version.sh`（第 0 步可用性检查 + 隧道重启前 fail-closed）；② **隧道隔离**（本项目改用独立隧道 `autograph-preview`，见第 3.1 节）；③ `BUG-TUNNEL-GATE-03`：门禁改为**只统计本项目隧道的 connector**（精确 token 匹配 + `--tunnel-name`），接入点全部指向本项目 launchd 服务 / 隧道 / 日志 |
+| 能力边界 | ✅ 隧道隔离后**故障域已分离**：邻居项目起孤儿 / 重启只影响它自己的 connector 池。门禁职责收敛为「本项目隧道只有 1 个被 launchd 托管的 connector」；⛔ 门禁**不**统计、也**不**应统计邻居隧道的 connector（否则恒红，见第 7.1 节） |
 | 文档 | 第 7.1 节「隧道 connector 门禁」 |
 
 ⛔ 判据**不**依赖「命令行缺 `--config`」「PPID == 1」「metrics 端口」—— 三者实测均为巧合，详见第 7.1 节。

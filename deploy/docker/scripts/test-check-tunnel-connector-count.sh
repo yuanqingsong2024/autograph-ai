@@ -1,27 +1,38 @@
 #!/usr/bin/env bash
 # ============================================================
-# check-tunnel-connector-count.sh 自测（BUG-TUNNEL-GATE-01 / -02）
+# check-tunnel-connector-count.sh 自测（BUG-TUNNEL-GATE-01 / -02 / -03）
 # ============================================================
-# 覆盖 connector 输入、托管态边界、孤儿豁免边界、接入点 fail-closed：
-#   ① 0 个 connector                        → 期望退出码 非0（隧道未运行）
-#   ② 1 个 connector 且被 launchd 托管       → 期望退出码 0
-#   ③ 2 个 connector（权威 + 孤儿）          → 期望退出码 非0（孤儿互顶）
-#   ④ 3 个 connector                        → 期望退出码 非0
-#   ⑤ 1 个 connector 但未被 launchd 托管     → 期望退出码 非0（孤儿独占）
-#   ⑥ 门禁脚本缺失 ⇒ bring-up 拒绝继续       → 期望退出码 非0 且无任何副作用
-#   ⑦ 放宽 --max-connectors 2 且存在孤儿     → 期望退出码 非0（孤儿豁免不存在）
-#   ⑧ 2 个 connector 全部被 launchd 托管      → 期望退出码 非0（数量超上限）
-#   ⑨ 门禁脚本不可执行 ⇒ bring-up 拒绝继续   → 期望退出码 非0 且无任何副作用
-#   ⑩ 门禁存在但未通过 ⇒ bring-up 中止       → 期望退出码 非0 且确实执行过后续步骤
+# 覆盖 connector 输入、**隧道归属过滤**、托管态边界、孤儿豁免边界、接入点 fail-closed。
+#
+# ① 0 个 connector                        → 非0（隧道未运行）
+# ② 1 个 connector 且被 launchd 托管       → 0
+# ③ 2 个 connector（权威 + 孤儿）          → 非0（孤儿互顶）
+# ④ 3 个 connector                        → 非0
+# ⑤ 1 个 connector 但未被 launchd 托管     → 非0（孤儿独占）
+# ⑥ 门禁脚本缺失 ⇒ bring-up 拒绝继续       → 非0 且无任何副作用
+# ⑦ 放宽 --max-connectors 2 且存在孤儿     → 非0（孤儿豁免不存在）
+# ⑧ 2 个 connector 全部被 launchd 托管      → 非0（数量超上限）
+# ⑨ 门禁脚本不可执行 ⇒ bring-up 拒绝继续   → 非0 且无任何副作用
+# ⑩ 门禁存在但未通过 ⇒ bring-up 中止       → 非0 且确实执行过后续步骤
+# ⑪ ⭐ 混合隧道：本项目隧道 1 个（托管）+ 邻居隧道 1 个（托管）
+#                                          → 0 且「检测到 connector 数量：1」
+#                                            （BUG-TUNNEL-GATE-03 最核心的回归用例）
+# ⑫ ⭐ 精确匹配：--tunnel-name soloforge，进程表里同时有 `run soloforge`
+#      与 `run soloforge-preview`            → 0 且数量 1（子串匹配会被证伪）
+# ⑬ ⭐ 隧道名只出现在 --config 路径里（不是 run 的目标） → 非0 且数量 0
+# ⑭ 参数顺序变化（--config 出现在 run 之后）→ 0 且数量 1（不绑命令行形状）
+# ⑮ 只有别的隧道在跑，本项目隧道 0 个        → 非0（数量 0，fail-closed）
+# ⑯ ⭐ 接入点（AC-7）：门禁通过时 bring-up 必须 kickstart **本项目**的
+#      launchd 服务，且 `cloudflared tunnel info` 查**本项目**的隧道
+# ⑰ ⭐ 静态守卫（AC-5 / AC-6）：生产脚本不得再指向 StoryFactory 的服务/隧道/日志
 #
 # ⚠️ 判据用「真实退出码」：cmd >/dev/null 2>&1; echo $?
 #    ⛔ 绝不用管道里的 $?（管道会把退出码换成最后一个命令的）。
 #
 # ⚠️ 注入的是「原始证据表」（进程表 / launchd 表 / 边缘连接数），
-#    connector 数量与托管判定仍由被测脚本计算 —— 避免同义反复。
+#    connector 数量、隧道归属与托管判定仍由被测脚本计算 —— 避免同义反复。
 #
-# fixture 中的 PID / 隧道名取自 2026-11-23 现场取证样本；
-#    隧道 UUID / 账号 ID 等标识一律不出现（[REDACTED]）。
+# ⚠️ fixture 里的 PID 是构造值；隧道 UUID / 账号 ID 等标识一律不出现（[REDACTED]）。
 # ============================================================
 set -uo pipefail
 
@@ -31,84 +42,147 @@ BRINGUP="$(cd "$SCRIPT_DIR/.." && pwd)/bring-up-test-version.sh"
 
 [ -x "$GATE" ] || chmod +x "$GATE" 2>/dev/null
 
+# ---------- 期望值（本项目隧道的唯一事实源）----------
+EXPECT_TUNNEL_NAME="autograph-preview"
+EXPECT_LAUNCHD_SERVICE="com.autograph.storyfactory-tunnel"
+EXPECT_LOG_SUFFIX="Library/Logs/autograph-cloudflared.log"
+
+# ⛔ 下面这两个串是**判据**：断言生产脚本里不得再出现（AC-5 / AC-6）。
+#    它们出现在本文件里正是为了做「不得出现」的断言，不是本项目的配置。
+FORBIDDEN_SERVICE="com.soloforge.storyfactory-tunnel"
+FORBIDDEN_TUNNEL="soloforge"
+
 pass_cnt=0
 fail_cnt=0
 
 WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/tunnel-gate-selftest.XXXXXX")"
-cleanup() { [ -n "${WORKDIR:-}" ] && rm -rf "$WORKDIR"; }
+# 调试/取证：KEEP_WORKDIR=1 时保留 fixture、stub 日志与假仓库（用于贴出证据）
+cleanup() {
+  if [ "${KEEP_WORKDIR:-0}" = "1" ]; then
+    [ -n "${WORKDIR:-}" ] && echo "ℹ️  KEEP_WORKDIR=1：临时目录已保留 $WORKDIR" >&2
+    return 0
+  fi
+  [ -n "${WORKDIR:-}" ] && rm -rf "$WORKDIR"
+}
 trap cleanup EXIT
 
+report() {
+  local ok="$1" name="$2"; shift 2
+  if [ "$ok" -eq 1 ]; then
+    pass_cnt=$((pass_cnt + 1))
+    printf '✅ %s\n' "$name"
+  else
+    fail_cnt=$((fail_cnt + 1))
+    printf '❌ %s\n' "$name"
+  fi
+  local d
+  for d in "$@"; do printf '      %s\n' "$d"; done
+}
+
 # ---------- fixture 构造 ----------
-# 权威实例（launchd 托管，带 --config）
-AUTH_CMD='/opt/homebrew/bin/cloudflared --config /Users/<user>/.cloudflared/config.yml --protocol http2 tunnel run soloforge'
+# 权威实例（launchd 托管，带 --config；跑本项目隧道）
+AUTH_CMD="/opt/homebrew/bin/cloudflared --config /Users/<user>/.cloudflared/config-autograph.yml --protocol http2 tunnel run $EXPECT_TUNNEL_NAME"
 # 孤儿实例（launchd 无记录；实测命令行与权威可完全相同，仅托管态不同）
-ORPHAN_CMD='cloudflared tunnel --protocol http2 run soloforge'
+ORPHAN_CMD="cloudflared tunnel --protocol http2 run $EXPECT_TUNNEL_NAME"
+# 邻居项目的实例（跑**别的**隧道，必须不计入）
+NEIGHBOR_CMD="/opt/homebrew/bin/cloudflared --config /Users/<user>/.cloudflared/config.yml --protocol http2 tunnel run $FORBIDDEN_TUNNEL"
+
+new_fixture() {
+  local tag="$1"
+  FIX_PS="$WORKDIR/ps.$tag"
+  FIX_LC="$WORKDIR/lc.$tag"
+  FIX_EST="$WORKDIR/est.$tag"
+  : > "$FIX_PS"; : > "$FIX_EST"
+  printf 'PID\tStatus\tLabel\n' > "$FIX_LC"
+}
+
+# add_connector <pid> <命令行> [launchd label | -]
+add_connector() {
+  local pid="$1" cmd="$2" label="${3:--}"
+  printf '%s %s\n' "$pid" "$cmd" >> "$FIX_PS"
+  printf '%s\t4\n' "$pid" >> "$FIX_EST"
+  if [ "$label" != "-" ]; then
+    printf '%s\t0\t%s\n' "$pid" "$label" >> "$FIX_LC"
+  fi
+}
 
 # write_fixtures <connector 数> <首个实例是否被 launchd 托管: yes|no> [其余实例是否也全部被托管: yes|no]
 write_fixtures() {
-  local n="$1"                 # connector 数
-  local auth_managed="$2"      # yes/no：唯一/首个实例是否被 launchd 托管
-  local rest_managed="${3:-no}" # yes/no：其余实例是否也全部被 launchd 托管
-  local tag=".$n.$auth_managed.$rest_managed"
-  local ps_f="$WORKDIR/ps$tag"
-  local lc_f="$WORKDIR/lc$tag"
-  local est_f="$WORKDIR/est$tag"
-
-  : > "$ps_f"; : > "$lc_f"; : > "$est_f"
-  printf 'PID\tStatus\tLabel\n' > "$lc_f"
-
-  local i pid cmd
+  local n="$1" auth_managed="$2" rest_managed="${3:-no}"
+  new_fixture "n.$n.$auth_managed.$rest_managed"
+  local i pid cmd label
   for i in $(seq 1 "$n"); do
     pid=$((20000 + i))
-    if [ "$i" -eq 1 ]; then
-      cmd="$AUTH_CMD"
-    else
-      cmd="$ORPHAN_CMD"
-    fi
-    printf '%s %s\n' "$pid" "$cmd" >> "$ps_f"
-    printf '%s\t4\n' "$pid" >> "$est_f"
-    if [ "$i" -eq 1 ] && [ "$auth_managed" = "yes" ]; then
-      printf '%s\t0\tcom.soloforge.storyfactory-tunnel\n' "$pid" >> "$lc_f"
-    elif [ "$i" -gt 1 ] && [ "$rest_managed" = "yes" ]; then
-      printf '%s\t0\tcom.soloforge.storyfactory-tunnel\n' "$pid" >> "$lc_f"
-    fi
+    if [ "$i" -eq 1 ]; then cmd="$AUTH_CMD"; else cmd="$ORPHAN_CMD"; fi
+    label="-"
+    if [ "$i" -eq 1 ] && [ "$auth_managed" = "yes" ]; then label="$EXPECT_LAUNCHD_SERVICE"; fi
+    if [ "$i" -gt 1 ] && [ "$rest_managed" = "yes" ]; then label="$EXPECT_LAUNCHD_SERVICE"; fi
+    add_connector "$pid" "$cmd" "$label"
   done
-
-  FIX_PS="$ps_f"; FIX_LC="$lc_f"; FIX_EST="$est_f"
 }
 
-# ---------- 断言 ----------
-# 用法：assert_exit <期望类别: zero|nonzero> <场景名> <ps> <lc> <est> [额外参数...]
-assert_exit() {
-  local expect="$1" name="$2" ps="$3" lc="$4" est="$5"; shift 5
-  local out rc
-  out="$("$GATE" --ps-file "$ps" --launchctl-file "$lc" --est-file "$est" "$@" 2>&1)"
-  rc=$?
-  local ok=1
+# ---------- 门禁断言 ----------
+GATE_OUT=""
+GATE_RC=0
+
+run_gate() {
+  GATE_OUT="$("$GATE" "$@" 2>&1)"
+  GATE_RC=$?
+}
+
+# 门禁输出里的「检测到 connector 数量：N」（唯一权威行）
+gate_reported_count() {
+  printf '%s\n' "$GATE_OUT" \
+    | sed -n 's/^[[:space:]]*检测到 connector 数量：\([0-9][0-9]*\)$/\1/p' \
+    | head -1
+}
+
+# assert_gate <场景名> <期望: zero|nonzero> <期望数量: N|-|auto> <参数...>
+#   auto = 由期望类别的场景给出（zero→1，nonzero→不校验）
+assert_gate() {
+  local name="$1" expect="$2" want_count="$3"; shift 3
+  run_gate "$@"
+  local rc="$GATE_RC" ok=1 why=()
+
   case "$expect" in
-    zero)   [ "$rc" -eq 0 ] || ok=0 ;;
-    nonzero) [ "$rc" -ne 0 ] || ok=0 ;;
+    zero)
+      [ "$rc" -eq 0 ] || { ok=0; why+=("⛔ 期望退出码 0，实际 $rc"); }
+      ;;
+    nonzero)
+      [ "$rc" -ne 0 ] || { ok=0; why+=("⛔ 期望退出码非 0，实际 $rc"); }
+      ;;
   esac
+
   # ⛔ 自相矛盾防护：判失败的场景输出里不得出现「✅ 通过」类文案
-  if [ "$expect" = "nonzero" ] && printf '%s' "$out" | grep -q '✅'; then
+  if [ "$expect" = "nonzero" ] && printf '%s' "$GATE_OUT" | grep -q '✅'; then
     ok=0
-    printf '      ⛔ 输出含 ✅ 文案但退出码非 0 —— 判据与文案可能脱节\n'
+    why+=("⛔ 输出含 ✅ 文案但退出码非 0 —— 判据与文案可能脱节")
   fi
-  if [ "$ok" -eq 1 ]; then
-    pass_cnt=$((pass_cnt + 1))
-    printf '✅ %s：期望 %s，实际退出码 %s\n' "$name" "$expect" "$rc"
-  else
-    fail_cnt=$((fail_cnt + 1))
-    printf '❌ %s：期望 %s，实际退出码 %s\n' "$name" "$expect" "$rc"
-    printf '%s\n' "$out" | sed 's/^/      /'
+
+  local got
+  got="$(gate_reported_count)"
+
+  # connector 数量断言（AC-3：不只看退出码，还要看「只数了 1 个」）
+  if [ "$want_count" != "-" ]; then
+    if [ "$got" != "$want_count" ]; then
+      ok=0
+      why+=("⛔ 期望「检测到 connector 数量：${want_count}」，实际「${got:-（未输出该行）}」")
+    fi
   fi
-  printf '      真实退出码回读：cmd >/dev/null 2>&1; echo $? → %s\n' "$rc"
+
+  report "$ok" "$name" \
+    "退出码 ${rc}（真实退出码回读：cmd >/dev/null 2>&1; echo \$? → ${rc}）" \
+    "门禁自报 connector 数量：${got:-（未输出该行）}"
+  if [ "$ok" -eq 0 ]; then
+    printf '%s\n' "${why[@]}" | sed 's/^/      /'
+    printf '%s\n' "$GATE_OUT" | sed 's/^/      | /'
+  fi
 }
 
 # ---------- bring-up 接入点断言 ----------
-# 构造一个隔离的假仓库（只含 bring-up 脚本与 .env.test），用 stub 屏蔽
-# docker / launchctl / cloudflared / curl，从而**不产生任何真实副作用**。
-# 用法：assert_bringup <场景名> <gate 模式: missing|notexec|present> [期望副作用: none|some]
+# 在隔离的假仓库里跑 bring-up，用 stub 屏蔽 docker / launchctl / cloudflared / curl，
+# ⇒ **不产生任何真实副作用**。
+# 用法：assert_bringup <场景名> <模式: missing|notexec|gate_fail|gate_pass> <期望副作用: none|some|full>
 assert_bringup() {
   local name="$1" mode="$2" expect_effect="${3:-none}"
   local fake="$WORKDIR/fakerepo.$mode"
@@ -120,19 +194,31 @@ assert_bringup() {
   chmod +x "$fake/deploy/docker/bring-up-test-version.sh"
   : > "$fake/deploy/docker/.env.test"
 
+  local ps_f lc_f est_f
   case "$mode" in
-    missing)  rm -f "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh" ;;
+    missing)
+      rm -f "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
+      ;;
     notexec)
       cp "$GATE" "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
       chmod -x "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
       ;;
-    present)
+    gate_fail)
       cp "$GATE" "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
       chmod +x "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
+      new_fixture "bringup-fail"   # 0 个 connector ⇒ 门禁退出码 2
+      ps_f="$FIX_PS"; lc_f="$FIX_LC"; est_f="$FIX_EST"
+      ;;
+    gate_pass)
+      cp "$GATE" "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
+      chmod +x "$fake/deploy/docker/scripts/check-tunnel-connector-count.sh"
+      new_fixture "bringup-pass"   # 1 个被托管的本项目 connector ⇒ 门禁退出码 0
+      add_connector 95035 "$AUTH_CMD" "$EXPECT_LAUNCHD_SERVICE"
+      ps_f="$FIX_PS"; lc_f="$FIX_LC"; est_f="$FIX_EST"
       ;;
   esac
 
-  # ---- stub：全部副作用写日志，便于断言「有没有被继续执行」----
+  # ---- stub：全部副作用写日志，便于断言「有没有被继续执行 / 目标对不对」----
   cat > "$stubs/docker" <<'EOF'
 #!/usr/bin/env bash
 echo "docker $*" >> "$STUB_LOG_DIR/docker.log"
@@ -141,9 +227,16 @@ case "$*" in
 esac
 exit 0
 EOF
-  cat > "$stubs/launchctl" <<'EOF'
+  # launchctl list 必须吐出本机真实存在的两个隧道的 label（含邻居项目的），
+  # 这样「bring-up 指向了哪个服务」才由 bring-up 自己的变量决定，而非 stub 决定。
+  cat > "$stubs/launchctl" <<EOF
 #!/usr/bin/env bash
-echo "launchctl $*" >> "$STUB_LOG_DIR/launchctl.log"
+echo "launchctl \$*" >> "\$STUB_LOG_DIR/launchctl.log"
+if [ "\$1" = "list" ]; then
+  printf 'PID\tStatus\tLabel\n'
+  printf '95035\t0\t$EXPECT_LAUNCHD_SERVICE\n'
+  printf '3733\t0\t$FORBIDDEN_SERVICE\n'
+fi
 exit 0
 EOF
   cat > "$stubs/cloudflared" <<'EOF'
@@ -160,16 +253,12 @@ exit 0
 EOF
   chmod +x "$stubs"/*
 
-  # present 模式下让门禁确定失败（0 个 connector ⇒ 退出码 2）
-  : > "$WORKDIR/ps.empty2"; : > "$WORKDIR/lc.empty2"; : > "$WORKDIR/est.empty2"
-  printf 'PID\tStatus\tLabel\n' > "$WORKDIR/lc.empty2"
-
   local out rc
   out="$(cd "$fake" && \
     PATH="$stubs:$PATH" STUB_LOG_DIR="$logd" \
-    CONNECTOR_PS_FILE="$WORKDIR/ps.empty2" \
-    CONNECTOR_LAUNCHCTL_FILE="$WORKDIR/lc.empty2" \
-    CONNECTOR_EST_FILE="$WORKDIR/est.empty2" \
+    CONNECTOR_PS_FILE="$ps_f" \
+    CONNECTOR_LAUNCHCTL_FILE="$lc_f" \
+    CONNECTOR_EST_FILE="$est_f" \
     bash deploy/docker/bring-up-test-version.sh 2>&1)"
   rc=$?
 
@@ -177,82 +266,159 @@ EOF
   [ -s "$logd/docker.log" ] && docker_called=1
   [ -s "$logd/launchctl.log" ] && launchctl_called=1
 
-  local ok=1
-  [ "$rc" -ne 0 ] || { ok=0; printf '      ⛔ 期望退出码非 0，实际 %s\n' "$rc"; }
-  printf '%s' "$out" | grep -q '门禁脚本缺失或不可执行' || {
-    [ "$mode" = "present" ] || { ok=0; printf '      ⛔ 输出缺少「门禁脚本缺失或不可执行」的 fail-closed 说明\n'; }
-  }
-  if [ "$expect_effect" = "none" ]; then
-    [ "$docker_called" -eq 0 ] || { ok=0; printf '      ⛔ 门禁缺失/不可执行时仍执行了 docker（说明未 fail-closed 中止）\n'; }
-    [ "$launchctl_called" -eq 0 ] || { ok=0; printf '      ⛔ 门禁缺失/不可执行时仍执行了 launchctl（说明未 fail-closed 中止）\n'; }
-  else
-    [ "$docker_called" -eq 1 ] || { ok=0; printf '      ⛔ 期望门禁之前的步骤已执行（docker 被调用），实际未调用\n'; }
-    [ "$launchctl_called" -eq 0 ] || { ok=0; printf '      ⛔ 门禁未通过却仍执行了 launchctl（隧道重启没有被门禁拦住）\n'; }
-  fi
+  local ok=1 why=()
 
-  if [ "$ok" -eq 1 ]; then
-    pass_cnt=$((pass_cnt + 1))
-    printf '✅ %s：退出码 %s（副作用：docker=%s launchctl=%s）\n' \
-      "$name" "$rc" "$docker_called" "$launchctl_called"
-  else
-    fail_cnt=$((fail_cnt + 1))
-    printf '❌ %s：退出码 %s（副作用：docker=%s launchctl=%s）\n' \
-      "$name" "$rc" "$docker_called" "$launchctl_called"
-    printf '%s\n' "$out" | sed 's/^/      /'
+  case "$expect_effect" in
+    none)
+      [ "$rc" -ne 0 ] || { ok=0; why+=("⛔ 期望退出码非 0，实际 $rc"); }
+      printf '%s' "$out" | grep -q '门禁脚本缺失或不可执行' \
+        || { ok=0; why+=("⛔ 输出缺少「门禁脚本缺失或不可执行」的 fail-closed 说明"); }
+      [ "$docker_called" -eq 0 ] || { ok=0; why+=("⛔ 门禁缺失/不可执行时仍执行了 docker（未 fail-closed 中止）"); }
+      [ "$launchctl_called" -eq 0 ] || { ok=0; why+=("⛔ 门禁缺失/不可执行时仍执行了 launchctl（未 fail-closed 中止）"); }
+      ;;
+    some)
+      [ "$rc" -ne 0 ] || { ok=0; why+=("⛔ 期望退出码非 0，实际 $rc"); }
+      [ "$docker_called" -eq 1 ] || { ok=0; why+=("⛔ 期望门禁之前的步骤已执行（docker 被调用），实际未调用"); }
+      [ "$launchctl_called" -eq 0 ] || { ok=0; why+=("⛔ 门禁未通过却仍执行了 launchctl（隧道重启没有被门禁拦住）"); }
+      ;;
+    full)
+      # ⭐ AC-7：门禁通过后，bring-up 操作的目标必须**是本项目自己的**隧道/服务
+      [ "$rc" -eq 0 ] || { ok=0; why+=("⛔ 期望退出码 0（门禁通过 ⇒ 流程走完），实际 $rc"); }
+      local expect_kick="kickstart -k gui/$(id -u)/$EXPECT_LAUNCHD_SERVICE"
+      local expect_info="tunnel info $EXPECT_TUNNEL_NAME"
+      grep -qF "$expect_kick" "$logd/launchctl.log" 2>/dev/null \
+        || { ok=0; why+=("⛔ bring-up 未 kickstart 本项目服务：期望日志含「${expect_kick}」"); }
+      grep -qF "$expect_info" "$logd/cloudflared.log" 2>/dev/null \
+        || { ok=0; why+=("⛔ bring-up 未查本项目隧道：期望日志含「${expect_info}」"); }
+      if grep -qF "$FORBIDDEN_TUNNEL" "$logd/launchctl.log" 2>/dev/null; then
+        ok=0; why+=("⛔ bring-up 竟对邻居项目的 launchd 服务执行了操作（日志含 ${FORBIDDEN_TUNNEL}）")
+      fi
+      if grep -qF "$FORBIDDEN_TUNNEL" "$logd/cloudflared.log" 2>/dev/null; then
+        ok=0; why+=("⛔ bring-up 竟查询/运行了邻居项目的隧道（日志含 ${FORBIDDEN_TUNNEL}）")
+      fi
+      ;;
+  esac
+
+  report "$ok" "$name" \
+    "退出码 ${rc}（真实退出码回读：cmd >/dev/null 2>&1; echo \$? → ${rc}）" \
+    "副作用：docker=$docker_called launchctl=$launchctl_called"
+  if [ "$ok" -eq 0 ]; then
+    printf '%s\n' "${why[@]}" | sed 's/^/      /'
+    printf '%s\n' "$out" | sed 's/^/      | /'
+    for lf in "$logd"/launchctl.log "$logd"/cloudflared.log; do
+      [ -s "$lf" ] && { printf '      | %s:\n' "$(basename "$lf")"; sed 's/^/      |   /' "$lf"; }
+    done
   fi
-  printf '      真实退出码回读：cmd >/dev/null 2>&1; echo $? → %s\n' "$rc"
+}
+
+# assert_static <场景名> <文件> <正则> <期望: must|mustnot> [说明]
+assert_static() {
+  local name="$1" file="$2" pat="$3" expect="$4" note="${5:-}"
+  local ok=1 why=()
+  if grep -qE "$pat" "$file"; then
+    [ "$expect" = "must" ] || { ok=0; why+=("⛔ $file 里出现了不该出现的：/$pat/ ${note}"); }
+  else
+    [ "$expect" = "mustnot" ] || { ok=0; why+=("⛔ $file 里缺少必需的：/$pat/ ${note}"); }
+  fi
+  report "$ok" "$name" "文件：$(basename "$file")；判据：/$pat/ 期望 $expect"
+  if [ "$ok" -eq 0 ]; then printf '%s\n' "${why[@]}" | sed 's/^/      /'; fi
 }
 
 # ---------- 场景 ----------
-echo "=== 隧道 connector 门禁自测 ==="
+echo "=== 隧道 connector 门禁自测（BUG-TUNNEL-GATE-01 / -02 / -03）==="
 echo "被测脚本：$GATE"
 echo "被测接入点：$BRINGUP"
+echo "本项目隧道：$EXPECT_TUNNEL_NAME ；launchd 服务：$EXPECT_LAUNCHD_SERVICE"
+echo ""
 
 # ① 0 个 connector
-: > "$WORKDIR/ps.empty"; : > "$WORKDIR/lc.empty"; : > "$WORKDIR/est.empty"
-assert_exit nonzero "场景① 0 个 connector（隧道未运行）" \
-  "$WORKDIR/ps.empty" "$WORKDIR/lc.empty" "$WORKDIR/est.empty"
+new_fixture "empty"
+assert_gate "场景① 0 个 connector（隧道未运行）" nonzero 0 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
 
 # ② 1 个 connector 且被 launchd 托管
 write_fixtures 1 yes
-assert_exit zero "场景② 1 个权威 connector（launchd 托管）" \
-  "$FIX_PS" "$FIX_LC" "$FIX_EST"
+assert_gate "场景② 1 个权威 connector（launchd 托管）" zero 1 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
 
 # ③ 2 个 connector（权威 + 孤儿）
 write_fixtures 2 yes
-assert_exit nonzero "场景③ 2 个 connector（权威 + 孤儿）" \
-  "$FIX_PS" "$FIX_LC" "$FIX_EST"
+assert_gate "场景③ 2 个 connector（权威 + 孤儿）" nonzero - \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
 
 # ④ 3 个 connector
 write_fixtures 3 yes
-assert_exit nonzero "场景④ 3 个 connector" \
-  "$FIX_PS" "$FIX_LC" "$FIX_EST"
+assert_gate "场景④ 3 个 connector" nonzero - \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
 
 # ⑤ 1 个 connector 但未被 launchd 托管（孤儿独占）
 write_fixtures 1 no
-assert_exit nonzero "场景⑤ 1 个 connector 但未被 launchd 托管（孤儿独占）" \
-  "$FIX_PS" "$FIX_LC" "$FIX_EST"
+assert_gate "场景⑤ 1 个 connector 但未被 launchd 托管（孤儿独占）" nonzero 1 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
 
 # ⑥ 门禁脚本缺失 ⇒ bring-up 必须 fail-closed 拒绝继续（缺口 1）
 assert_bringup "场景⑥ 门禁脚本缺失 ⇒ bring-up 拒绝继续" missing none
 
-# ⑦ 放宽 --max-connectors 2 且存在孤儿 ⇒ 门禁仍须非 0（缺口 3：孤儿豁免不存在）
+# ⑦ 放宽 --max-connectors 2 且存在孤儿 ⇒ 门禁仍须非 0（孤儿豁免不存在）
 write_fixtures 2 yes
-assert_exit nonzero "场景⑦ 放宽 --max-connectors 2 且存在孤儿 ⇒ 仍拒绝" \
-  "$FIX_PS" "$FIX_LC" "$FIX_EST" --max-connectors 2
+assert_gate "场景⑦ 放宽 --max-connectors 2 且存在孤儿 ⇒ 仍拒绝" nonzero - \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST" --max-connectors 2
 
-# ⑧ 2 个 connector 全部被 launchd 托管 ⇒ 数量超上限，仍须非 0（缺口 2 的判据源）
+# ⑧ 2 个 connector 全部被 launchd 托管 ⇒ 数量超上限，仍须非 0
 write_fixtures 2 yes yes
-assert_exit nonzero "场景⑧ 2 个 connector 全部被托管 ⇒ 仍超过上限" \
-  "$FIX_PS" "$FIX_LC" "$FIX_EST"
+assert_gate "场景⑧ 2 个 connector 全部被托管 ⇒ 仍超过上限" nonzero - \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
 
 # ⑨ 门禁脚本不可执行 ⇒ bring-up 必须 fail-closed 拒绝继续
 assert_bringup "场景⑨ 门禁脚本不可执行 ⇒ bring-up 拒绝继续" notexec none
 
-# ⑩ 门禁存在但未通过 ⇒ bring-up 在门禁处中止（证明接入点自身也被测到）
-assert_bringup "场景⑩ 门禁存在但未通过 ⇒ bring-up 中止" present some
+# ⑩ 门禁存在但未通过 ⇒ bring-up 在门禁处中止（接入点自身也被测到）
+assert_bringup "场景⑩ 门禁存在但未通过 ⇒ bring-up 中止" gate_fail some
+
+# ⑪ ⭐ 混合隧道（BUG-TUNNEL-GATE-03 核心回归）：本项目隧道 + 邻居隧道各 1 个，都托管
+new_fixture "mixed"
+add_connector 95035 "$AUTH_CMD" "$EXPECT_LAUNCHD_SERVICE"
+add_connector 95015 "$NEIGHBOR_CMD" "$FORBIDDEN_SERVICE"
+assert_gate "场景⑪ 混合隧道：本项目 1 个 + 邻居 1 个，只数本项目 ⇒ 通过" zero 1 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
+
+# ⑫ ⭐ 精确匹配（子串匹配会被证伪）：soloforge 与 soloforge-preview 并存
+new_fixture "prefix"
+add_connector 30001 "cloudflared --protocol http2 tunnel run $FORBIDDEN_TUNNEL" "$FORBIDDEN_SERVICE"
+add_connector 30002 "cloudflared --protocol http2 tunnel run $FORBIDDEN_TUNNEL-preview" "$FORBIDDEN_SERVICE"
+assert_gate "场景⑫ 精确隧道名：run soloforge 与 run soloforge-preview ⇒ 只数 1 个" zero 1 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST" \
+  --tunnel-name "$FORBIDDEN_TUNNEL"
+
+# ⑬ ⭐ 隧道名只出现在 --config 路径里（不是 run 的目标）⇒ 数量 0，不得误判
+new_fixture "configpath"
+add_connector 40001 "cloudflared --config /Users/<user>/.cloudflared/config-$EXPECT_TUNNEL_NAME.yml --protocol http2 tunnel run $FORBIDDEN_TUNNEL" "$FORBIDDEN_SERVICE"
+assert_gate "场景⑬ 隧道名只出现在 --config 路径 ⇒ 不计入（数量 0，未运行）" nonzero 0 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
+
+# ⑭ 参数顺序变化（--config 在 run 之后）⇒ 仍须识别（不绑命令行形状）
+new_fixture "order"
+add_connector 50001 "cloudflared tunnel --protocol http2 --config /Users/<user>/.cloudflared/config-autograph.yml run $EXPECT_TUNNEL_NAME" "$EXPECT_LAUNCHD_SERVICE"
+assert_gate "场景⑭ 参数顺序变化（--config 在 run 之后）⇒ 仍识别" zero 1 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
+
+# ⑮ 只有别的隧道在跑 ⇒ 本项目隧道 0 个 ⇒ fail-closed
+new_fixture "neighboronly"
+add_connector 95015 "$NEIGHBOR_CMD" "$FORBIDDEN_SERVICE"
+assert_gate "场景⑮ 只有邻居隧道在跑 ⇒ 本项目数量 0，fail-closed" nonzero 0 \
+  --ps-file "$FIX_PS" --launchctl-file "$FIX_LC" --est-file "$FIX_EST"
+
+# ⑯ ⭐ AC-7：门禁通过时，bring-up 必须操作本项目自己的服务与隧道
+assert_bringup "场景⑯ 接入点：门禁通过后 kickstart 本项目服务 + 查本项目隧道" gate_pass full
+
+# ⑰ ⭐ 静态守卫：生产脚本不得再指向 StoryFactory 的服务 / 隧道 / 日志
+assert_static "场景⑰a 接入点不含邻居项目的 launchd 服务名" "$BRINGUP" "$FORBIDDEN_SERVICE" mustnot "（kickstart 它 = 重启别人的隧道）"
+assert_static "场景⑰b 接入点不含邻居项目的隧道名" "$BRINGUP" "tunnel (info|run) +\"?${FORBIDDEN_TUNNEL}\"?( |$)" mustnot "（查/起别人的隧道）"
+assert_static "场景⑰c 接入点日志路径为本项目日志" "$BRINGUP" "$EXPECT_LOG_SUFFIX" must "（AC-5 要求的日志路径）"
+assert_static "场景⑰d 门禁文案不指向邻居项目的 launchd 服务" "$GATE" "$FORBIDDEN_SERVICE" mustnot "（AC-6 提示文案）"
 
 # ---------- 汇总 ----------
+echo ""
 echo "=== 自测汇总：通过 ${pass_cnt}，失败 ${fail_cnt} ==="
 if [ "$fail_cnt" -ne 0 ]; then
   echo "❌ 自测未通过"

@@ -7,6 +7,12 @@
 #   - 必须用 `docker --context orbstack`（默认 docker 指向空壳 Docker.app）
 #   - 凭据只从 deploy/docker/.env.test 读取，不写入本脚本、不打印
 #   - 隧道由 launchd 托管，本脚本只负责重启它，不改配置
+#
+# ⭐ 隧道已独立（2026-11-25 拆分，BUG-TUNNEL-GATE-03）：
+#   本项目的隧道 = `autograph-preview`，launchd 服务 = `com.autograph.storyfactory-tunnel`。
+#   StoryFactory 用的是另一条隧道、另一个 launchd 服务，两者**故障域隔离**。
+#   ⛔ 本脚本只操作自己的隧道；kickstart 别人的服务等于重启别人在用的隧道。
+#   ⛔ 隧道名 / 服务名 / 日志路径只在本节变量里出现（AC-8），正文一律引用变量。
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -16,7 +22,12 @@ COMPOSE_FILE="deploy/docker/docker-compose.test.yml"
 ENV_FILE="deploy/docker/.env.test"
 DC=(docker --context orbstack compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE")
 
-# 隧道 connector 数量门禁（BUG-TUNNEL-GATE-01）
+# ---------- 本项目隧道的唯一配置入口（AC-8：只在这里出现）----------
+TUNNEL_NAME="${TUNNEL_NAME:-autograph-preview}"
+TUNNEL_LAUNCHD_SERVICE="${TUNNEL_LAUNCHD_SERVICE:-com.autograph.storyfactory-tunnel}"
+TUNNEL_LOG="${TUNNEL_LOG:-$HOME/Library/Logs/autograph-cloudflared.log}"
+
+# 隧道 connector 数量门禁（BUG-TUNNEL-GATE-01 / -02 / -03）
 TUNNEL_GATE="$REPO_ROOT/deploy/docker/scripts/check-tunnel-connector-count.sh"
 
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -84,10 +95,10 @@ say "重启 Cloudflare 隧道（launchd 托管，避免孤儿 connector 互顶�
 #     fail-closed：门禁返回非 0 ⇒ 立即退出，不继续拉起第二个 connector。
 #     ⛔ 门禁脚本本身的存在性/可执行性已在第 0 步 fail-closed 检查过，
 #        此处不再有「脚本缺失 ⇒ 跳过」的分支（那会让门禁被静默绕过）。
-if ! "$TUNNEL_GATE"; then
+if ! "$TUNNEL_GATE" --tunnel-name "$TUNNEL_NAME" --launchd-service "$TUNNEL_LAUNCHD_SERVICE"; then
   echo "" >&2
   echo "❌ 隧道 connector 门禁未通过，已中止（fail-closed）：不继续重启隧道。" >&2
-  echo "   原因：同一时刻存在 0 个或 >1 个 cloudflared connector，或存在未被 launchd 托管的孤儿实例。" >&2
+  echo "   原因：隧道 ${TUNNEL_NAME} 的 connector 数为 0 或超过上限，或存在未被 launchd 托管的孤儿实例。" >&2
   echo "   - >1 个：孤儿实例与 launchd 权威实例互相顶替 ⇒ 固定域名间歇 000（40s 超时）。" >&2
   echo "     处置：只 kill 未被 launchd 托管的孤儿 PID（门禁输出里会标明哪些是孤儿）；" >&2
   echo "           权威实例（launchd 托管）用下面的 kickstart 重启。" >&2
@@ -99,20 +110,20 @@ if ! "$TUNNEL_GATE"; then
   exit 1
 fi
 
-if launchctl list | grep -q com.soloforge.storyfactory-tunnel; then
-  launchctl kickstart -k "gui/$(id -u)/com.soloforge.storyfactory-tunnel"
+if launchctl list | grep -q "$TUNNEL_LAUNCHD_SERVICE"; then
+  launchctl kickstart -k "gui/$(id -u)/$TUNNEL_LAUNCHD_SERVICE"
 else
-  echo "⚠️  未找到 launchd 服务 com.soloforge.storyfactory-tunnel，隧道未重启"
+  echo "⚠️  未找到 launchd 服务 $TUNNEL_LAUNCHD_SERVICE，隧道未重启"
 fi
 
 # 等待隧道注册连接
 say "等待隧道连接建立"
 for i in $(seq 1 30); do
-  if cloudflared tunnel info soloforge 2>/dev/null | grep -q 'CONNECTOR ID'; then
+  if cloudflared tunnel info "$TUNNEL_NAME" 2>/dev/null | grep -q 'CONNECTOR ID'; then
     echo "✅ 隧道已连接"
     break
   fi
-  [ "$i" -eq 30 ] && { echo "❌ 隧道未建立连接，请查 ~/Library/Logs/soloforge-cloudflared.log" >&2; exit 1; }
+  [ "$i" -eq 30 ] && { echo "❌ 隧道未建立连接，请查 $TUNNEL_LOG" >&2; exit 1; }
   sleep 2
 done
 
