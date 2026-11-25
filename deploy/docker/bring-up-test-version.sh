@@ -57,7 +57,7 @@ docker --context orbstack compose version >/dev/null 2>&1 || {
 }
 
 [ -f "$ENV_FILE" ] || {
-  echo "❌ 缺少 $ENV_FILE（应已被 .gitignore 排除，需本地重建，凭据 [REDACTED]）" >&2
+  echo "❌ 缺少 ${ENV_FILE}（应已被 .gitignore 排除，需本地重建，凭据 [REDACTED]）" >&2
   exit 1
 }
 
@@ -113,7 +113,7 @@ fi
 if launchctl list | grep -q "$TUNNEL_LAUNCHD_SERVICE"; then
   launchctl kickstart -k "gui/$(id -u)/$TUNNEL_LAUNCHD_SERVICE"
 else
-  echo "⚠️  未找到 launchd 服务 $TUNNEL_LAUNCHD_SERVICE，隧道未重启"
+  echo "⚠️  未找到 launchd 服务 ${TUNNEL_LAUNCHD_SERVICE}，隧道未重启"
 fi
 
 # 等待隧道注册连接

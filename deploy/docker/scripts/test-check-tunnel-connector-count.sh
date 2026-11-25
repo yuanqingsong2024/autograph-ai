@@ -417,6 +417,43 @@ assert_static "场景⑰b 接入点不含邻居项目的隧道名" "$BRINGUP" "t
 assert_static "场景⑰c 接入点日志路径为本项目日志" "$BRINGUP" "$EXPECT_LOG_SUFFIX" must "（AC-5 要求的日志路径）"
 assert_static "场景⑰d 门禁文案不指向邻居项目的 launchd 服务" "$GATE" "$FORBIDDEN_SERVICE" mustnot "（AC-6 提示文案）"
 
+# ⑱ ⭐⭐ BUG-TUNNEL-GATE-04：$VAR 紧跟多字节 UTF-8 字符 ⇒ bash 把该字符的
+#     首字节当成变量名的一部分 ⇒ `unbound variable` 误报（实测：
+#     `$TUNNEL_LAUNCHD_SERVICE，` ⇒ `TUNNEL_LAUNCHD_SERVICE?: unbound variable`）。
+#     ⛔ 这类缺陷在 mock 注入式自测里不会暴露（自测不真跑 bash 解析），
+#     ⛔ 必须用「真实执行一次 bash 解析」来验，不能只 grep。
+#     本场景做静态扫描：任何生产脚本里出现 `$VAR` + 非 ASCII 字符 ⇒ 失败。
+#     ⛔ 用 python3 实现，不用 `grep -P`：macOS 自带 BSD grep 不支持 -P
+#        （实测 `grep: invalid option -- P`），且 `|| true` 会把该错误吞掉
+#        ⇒ 场景恒绿 = 假阳性。⛔ python3 不可用时必须判失败（fail-closed）。
+assert_no_raw_unicode_var() {
+  local name="$1" file="$2" ok=1 hits=""
+  local out
+  if ! command -v python3 >/dev/null 2>&1; then
+    report 0 "$name" "判据：\$VAR 紧跟非 ASCII 字符 期望 mustnot（⛔ python3 不可用，无法判定 ⇒ fail-closed）"
+    return
+  fi
+  out="$(python3 - "$file" <<'PYEOF'
+import re, sys
+pat = re.compile(r'\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7f]')
+try:
+    with open(sys.argv[1], encoding='utf-8') as f:
+        for i, line in enumerate(f, 1):
+            for m in pat.finditer(line):
+                print(f"{i}:{m.group()!r}")
+except Exception as e:
+    print(f"__ERROR__ {e}", file=sys.stderr)
+    sys.exit(2)
+PYEOF
+)" || { report 0 "$name" "判据：\$VAR 紧跟非 ASCII 字符 期望 mustnot（⛔ 扫描失败 ⇒ fail-closed）"; return; }
+  if [ -n "$out" ]; then ok=0; hits="$out"; fi
+  report "$ok" "$name" "文件：$(basename "$file")；判据：\$VAR 紧跟非 ASCII 字符 期望 mustnot"
+  if [ "$ok" -eq 0 ]; then printf '%s\n' "$hits" | sed 's/^/      /'; fi
+}
+assert_no_raw_unicode_var "场景⑱ 接入点无「\$VAR 紧跟多字节字符」（unbound variable 陷阱）" "$BRINGUP"
+assert_no_raw_unicode_var "场景⑱ 门禁无「\$VAR 紧跟多字节字符」（unbound variable 陷阱）" "$GATE"
+
+
 # ---------- 汇总 ----------
 echo ""
 echo "=== 自测汇总：通过 ${pass_cnt}，失败 ${fail_cnt} ==="
