@@ -133,3 +133,76 @@ RC=0
 无阻塞。实现与验收均已完成。
 
 如需复核：临时副本变异步骤见 §5；真实环境验证见 §6。
+
+
+---
+
+## 9. 收尾阶段（编排方接管）新发现的缺陷：BUG-TUNNEL-GATE-04
+
+worker 交付的实现**在真实执行中会崩**。编排方接管后跑真实
+`bring-up-test-version.sh` 才发现（worker 的自测是 mock 注入，不真跑 bash 解析）。
+
+### 现象
+
+```
+deploy/docker/bring-up-test-version.sh: line 116: TUNNEL_LAUNCHD_SERVICE?: unbound variable
+RC=1
+```
+
+### 根因
+
+bash 变量名解析： `$VAR` 紧跟**多字节 UTF-8 字符**时，bash 把该字符的首字节
+当成变量名的组成部分 ⇒ 变量名被读成 `TUNNEL_LAUNCHD_SERVICE<0xEF>` ⇒ 未绑定报错。
+
+实测（`LC_CTYPE=C.UTF-8`）：
+
+| 写法 | 结果 |
+|---|---|
+| `echo "值 $V，后面"` | ❌ `V?: unbound variable`（RC=1） |
+| `echo "值 ${V}，后面"` | ✅ 正常（RC=0） |
+| `echo "值 $V, 后面"`（半角逗号） | ✅ 正常（RC=0） |
+
+⇒ 修法：变量后紧跟非 ASCII 字符时一律用 `${VAR}` 花括号形式。
+
+### 命中两处
+
+| 位置 | 引入时间 | 说明 |
+|---|---|---|
+| `bring-up-test-version.sh:116` | 本次 worker 改动 | 新引入 |
+| `bring-up-test-version.sh:60` | `283fc196`（一键恢复脚本首版） | **既有缺陷**，因 `.env.test` 一直在，该分支从未被执行 ⇒ 一直没暴露 |
+
+### 修复与防护
+
+1. 两处改为 `${VAR}`。
+2. 新增**场景⑱**静态守卫：扫描生产脚本中「`$VAR` + 非 ASCII 字符」⇒ 判失败。
+3. ⛔ 场景⑱ 用 `python3` 实现，**不用 `grep -P`**：macOS 自带 BSD grep 不支持 `-P`
+   （实测 `grep: invalid option -- P`），而 `|| true` 会把该错误吞掉
+   ⇒ 场景恒绿 = **假阳性**。这个假阳性是编排方**靠注入缺陷验证「仍绿」才发现的**，
+   再次印证「变异后仍绿 ⇏ 用例有鉴别力」。改用 python3 后，
+   python3 不可用 / 扫描异常 ⇒ 一律 fail-closed。
+
+### 场景⑱ 鉴别力证据
+
+| 变异 | 自测结果 |
+|---|---|
+| 基线（已修复） | RC=0，通过 22 / 失败 0 |
+| 把 `${ENV_FILE}` 改回 `$ENV_FILE`（副本） | **RC=1**，通过 21 / 失败 1（场景⑱ 接入点项变红）✅ |
+
+worktree md5 前后一致（`before == after` 为 True）。
+
+### 真实端到端验收（修复后）
+
+```
+$ bash deploy/docker/bring-up-test-version.sh
+RC=0
+  /                      HTTP 200
+  /login                 HTTP 200
+  /dashboard             HTTP 200
+  /geo/ai-visibility     HTTP 200
+  /api/health            HTTP 200
+```
+
+- 跑前 / 跑后 `autograph-preview` PID 均为 95035、soloforge 的 3733 / 55877 均不变
+  ⇒ 接入点确实只操作本项目隧道，未触碰邻居。
+- 门禁复跑 RC=0，只计本项目 1 个 connector，另 2 个标注「与本项目故障域无关」。
+- 固定域名 6/6 全 200。
