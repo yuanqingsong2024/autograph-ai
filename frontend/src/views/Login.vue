@@ -1,181 +1,209 @@
 <template>
-  <div class="future-login-root">
-    <div class="future-bg"></div>
-
-    <!-- Main Card -->
-    <div class="glass-interface">
-      <div class="interface-left">
-        <div class="brand-display">
-          <div class="logo-contain">
-            <picture>
-              <source srcset="/Autograph.ai.webp?v=2" type="image/webp" />
-              <img src="/Autograph.ai.png?v=2" alt="Logo" class="brand-logo" />
-            </picture>
-            <div class="logo-mask"></div>
-            <!-- Mask for small text -->
-            <div class="logo-ring"></div>
-          </div>
-
-          <!-- Feature Badges -->
-          <div class="brand-features">
-            <div class="feature-tag">
-              <span
-                class="ti ti-seo feature-tag-icon"
-                aria-hidden="true"
-              ></span>
-              <span>GEO/SEO 优化</span>
-            </div>
-            <div class="feature-tag">
-              <span
-                class="ti ti-sparkles feature-tag-icon"
-                aria-hidden="true"
-              ></span>
-              <span>AI 内容生成</span>
-            </div>
-            <div class="feature-tag">
-              <span
-                class="ti ti-clipboard-check feature-tag-icon"
-                aria-hidden="true"
-              ></span>
-              <span>网站审计</span>
-            </div>
+  <!--
+    登录页根容器。
+    注意：`future-login-root` 仅作为稳定钩子保留，本版已彻底移除旧的
+    `overflow: hidden` + 固定 `height: 100vh` 组合（那是 P0 裁切的根因）。
+    现在改为 `inset: 0` + `overflow-y: auto` + `min-height: 100dvh`：内容高于
+    视口时纵向滚动而非裁切；卡片用 `margin: auto` 居中，负剩余空间下 auto
+    归零 ⇒ 卡片顶边永远 ≥ 0。
+    必须保留 position: fixed：#app 是 {height:100vh; overflow:hidden}，
+    非 fixed 的根会被裁掉且无法滚动（同时满足 Electron 壳的 drag 区需求）。
+  -->
+  <div class="auth-page auth-tokens future-login-root">
+    <div class="auth-shell">
+      <!-- ── 品牌栏：桌面左栏 / ≤950px 收成顶部条 ── -->
+      <aside class="auth-brand" aria-label="产品简介">
+        <div class="brand-head">
+          <!-- Logo：按图形包围盒裁切（源图 512²，图形区 x 69–438 / y 170–315），
+               纯视口裁切，无硬编码色块遮罩，且排除右下角水印。 -->
+          <div class="brand-lock" role="img" aria-label="Autograph.ai">
+            <img
+              class="brand-lock-img"
+              :src="LOGO_SRC"
+              alt="Autograph.ai"
+              width="183"
+              height="183"
+              decoding="async"
+            />
           </div>
         </div>
 
-        <!-- System Status Footer -->
-        <div class="system-status">
-          <div class="status-item">
-            <div class="status-indicator"></div>
-            <span>系统运行中</span>
-          </div>
-          <div class="status-item">
-            <span>Autograph.ai</span>
-          </div>
+        <div class="brand-copy">
+          <h1 class="brand-h1">
+            研究关键词，生产内容<br />让内容被搜索与 AI 引用
+          </h1>
+          <p class="brand-lead">
+            面向 SEO / GEO 团队的内容优化平台，把四步工作放进同一个工作台。
+          </p>
+          <ol class="steps">
+            <li class="step">
+              <span class="step-n">01</span
+              ><span class="step-t">关键词研究与选题聚类</span>
+            </li>
+            <li class="step">
+              <span class="step-n">02</span
+              ><span class="step-t">结构化内容生成与编辑</span>
+            </li>
+            <li class="step">
+              <span class="step-n">03</span
+              ><span class="step-t">可引用性审计与改写建议</span>
+            </li>
+            <li class="step">
+              <span class="step-n">04</span
+              ><span class="step-t">搜索与 AI 引用表现追踪</span>
+            </li>
+          </ol>
         </div>
 
-        <div class="visual-decor">
-          <div class="floating-orb"></div>
+        <div class="brand-chips">
+          <span class="chip">
+            <span class="ti ti-seo chip-ico" aria-hidden="true"></span>
+            <span class="chip-t">GEO/SEO 优化</span>
+          </span>
+          <span class="chip">
+            <span class="ti ti-sparkles chip-ico" aria-hidden="true"></span>
+            <span class="chip-t">AI 内容生成</span>
+          </span>
+          <span class="chip">
+            <span
+              class="ti ti-clipboard-check chip-ico"
+              aria-hidden="true"
+            ></span>
+            <span class="chip-t">网站审计</span>
+          </span>
         </div>
-      </div>
+      </aside>
 
-      <div class="interface-right">
-        <div class="auth-header">
-          <h2>欢迎回来</h2>
-          <p>登录以访问 GEO/SEO 内容优化平台</p>
-        </div>
+      <!-- ── 表单栏 ── -->
+      <main class="auth-panel">
+        <div class="auth-col">
+          <header class="auth-head">
+            <h2>欢迎回来</h2>
+            <p>登录以访问 GEO/SEO 内容优化平台</p>
+          </header>
 
-        <el-form
-          ref="loginFormRef"
-          :model="loginForm"
-          :rules="loginRules"
-          class="future-form"
-          size="large"
-          @submit.prevent
-        >
-          <el-form-item prop="username">
-            <el-input
-              v-model="loginForm.username"
-              placeholder="请输入用户名或邮箱"
-              class="future-input"
-              autocomplete="username"
-            >
-              <template #prefix>
-                <div class="icon-wrapper">
-                  <span
-                    class="ti ti-user input-icon user-icon"
-                    aria-hidden="true"
-                  ></span>
-                </div>
-              </template>
-            </el-input>
-          </el-form-item>
-
-          <el-form-item prop="password">
-            <el-input
-              v-model="loginForm.password"
-              type="password"
-              placeholder="请输入密码"
-              class="future-input"
-              show-password
-              autocomplete="current-password"
-              @keyup.enter="handleLogin"
-            >
-              <template #prefix>
-                <div class="icon-wrapper">
-                  <span
-                    class="ti ti-lock input-icon lock-icon"
-                    aria-hidden="true"
-                  ></span>
-                </div>
-              </template>
-            </el-input>
-          </el-form-item>
-
-          <div class="form-actions">
-            <el-checkbox v-model="loginForm.rememberMe" class="future-checkbox"
-              >记住我</el-checkbox
-            >
-            <span class="future-link" @click="showForgotPassword"
-              ><span class="ti ti-key" aria-hidden="true"></span>忘记密码？</span
-            >
-          </div>
-
-          <button
-            class="primary-btn"
-            :class="{ loading: loading }"
-            @click="handleLogin"
+          <el-form
+            ref="loginFormRef"
+            :model="loginForm"
+            :rules="loginRules"
+            class="auth-form"
+            size="large"
+            label-position="top"
+            @submit.prevent
           >
-            <template v-if="!loading">
-              <span class="ti ti-login" aria-hidden="true"></span>
-              <span>立即登录</span>
-            </template>
-            <div v-else class="spinner"></div>
-          </button>
-        </el-form>
+            <el-form-item
+              prop="username"
+              label="用户名或邮箱"
+              class="auth-field"
+            >
+              <el-input
+                v-model="loginForm.username"
+                placeholder="请输入用户名或邮箱"
+                autocomplete="username"
+              >
+                <template #prefix>
+                  <span class="ti ti-user auth-ico" aria-hidden="true"></span>
+                </template>
+              </el-input>
+            </el-form-item>
 
-        <div class="auth-footer">
-          <span>还没有账号？</span>
-          <span class="future-link bold" @click="showRegister"
-            ><span class="ti ti-user-plus" aria-hidden="true"></span
-            >注册新账户</span
-          >
+            <el-form-item prop="password" label="密码" class="auth-field">
+              <el-input
+                v-model="loginForm.password"
+                type="password"
+                placeholder="请输入密码"
+                show-password
+                autocomplete="current-password"
+                @keyup.enter="handleLogin"
+              >
+                <template #prefix>
+                  <span class="ti ti-lock auth-ico" aria-hidden="true"></span>
+                </template>
+              </el-input>
+            </el-form-item>
+
+            <div class="form-row">
+              <el-checkbox v-model="loginForm.rememberMe" class="auth-check"
+                >记住我</el-checkbox
+              >
+              <button
+                type="button"
+                class="link auth-link-btn"
+                @click="showForgotPassword"
+              >
+                忘记密码？
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="btn-cta"
+              :class="{ loading: loading }"
+              @click="handleLogin"
+            >
+              <template v-if="!loading">
+                <span class="ti ti-login btn-ico" aria-hidden="true"></span>
+                <span>立即登录</span>
+              </template>
+              <span v-else class="spinner" aria-hidden="true"></span>
+            </button>
+          </el-form>
+
+          <p class="auth-foot">
+            还没有账号？<button
+              type="button"
+              class="link auth-link-btn"
+              @click="showRegister"
+            >
+              注册新账户
+            </button>
+          </p>
         </div>
-      </div>
+      </main>
     </div>
 
     <!-- Dialogs -->
     <el-dialog
       v-model="forgotPasswordVisible"
-      width="400px"
-      class="future-dialog"
+      width="440px"
+      class="future-dialog auth-tokens"
       append-to-body
       :show-close="false"
     >
       <div class="dialog-content">
         <h3>重置密码</h3>
         <p>我们将向您的邮箱发送恢复链接。</p>
-        <el-input
-          v-model="forgotForm.email"
-          placeholder="请输入您的注册邮箱"
-          class="future-input"
-        >
-          <template #prefix
-            ><span
-              class="ti ti-mail dialog-input-icon"
-              aria-hidden="true"
-            ></span
-          ></template>
-        </el-input>
+        <div class="dialog-field">
+          <label class="field-label">注册邮箱</label>
+          <el-input
+            v-model="forgotForm.email"
+            placeholder="请输入您的注册邮箱"
+            aria-label="注册邮箱"
+          >
+            <template #prefix>
+              <span class="ti ti-mail auth-ico" aria-hidden="true"></span>
+            </template>
+          </el-input>
+        </div>
         <div class="dialog-actions">
-          <button class="text-btn" @click="forgotPasswordVisible = false">
+          <button
+            type="button"
+            class="text-btn"
+            @click="forgotPasswordVisible = false"
+          >
             取消
           </button>
           <button
-            class="primary-btn small"
-            :loading="forgotLoading"
+            type="button"
+            class="btn-cta sm"
+            :class="{ loading: forgotLoading }"
             @click="handleForgotPassword"
           >
-            <span class="ti ti-send" aria-hidden="true"></span>发送链接
+            <template v-if="!forgotLoading">
+              <span class="ti ti-send btn-ico" aria-hidden="true"></span
+              >发送链接
+            </template>
+            <span v-else class="spinner" aria-hidden="true"></span>
           </button>
         </div>
       </div>
@@ -183,8 +211,8 @@
 
     <el-dialog
       v-model="registerVisible"
-      width="450px"
-      class="future-dialog"
+      width="480px"
+      class="future-dialog auth-tokens"
       append-to-body
       :show-close="false"
     >
@@ -194,70 +222,56 @@
           ref="registerFormRef"
           :model="registerForm"
           :rules="registerRules"
-          class="future-form compact"
+          class="auth-form compact"
+          label-position="top"
         >
-          <el-form-item prop="username">
-            <el-input
-              v-model="registerForm.username"
-              placeholder="设置用户名"
-              class="future-input"
-            >
-              <template #prefix
-                ><span
-                  class="ti ti-user dialog-input-icon"
-                  aria-hidden="true"
-                ></span
-              ></template>
+          <el-form-item prop="username" label="用户名" class="auth-field">
+            <el-input v-model="registerForm.username" placeholder="设置用户名">
+              <template #prefix>
+                <span class="ti ti-user auth-ico" aria-hidden="true"></span>
+              </template>
             </el-input>
           </el-form-item>
-          <el-form-item prop="email">
-            <el-input
-              v-model="registerForm.email"
-              placeholder="电子邮箱"
-              class="future-input"
-            >
-              <template #prefix
-                ><span
-                  class="ti ti-mail dialog-input-icon"
-                  aria-hidden="true"
-                ></span
-              ></template>
+          <el-form-item prop="email" label="电子邮箱" class="auth-field">
+            <el-input v-model="registerForm.email" placeholder="电子邮箱">
+              <template #prefix>
+                <span class="ti ti-mail auth-ico" aria-hidden="true"></span>
+              </template>
             </el-input>
           </el-form-item>
-          <el-form-item prop="password">
+          <el-form-item prop="password" label="密码" class="auth-field">
             <el-input
               v-model="registerForm.password"
               type="password"
               placeholder="设置密码"
-              class="future-input"
               show-password
             >
-              <template #prefix
-                ><span
-                  class="ti ti-lock dialog-input-icon"
-                  aria-hidden="true"
-                ></span
-              ></template>
+              <template #prefix>
+                <span class="ti ti-lock auth-ico" aria-hidden="true"></span>
+              </template>
             </el-input>
           </el-form-item>
-          <el-form-item prop="confirmPassword">
+          <el-form-item
+            prop="confirmPassword"
+            label="确认密码"
+            class="auth-field"
+          >
             <el-input
               v-model="registerForm.confirmPassword"
               type="password"
               placeholder="确认密码"
-              class="future-input"
               show-password
             >
-              <template #prefix
-                ><span
-                  class="ti ti-lock-check dialog-input-icon"
+              <template #prefix>
+                <span
+                  class="ti ti-lock-check auth-ico"
                   aria-hidden="true"
-                ></span
-              ></template>
+                ></span>
+              </template>
             </el-input>
           </el-form-item>
           <div class="terms-check">
-            <el-checkbox v-model="registerForm.agreeTerms"
+            <el-checkbox v-model="registerForm.agreeTerms" class="auth-check"
               >我已阅读并同意<span class="link" @click="showTerms"
                 >用户协议</span
               >
@@ -269,15 +283,24 @@
           </div>
         </el-form>
         <div class="dialog-actions">
-          <button class="text-btn" @click="registerVisible = false">
+          <button
+            type="button"
+            class="text-btn"
+            @click="registerVisible = false"
+          >
             放弃
           </button>
           <button
-            class="primary-btn small"
-            :loading="registerLoading"
+            type="button"
+            class="btn-cta sm"
+            :class="{ loading: registerLoading }"
             @click="handleRegister"
           >
-            <span class="ti ti-user-plus" aria-hidden="true"></span>立即注册
+            <template v-if="!registerLoading">
+              <span class="ti ti-user-plus btn-ico" aria-hidden="true"></span
+              >立即注册
+            </template>
+            <span v-else class="spinner" aria-hidden="true"></span>
           </button>
         </div>
       </div>
@@ -303,13 +326,18 @@ const registerVisible = ref(false);
 const forgotLoading = ref(false);
 const registerLoading = ref(false);
 
+// Logo 地址：写成脚本常量而非模板静态 src —— 静态 src 会被 Vite 的
+// transformAssetUrls 重写成不带 query 的 URL，与 onMounted 预加载的
+// `/Autograph.ai.webp?v=2` 不一致，导致浏览器按两个 URL 重复下载。
+const LOGO_SRC = "/Autograph.ai.webp?v=2";
+
 // 登录页首屏 LCP 优化：页面挂载后立即预加载 Logo
 onMounted(() => {
   const link = document.createElement("link");
   link.rel = "preload";
   link.as = "image";
   link.type = "image/webp";
-  link.href = "/Autograph.ai.webp?v=2";
+  link.href = LOGO_SRC;
   document.head.appendChild(link);
 });
 
@@ -413,642 +441,942 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.future-login-root {
-  /* THEME VARIABLES - LIGHT FUTURE */
-  --f-bg: #eef0fd;
-  --f-primary: #667eea;
-  --f-primary-hover: #5a67d8;
-  --f-accent: #764ba2;
-  --f-text-main: #0f172a;
-  --f-text-light: #64748b;
+/* ==========================================================================
+   令牌：品牌紫体系。
+   定义在 `:global(.auth-tokens)` 上而非仅根容器——因为 el-dialog 使用了
+   `append-to-body`，挂到 body 下后不再继承根容器的自定义属性，模板给
+   `<el-dialog class="future-dialog auth-tokens">` 一并带上该 class。
+   作用域类名在全局唯一（全仓 grep 无同名规则），不会污染业务页。
+   ========================================================================== */
+:global(.auth-tokens) {
+  /* 表面 */
+  --auth-canvas: #f7f8fa;
+  --auth-surface: #ffffff;
+  --auth-tint-a: #f2f4fe;
+  --auth-tint-b: #eef0fd;
+  --auth-tint-c: #f8f5fd;
 
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  overflow: hidden !important;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  background-color: #0f172a !important;
-  z-index: 10000 !important;
-  -webkit-app-region: drag; /* 允许拖拽登录页面背景 */
+  /* 品牌紫（浅 → 深） */
+  --auth-brand-100: #e6e9fd;
+  --auth-brand-200: #cbd2fb;
+  --auth-brand-400: #8b9cf7;
+  --auth-brand-500: #667eea;
+  --auth-brand-600: #5a67d8;
+  --auth-brand-700: #4c63d2;
+  --auth-brand-900: #4349a8;
+  --auth-violet: #764ba2;
+
+  /* 文字 */
+  --auth-ink: #111827;
+  --auth-text: #1f2937;
+  --auth-text-2: #475569;
+  --auth-text-3: #64748b;
+  --auth-label: #374151;
+
+  /* 线与态 */
+  --auth-line: #e6ebf3;
+  --auth-field-line: #8892a4; /* 3.14:1 on #fff —— 满足非文本 3:1 */
+  --auth-danger: #b91c1c;
+  --auth-danger-bg: #fef2f2;
+  --auth-ring: 0 0 0 3px rgba(90, 103, 216, 0.2);
+
+  /* Element Plus 组件令牌收敛到品牌紫：禁止 #409eff（EP 默认蓝）出现 */
+  --el-color-primary: #5a67d8;
+  --el-color-primary-light-3: #8b9cf7;
+  --el-color-primary-light-5: #cbd2fb;
+  --el-color-primary-light-7: #e6e9fd;
+  --el-color-danger: #b91c1c;
+  --el-checkbox-checked-bg-color: #5a67d8;
+  --el-checkbox-checked-input-border-color: #5a67d8;
+  --el-checkbox-input-border-color-hover: #5a67d8;
+  --el-input-border-color: #8892a4;
+  --el-input-hover-border-color: #667eea;
+  --el-input-focus-border-color: #5a67d8;
+  --el-input-text-color: #111827;
+  --el-input-placeholder-color: #64748b;
+  --el-form-label-font-size: 13px;
+  --el-text-color-regular: #1f2937;
+
+  /* 形状与阴影 */
+  --auth-r-card: 16px;
+  --auth-r-field: 10px;
+  --auth-shadow-card:
+    0 24px 60px -40px rgba(60, 54, 107, 0.38), 0 2px 8px rgba(60, 54, 107, 0.05);
+  --auth-shadow-cta: 0 10px 22px -12px rgba(90, 103, 216, 0.55);
+
+  /* 动效 */
+  --auth-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* AI Core Background */
-.future-bg {
-  position: absolute;
+/* ==========================================================================
+   根容器：P0 裁切根治。
+   旧版是 `position: fixed; inset: 0; height: 100vh; overflow: hidden` ——
+   内容高于视口时直接把卡片顶边推到负值（实测 756×413 时卡片 y=-249，logo
+   出屏）。现在：不裁剪、纵向可滚动、卡片 margin:auto ⇒ 顶边永远 ≥ 0。
+   ========================================================================== */
+.auth-page {
+  box-sizing: border-box;
+  position: fixed;
   inset: 0;
-  background: url("/login-bg.png") center/cover no-repeat;
-  background-image: image-set(
-    url("/login-bg.webp") type("image/webp"),
-    url("/login-bg.png") type("image/png")
-  );
-  z-index: 0;
-  overflow: hidden;
-}
-
-/* Geometric Pattern Overlay */
-.tech-grid {
-  display: none;
-}
-
-/* Ambient Glow Effects */
-.tech-glow {
-  display: none;
-}
-
-.tech-glow-2 {
-  display: none;
-}
-
-/* Interface Container */
-.glass-interface {
-  position: relative;
-  width: 900px;
-  height: 550px;
-  /* Darker/More Transparent Main Container */
-  background: rgba(15, 23, 42, 0.3);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-radius: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow:
-    0 40px 80px -20px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(255, 255, 255, 0.1);
+  z-index: 10000;
   display: flex;
+  min-height: 100dvh;
+  padding: 32px;
+  overflow-y: auto;
+  overflow-x: auto;
+  background: var(--auth-canvas);
+  color: var(--auth-text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-app-region: drag; /* Electron 壳：允许拖拽登录页背景 */
+}
+
+.auth-page *,
+.auth-page *::before,
+.auth-page *::after {
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   外壳：margin:auto 居中 —— 内容高于视口时 auto 归零，顶边 ≥ 0
+   ========================================================================== */
+.auth-shell {
+  margin: auto;
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  background: var(--auth-surface);
+  border: 1px solid var(--auth-line);
+  border-radius: var(--auth-r-card);
+  box-shadow: var(--auth-shadow-card);
   overflow: hidden;
-  z-index: 10;
-  animation: scale-up 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-app-region: no-drag; /* 交互元素不可拖拽 */
 }
 
-@keyframes scale-up {
-  from {
-    opacity: 0;
-    transform: scale(0.9) translateY(40px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-/* Left Side - Brand */
-.interface-left {
-  flex: 1; /* Balanced width */
-  background: rgba(15, 23, 42, 0.6);
+/* ==========================================================================
+   品牌栏
+   ========================================================================== */
+.auth-brand {
+  flex: 0 0 452px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 40px;
-  position: relative;
-  overflow: hidden;
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.brand-display {
-  position: relative;
-  z-index: 2;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.logo-contain {
-  position: relative;
-  width: 280px; /* Wider container */
-  height: 280px;
-  margin: 0 auto 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Ensure mask is contained */
-  overflow: hidden;
-  border-radius: 50%; /* Optional: if we want to clip strictly to circle, but mask works better absolutely */
-  overflow: visible; /* Need visible to let glow out, mask will be inside */
-}
-
-.brand-logo {
-  width: 260px; /* INCREASED SIZE */
-  height: auto;
-  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.4));
-  position: relative;
-  z-index: 2;
-  animation: logo-hover 6s ease-in-out infinite;
-}
-
-/* LOGO MASK DIV */
-.logo-mask {
-  position: absolute;
-  bottom: 60px; /* Adjust based on image layout */
-  right: 50px; /* Adjust based on image layout */
-  width: 60px;
-  height: 20px;
-  background: #343a46; /* Matching Approx Mix of Dark Blue/Black from panel */
-  background-color: transparent;
-  z-index: 3;
-  display: block;
-}
-
-.logo-mask {
-  position: absolute;
-  bottom: 25%; /* Approximate location relative to container */
-  right: 15%;
-  width: 50px;
-  height: 15px;
-  background: #0f172a; /* Fallback dark */
-  opacity: 0.8;
-  filter: blur(2px);
-  display: block;
-  background: #252e3e; /* Approximation of glass color */
-  border-radius: 4px;
-}
-
-/* Ring behind logo */
-.logo-ring {
-  position: absolute;
-  inset: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.2); /* Lighter for dark bg */
-  border-radius: 50%;
-  animation: rotate-slow 60s linear infinite;
-  opacity: 0.4;
-}
-
-@keyframes logo-hover {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes rotate-slow {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-/* Feature Badges */
-.brand-features {
-  display: flex;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.feature-tag {
-  background: rgba(255, 255, 255, 0.1); /* Dark mode tag */
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 6px 14px;
-  border-radius: 16px;
-  font-size: 12px;
-  font-weight: 500;
-  color: #e2e8f0; /* Light text */
-  backdrop-filter: blur(4px);
-  transition: all 0.3s;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.feature-tag:hover {
-  background: rgba(255, 255, 255, 0.2);
-  transform: translateY(-2px);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-.feature-tag .feature-tag-icon {
-  font-size: 14px;
-  color: #e2e8f0;
-}
-.feature-tag:hover .feature-tag-icon {
-  color: var(--f-primary);
-}
-
-/* System Status Footer */
-.system-status {
-  position: absolute;
-  bottom: 30px;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-}
-
-.status-item {
-  font-size: 12px;
-  color: #94a3b8; /* Light text */
-  font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  opacity: 0.8;
-}
-
-.status-indicator {
-  width: 6px;
-  height: 6px;
-  background: #10b981;
-  border-radius: 50%;
-  box-shadow: 0 0 8px #10b981;
-  animation: blink 2s infinite;
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
-}
-
-/* Decor */
-.visual-decor {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.floating-orb {
-  position: absolute;
-  width: 600px;
-  height: 600px;
-  background: radial-gradient(
-    circle,
-    rgba(59, 130, 246, 0.2) 0%,
-    transparent 70%
-  );
-  top: -300px;
-  left: -300px;
-  mix-blend-mode: overlay; /* Changed blending */
-}
-
-/* Right Side Styles */
-.interface-right {
-  flex: 1; /* Balanced width */
-  padding: 60px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(25px);
-  -webkit-backdrop-filter: blur(25px);
-  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.2);
-}
-
-/* Button Gradient - Brand indigo-violet per design spec */
-.primary-btn {
-  width: 100%;
-  height: 46px;
-  font-size: 15px;
-  font-weight: 600;
-  border-radius: var(--radius-md, 12px);
-  border: none;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: 0.5px;
-  color: white;
+  padding: 52px 48px 44px;
   background: linear-gradient(
-    135deg,
-    var(--color-primary-500, #667eea) 0%,
-    var(--color-secondary-500, #764ba2) 100%
+    158deg,
+    var(--auth-tint-a) 0%,
+    var(--auth-tint-b) 48%,
+    var(--auth-tint-c) 100%
   );
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.35);
+  border-right: 1px solid var(--auth-line);
+}
+
+/* Logo：视口裁切（wrapper 132×52 + 内图按图形包围盒偏移），无色块遮罩。
+   源图 512²，图形区 x 69–438 / y 170–315 ⇒ 缩放 132/370 = 0.3568，
+   底图 182.7px，偏移 -24.6px / -60.7px（同时排除右下角水印）。 */
+.brand-head {
+  flex: 0 0 auto;
+}
+
+.brand-lock {
+  width: 132px;
+  height: 52px;
+  overflow: hidden;
+  position: relative;
+  display: block;
+}
+
+.brand-lock-img {
+  display: block;
+  width: 182.7px;
+  height: 182.7px;
+  max-width: none;
+  position: relative;
+  left: -24.6px;
+  top: -60.7px;
+}
+
+.brand-copy {
+  margin-top: 34px;
+}
+
+.brand-h1 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 35px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  color: var(--auth-ink);
+}
+
+.brand-lead {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--auth-text-2);
+}
+
+.steps {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--auth-text-2);
+}
+
+.step-n {
+  width: 26px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--auth-brand-100);
+  color: var(--auth-brand-900); /* 6.32:1 on #e6e9fd */
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.step-t {
+  min-width: 0;
+}
+
+/* 徽章：整枚可换行，枚内文案永不折行 */
+.brand-chips {
+  margin-top: auto;
+  padding-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.primary-btn .ti {
-  font-size: 16px;
-}
-.primary-btn.small .ti {
-  font-size: 14px;
-}
-.primary-btn:hover {
-  filter: brightness(1.08);
-  box-shadow: 0 8px 25px rgba(102, 126, 234, 0.45);
-  transform: translateY(-2px);
-}
-.primary-btn:active {
-  transform: translateY(1px);
-}
 
-/* Input Focus Color -> Teal */
-:deep(.future-input .el-input__wrapper) {
-  background-color: rgba(255, 255, 255, 0.5) !important;
-  box-shadow: 0 0 0 1px rgba(203, 213, 225, 0.6) !important;
-  border: none !important;
-  border-radius: 10px;
-  padding: 10px 14px;
-  transition: all 0.2s;
-  height: 42px;
-}
-
-:deep(.future-input .el-input__wrapper:hover) {
-  background-color: rgba(255, 255, 255, 0.8) !important;
-  box-shadow: 0 0 0 1px #94a3b8 !important;
-}
-
-:deep(.future-input .el-input__wrapper.is-focus) {
-  background-color: #ffffff !important;
-  box-shadow:
-    0 0 0 2px var(--action-primary),
-    0 4px 12px rgba(102, 126, 234, 0.15) !important;
-}
-
-/* Input Text Color */
-:deep(.future-input .el-input__inner) {
-  color: #0f172a !important;
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--auth-surface);
+  border: 1px solid var(--auth-brand-200);
+  color: #3f3d84;
+  font-size: 12px;
   font-weight: 600;
-  font-size: 15px;
-}
-:deep(.future-input .el-input__inner::placeholder) {
-  color: #64748b !important;
+  line-height: 1;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-width: max-content;
 }
 
-/* Icons */
-.icon-wrapper {
+.chip-ico {
+  font-size: 14px;
+  width: 14px;
+  flex: 0 0 14px;
+  color: var(--auth-brand-600);
+  line-height: 1;
+}
+
+.chip-t {
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   表单栏
+   ========================================================================== */
+.auth-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 52px 48px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-right: 10px;
+  background: var(--auth-surface);
 }
 
-.input-icon {
-  font-size: 20px !important;
-  color: #64748b !important;
+.auth-col {
+  width: 100%;
+  max-width: 384px;
+  margin-inline: auto;
 }
 
-.dialog-input-icon {
-  font-size: 20px;
+.auth-head h2 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  color: var(
+    --auth-brand-700
+  ); /* 5.22:1 on #fff，品牌紫，非 --action-primary */
+}
+
+.auth-head p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--auth-text-2);
+}
+
+/* ---- 表单字段（Element Plus 覆写） ---- */
+.auth-form :deep(.el-form-item) {
+  margin-bottom: 0;
+  display: block;
+}
+
+.auth-form .auth-field {
+  margin-top: 16px;
+}
+
+.auth-form .auth-field:first-child {
+  margin-top: 28px;
+}
+
+.auth-form :deep(.el-form-item__label) {
+  display: block;
+  height: auto;
+  line-height: 18px;
+  margin: 0;
+  padding: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--auth-label);
+  white-space: nowrap;
+}
+
+.auth-form :deep(.el-form-item__content) {
+  line-height: 1;
+}
+
+.auth-form :deep(.el-input__wrapper),
+.dialog-content :deep(.el-input__wrapper) {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--auth-r-field);
+  background: var(--auth-surface);
+  box-shadow: 0 0 0 1px var(--auth-field-line) inset;
+  transition:
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.auth-form :deep(.el-input__wrapper:hover),
+.dialog-content :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--auth-brand-500) inset;
+}
+
+.auth-form :deep(.el-input__wrapper.is-focus),
+.auth-form :deep(.el-input__wrapper:focus-within),
+.dialog-content :deep(.el-input__wrapper.is-focus),
+.dialog-content :deep(.el-input__wrapper:focus-within) {
+  box-shadow:
+    0 0 0 1px var(--auth-brand-600) inset,
+    var(--auth-ring);
+}
+
+.auth-form :deep(.el-input__inner),
+.dialog-content :deep(.el-input__inner) {
+  height: 42px;
+  line-height: 22px;
+  font-size: 15px;
+  color: var(--auth-ink);
+}
+
+.auth-form :deep(.el-input__inner::placeholder),
+.dialog-content :deep(.el-input__inner::placeholder) {
+  color: var(--auth-text-3);
+}
+
+.auth-ico {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #7b8798;
+  line-height: 1;
+  transition: color 0.16s ease;
+}
+
+.auth-form :deep(.el-form-item__content .el-input__prefix) .auth-ico,
+.dialog-content :deep(.el-input__prefix) .auth-ico {
+  color: #7b8798;
+}
+
+.auth-form :deep(.el-input__wrapper.is-focus .el-input__prefix) .auth-ico,
+.dialog-content :deep(.el-input__wrapper.is-focus .el-input__prefix) .auth-ico {
+  color: var(--auth-brand-600);
+}
+
+/* 密码可见开关（EP 内建 show-password） */
+.auth-form :deep(.el-input__password),
+.dialog-content :deep(.el-input__password),
+.auth-form :deep(.el-input__suffix) .el-input__icon,
+.dialog-content :deep(.el-input__suffix) .el-input__icon {
+  font-size: 17px;
+  color: #7b8798;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.auth-form :deep(.el-input__password:hover),
+.dialog-content :deep(.el-input__password:hover) {
+  color: var(--auth-brand-600);
+}
+
+.auth-form :deep(.el-input__prefix),
+.dialog-content :deep(.el-input__prefix) {
   color: #7b8798;
   margin-right: 8px;
 }
 
-:deep(.future-input .el-input__wrapper:focus-within .input-icon) {
-  color: var(--action-primary) !important;
+/* 错误态：红描边 + 3px 红环 + 文字说明（三重编码，不靠颜色单独表意） */
+.auth-form :deep(.el-form-item.is-error .el-input__wrapper),
+.dialog-content :deep(.el-form-item.is-error .el-input__wrapper) {
+  box-shadow:
+    0 0 0 1px var(--auth-danger) inset,
+    0 0 0 3px rgba(185, 28, 28, 0.12);
 }
-.future-link {
-  display: inline-flex;
+
+.auth-form :deep(.el-form-item__error),
+.dialog-content :deep(.el-form-item__error) {
+  position: static;
+  padding: 6px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--auth-danger);
+}
+
+/* ---- 行：记住我 + 忘记密码 ---- */
+.form-row {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  color: var(--action-primary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-.future-link .ti {
-  font-size: 13px;
-}
-.future-link:hover {
-  color: var(--color-primary-600);
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  min-height: 22px;
 }
 
-:deep(.future-input .el-input__prefix-inner) {
-  margin-right: 5px;
-}
-
-/* Checkbox */
-:deep(.el-checkbox) {
-  color: #475569 !important;
+.auth-check {
   height: auto;
 }
-:deep(.el-checkbox__label) {
-  color: #475569 !important;
-  font-weight: 500;
-  font-size: 14px;
-}
-:deep(.el-checkbox__inner) {
-  background-color: rgba(255, 255, 255, 0.6) !important;
-  border-color: #94a3b8 !important;
-  width: 18px;
-  height: 18px;
-}
-:deep(.el-checkbox__inner::after) {
-  left: 5px;
-  top: 2px;
-}
-:deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background-color: var(--action-primary) !important;
-  border-color: var(--action-primary) !important;
+
+.auth-form :deep(.auth-check.el-checkbox) {
+  height: 20px;
+  margin-right: 0;
 }
 
-/* Header Text */
-.auth-header {
-  margin-bottom: 30px;
-  text-align: center; /* Centered */
-}
-.auth-header h2 {
-  color: var(--action-primary) !important;
-  font-size: 30px;
-  font-weight: 700;
-  margin: 0 0 6px;
-}
-.auth-header p {
-  color: #475569 !important; /* Darker for better contrast on glass */
-  font-size: 14px;
+.auth-form :deep(.el-checkbox__label) {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--auth-text-2);
+  padding-left: 8px;
 }
 
-.form-actions {
-  display: flex;
-  justify-content: space-between;
+.auth-form :deep(.el-checkbox__inner) {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border-color: #8892a4;
+}
+
+.auth-form :deep(.el-checkbox__inner::after) {
+  left: 4px;
+  top: 1px;
+  height: 8px;
+}
+
+/* ---- 文字链接 ---- */
+.link {
+  color: var(--auth-brand-600); /* 4.81:1 */
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+  line-height: 20px;
+}
+
+.link:hover {
+  color: var(--auth-brand-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--auth-brand-600);
+  outline-offset: 2px;
+}
+
+/* ---- 主按钮：渐变两端白字均 ≥ AA（#5a67d8 = 4.81 / #764ba2 = 6.37） ---- */
+.btn-cta {
+  margin-top: 22px;
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: var(--auth-r-field);
+  background: linear-gradient(
+    135deg,
+    var(--auth-brand-600) 0%,
+    var(--auth-violet) 100%
+  );
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  display: inline-flex;
   align-items: center;
-  margin-bottom: 24px;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: var(--auth-shadow-cta);
+  transition:
+    filter 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s ease;
 }
 
-.auth-footer {
+.btn-ico {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.btn-cta:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 26px -12px rgba(90, 103, 216, 0.62);
+}
+
+.btn-cta:active {
+  transform: translateY(1px);
+  box-shadow: 0 4px 12px -6px rgba(90, 103, 216, 0.5);
+}
+
+.btn-cta:focus-visible {
+  outline: 0;
+  box-shadow:
+    var(--auth-shadow-cta),
+    0 0 0 3px rgba(90, 103, 216, 0.45);
+}
+
+.btn-cta.loading {
+  cursor: default;
+  filter: grayscale(0.16) brightness(0.96);
+  box-shadow: none;
+}
+
+.auth-foot {
+  margin: 22px 0 0;
   text-align: center;
   font-size: 13px;
-  color: #64748b;
-  margin-top: 24px;
-}
-.auth-footer .future-link {
-  margin-left: 6px;
+  line-height: 20px;
+  color: var(--auth-text-2);
 }
 
-/* Dialog must sit above the full-screen login root stacking context. */
-:global(.el-overlay:has(.future-dialog)) {
-  z-index: 10001 !important;
+.auth-foot .link {
+  margin-left: 2px;
 }
 
-:global(.future-dialog) {
-  border-radius: 16px !important;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.95) !important;
-  backdrop-filter: blur(15px) !important;
-  box-shadow: 0 30px 60px rgba(15, 23, 42, 0.2) !important;
-}
-:global(.future-dialog .el-dialog__header) {
-  display: none;
-}
-:global(.future-dialog .el-dialog__body) {
-  padding: 0 !important;
-}
-
-.dialog-content {
-  padding: 30px;
-}
-.dialog-content h3 {
-  margin: 0 0 10px;
-  font-size: 20px;
-  color: var(--f-text-main);
-  font-weight: 700;
-}
-.dialog-content p {
-  margin: 0 0 24px;
-  color: var(--f-text-light);
-  font-size: 14px;
-}
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.text-btn {
-  background: transparent;
-  border: none;
-  color: var(--f-text-light);
-  font-weight: 600;
-  cursor: pointer;
-  padding: 0 15px;
-}
-.text-btn:hover {
-  color: var(--f-text-main);
-  background: #f1f5f9;
-  border-radius: 8px;
-}
-.primary-btn.small {
-  width: auto;
-  height: 36px;
-  padding: 0 20px;
-  font-size: 14px;
-}
-
-/* Spinner */
+/* ---- 加载态：只留 spinner，宽度不变，避免布局跳动 ---- */
 .spinner {
-  width: 20px;
-  height: 20px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
   border-top-color: #fff;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  display: block;
+  animation: auth-spin 0.75s linear infinite;
 }
-@keyframes spin {
+
+@keyframes auth-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-/* Window Controls */
-.window-controls {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  display: flex;
-  gap: 8px;
-  z-index: 100;
-  -webkit-app-region: no-drag;
+/* ==========================================================================
+   弹窗：el-dialog 是 EP 生成的元素（append-to-body），必须用 :global 命中
+   ========================================================================== */
+:global(.el-overlay:has(.future-dialog)) {
+  z-index: 10001 !important; /* 必须盖住 z-index:10000 的登录根容器 */
 }
-.control-btn {
-  width: 32px;
-  height: 32px;
+
+/* 选择器用 `.el-overlay .future-dialog`（0,2,0）而不是 `.future-dialog`：
+   全局 `unified-large-border-radius.css` 的 `div.el-dialog { border-radius:24px!important }`
+   为 0,1,1，同 !important 下需更高特异性才能压住。 */
+:global(.el-overlay .future-dialog) {
+  /* 宽度由 :width prop 决定（440 / 480，EP 写成行内 style），
+     这里只兜住窄屏溢出，保证 100% 不超出视口 */
+  max-width: calc(100vw - 32px);
+  border-radius: 14px !important;
+  border: 1px solid #e6ebf3 !important;
+  background: #ffffff !important;
+  box-shadow: 0 24px 56px -20px rgba(16, 24, 40, 0.32) !important;
+}
+
+:global(.el-overlay .future-dialog .el-dialog__header) {
+  display: none;
+}
+
+:global(.el-overlay .future-dialog .el-dialog__body) {
+  padding: 0 !important;
+}
+
+.dialog-content {
+  padding: 28px;
+}
+
+.dialog-content h3 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--auth-brand-700);
+}
+
+.dialog-content p {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--auth-text-2);
+}
+
+.dialog-field {
+  margin-top: 14px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--auth-label);
+}
+
+.dialog-content .auth-form .auth-field:first-child,
+.auth-form.compact .auth-field:first-child {
+  margin-top: 0;
+}
+
+.auth-form.compact .auth-field {
+  margin-top: 14px;
+}
+
+.terms-check {
+  margin-top: 14px;
+}
+
+.dialog-content :deep(.el-checkbox__label) {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--auth-text-2);
+  white-space: normal;
+}
+
+.dialog-content .link {
+  margin: 0 2px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.text-btn {
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.1); /* Transparent on dark */
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: transparent;
+  color: var(--auth-text-2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  color: #e2e8f0;
-  transition: all 0.2s;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-.control-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.2);
-}
-.control-btn.close:hover {
-  background: rgba(239, 68, 68, 0.2);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #f87171;
 }
 
-/* Responsive */
-@media (max-width: 950px) {
-  .glass-interface {
-    width: 90%;
-    height: auto;
-    flex-direction: column;
-  }
-  .interface-left {
-    padding: 30px;
-    text-align: center;
-  }
-  .brand-logo {
-    margin-bottom: 16px;
-    width: 60px;
-  }
-  .floating-orb {
-    display: none;
-  }
+.text-btn:hover {
+  background: #f4f6f9;
+  color: var(--auth-text);
 }
 
-/* P2: 小屏幕优化（<=480px）——保证首屏可见 */
-@media (max-width: 480px) {
-  .glass-interface {
-    width: 100%;
-    height: 100vh;
-    border-radius: 0;
+.btn-cta.sm {
+  width: auto;
+  height: 40px;
+  margin-top: 0;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.btn-cta.sm .spinner {
+  width: 16px;
+  height: 16px;
+}
+
+/* ==========================================================================
+   响应式四档
+   ========================================================================== */
+@media (max-width: 1279px) {
+  .auth-page {
+    padding: 24px;
   }
 
-  .interface-left {
-    display: none; /* 隐藏装饰区，全屏表单 */
+  .auth-shell {
+    max-width: 960px;
   }
 
-  .interface-right {
-    padding: 24px 16px;
-    height: 100vh;
-    justify-content: flex-start;
-    padding-top: 48px;
+  .auth-brand {
+    flex-basis: 412px;
+    padding: 44px 40px 36px;
   }
 
-  .auth-header {
-    margin-bottom: 20px;
+  .auth-panel {
+    padding: 44px 40px;
   }
 
-  .auth-header h2 {
+  .auth-col {
+    max-width: 352px;
+  }
+
+  .brand-h1 {
     font-size: 24px;
+    line-height: 33px;
   }
 
-  .primary-btn {
-    height: 44px;
-    font-size: 15px;
+  .auth-head h2 {
+    font-size: 26px;
+    line-height: 34px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .auth-shell {
+    max-width: 880px;
   }
 
-  .auth-footer {
-    margin-top: 16px;
+  .auth-brand {
+    flex-basis: 368px;
+    padding: 40px 32px 32px;
   }
 
-  /* 保证错误提示可见 */
-  :deep(.el-form-item__error) {
-    font-size: 12px;
-    padding-top: 4px;
+  .brand-copy {
+    margin-top: 28px;
+  }
+
+  .auth-panel {
+    padding: 40px 32px;
+  }
+
+  .auth-col {
+    max-width: 336px;
+  }
+
+  .step {
+    font-size: 13.5px;
+  }
+}
+
+/* ≤950：单列；品牌栏收成顶部条，保留 logo 与三枚徽章（价值陈述收起） */
+@media (max-width: 950px) {
+  .auth-page {
+    padding: 24px;
+  }
+
+  .auth-shell {
+    flex-direction: column;
+    max-width: 560px;
+  }
+
+  .auth-brand {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px;
+    border-right: 0;
+    border-bottom: 1px solid var(--auth-line);
+  }
+
+  .brand-copy {
+    display: none; /* 首屏留给表单 */
+  }
+
+  .brand-chips {
+    margin-top: 0;
+    padding-top: 0;
+    gap: 6px;
+  }
+
+  /* 104×41：缩放 104/370 = 0.2811 → 底图 144px，偏移 -19.4 / -47.8 */
+  .brand-lock {
+    width: 104px;
+    height: 41px;
+  }
+
+  .brand-lock-img {
+    width: 144px;
+    height: 144px;
+    left: -19.4px;
+    top: -47.8px;
+  }
+
+  .auth-panel {
+    padding: 32px 24px 40px;
+  }
+
+  .auth-col {
+    max-width: 400px;
+  }
+}
+
+/* ≤600：顶部条转竖向堆叠 */
+@media (max-width: 600px) {
+  .auth-brand {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 20px;
+  }
+
+  .brand-chips {
+    width: 100%;
+  }
+}
+
+/* ≤480：铺满屏幕，去掉外壳装饰（圆角/阴影/边框），首屏必须完整 */
+@media (max-width: 480px) {
+  .auth-page {
+    padding: 0;
+    background: var(--auth-surface);
+  }
+
+  .auth-shell {
+    max-width: none;
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .auth-brand {
+    padding: 18px 16px 16px;
+  }
+
+  /* 96×38：缩放 96/370 = 0.2595 → 底图 133px，偏移 -17.9 / -44.2 */
+  .brand-lock {
+    width: 96px;
+    height: 38px;
+  }
+
+  .brand-lock-img {
+    width: 133px;
+    height: 133px;
+    left: -17.9px;
+    top: -44.2px;
+  }
+
+  .chip {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .chip-ico {
+    font-size: 13px;
+    width: 13px;
+    flex-basis: 13px;
+  }
+
+  .auth-panel {
+    padding: 24px 16px 32px;
+    align-items: flex-start;
+  }
+
+  .auth-col {
+    max-width: none;
+  }
+
+  .auth-head h2 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .auth-head p {
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .auth-form .auth-field:first-child {
+    margin-top: 24px;
+  }
+
+  .btn-cta {
+    height: 48px;
+  }
+
+  .dialog-content {
+    padding: 22px;
+  }
+
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .dialog-actions > * {
+    width: 100%;
+  }
+
+  .btn-cta.sm {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   动效：一次性入场，尊重系统「减弱动效」
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-shell {
+    animation: auth-in 0.28s var(--auth-ease) both;
+  }
+
+  @keyframes auth-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page *,
+  .auth-page *::before,
+  .auth-page *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 </style>
