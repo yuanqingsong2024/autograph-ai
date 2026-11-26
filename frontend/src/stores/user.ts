@@ -5,6 +5,7 @@ import { ElMessage } from "element-plus";
 import axios, { type AxiosError } from "axios";
 import { apiConfig } from "@/config/api";
 import { createLogger } from "@/utils/logger";
+import { resolveLoginErrorMessage } from "@/utils/auth-feedback";
 const log = createLogger("user");
 
 // ==================== 类型定义 ====================
@@ -306,22 +307,9 @@ export const useUserStore = defineStore("user", () => {
       });
 
       // 处理不同类型的错误
-      let errorMessage = "登录失败，请重试";
-      if (err.response) {
-        // 优先使用服务器返回的具体错误信息
-        if (err.response.data?.detail) {
-          errorMessage = err.response.data.detail;
-        } else if (err.response.data?.message) {
-          errorMessage = err.response.data.message;
-        } else if (err.response.status === 401) {
-          errorMessage = "用户名或密码错误";
-        }
-      } else if (err.request) {
-        // 网络错误
-        errorMessage = "网络连接失败，请检查网络设置";
-      } else if (err.message) {
-        errorMessage = err.message;
-      }
+      // 401 一律用通用文案「用户名或密码错误」，不区分「账号不存在」与「密码错误」
+      // （后端两者返回同一句；前端再按 detail/message 细分会引入账号枚举风险）。
+      const errorMessage = resolveLoginErrorMessage(err as HttpError);
 
       // 抛出错误让调用方处理
       throw new Error(errorMessage);

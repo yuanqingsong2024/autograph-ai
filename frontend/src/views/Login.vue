@@ -82,6 +82,40 @@
             <p>登录以访问 GEO/SEO 内容优化平台</p>
           </header>
 
+          <!--
+            注册**成功**反馈（A2）：放在**弹窗外**的登录页上，
+            因此注册弹窗关闭后提示仍然可见，并明确告知下一步（去登录）。
+          -->
+          <div
+            v-if="registerSuccess"
+            class="auth-alert auth-alert--success"
+            role="status"
+            data-testid="register-success"
+          >
+            <span class="ti ti-check auth-alert-ico" aria-hidden="true"></span>
+            <span class="auth-alert-text">{{ registerSuccess }}</span>
+          </div>
+
+          <!--
+            登录失败提示：**常驻横幅**（A3）。
+            此前用 ElMessage.toast（duration 6000ms）承载错误，提交后读不完、
+            且会被后一次提交顶掉；这里改成页面内横幅，错误出现后一直留在
+            屏幕上，直到用户再次提交登录为止。
+            文案一律走通用口径「用户名或密码错误」，不区分账号是否存在。
+          -->
+          <div
+            v-if="loginError"
+            class="auth-alert auth-alert--error"
+            role="alert"
+            data-testid="login-error"
+          >
+            <span
+              class="ti ti-alert-triangle auth-alert-ico"
+              aria-hidden="true"
+            ></span>
+            <span class="auth-alert-text">{{ loginError }}</span>
+          </div>
+
           <el-form
             ref="loginFormRef"
             :model="loginForm"
@@ -250,6 +284,26 @@
                 <span class="ti ti-lock auth-ico" aria-hidden="true"></span>
               </template>
             </el-input>
+            <!--
+              密码规则**常驻展示**（A6）：不等到提交失败才告诉用户要求。
+              规则文案与 REGISTER_RULES 的实际校验逻辑同源（src/utils/auth-feedback.ts），
+              避免"文案说 6 位、校验按别的来"这类漂移。
+            -->
+            <ul class="pwd-rules">
+              <li
+                v-for="rule in passwordRules"
+                :key="rule.key"
+                class="pwd-rule"
+                :class="{ 'is-met': rule.met }"
+              >
+                <span
+                  class="ti pwd-rule-ico"
+                  :class="rule.met ? 'ti-check' : 'ti-info-circle'"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ rule.text }}</span>
+              </li>
+            </ul>
           </el-form-item>
           <el-form-item
             prop="confirmPassword"
@@ -280,8 +334,37 @@
                 >隐私政策</span
               ></el-checkbox
             >
+            <!--
+              协议勾选框在 el-form **之外**，Element Plus 的表单校验管不到它
+              （A1 硬要求：必须自己实现这条，不能指望 element-plus 校验）。
+              因此这里用独立的 .terms-error 显示「请先同意用户协议」，
+              位置紧贴勾选框下方，与其它字段级错误同处一个视觉层级。
+            -->
+            <p
+              v-if="termsError"
+              class="terms-error"
+              :data-testid="TERMS_ERROR_TESTID"
+            >
+              {{ termsError }}
+            </p>
           </div>
         </el-form>
+        <!--
+          注册**失败**反馈（A2）：常驻横幅，弹窗保持打开、已填内容不丢失。
+          放在弹窗内部是因为失败时弹窗不关闭，提示与表单同屏可见。
+        -->
+        <div
+          v-if="registerError"
+          class="auth-alert auth-alert--error"
+          role="alert"
+          data-testid="register-error"
+        >
+          <span
+            class="ti ti-alert-triangle auth-alert-ico"
+            aria-hidden="true"
+          ></span>
+          <span class="auth-alert-text">{{ registerError }}</span>
+        </div>
         <div class="dialog-actions">
           <button
             type="button"
@@ -311,11 +394,20 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Login");
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
 import { resolveRedirectTarget } from "@/utils/navigation";
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_RULE_ITEMS,
+  REGISTER_RULES,
+  TERMS_ERROR_TESTID,
+  TERMS_REQUIRED,
+  VALIDATE_TRIGGER,
+  createConfirmPasswordValidator,
+} from "@/utils/auth-feedback";
 
 const route = useRoute();
 const router = useRouter();
@@ -355,38 +447,66 @@ const registerForm = reactive({
   agreeTerms: false,
 });
 
+// ── 反馈状态（A1/A2/A3）──
+// 全部用**常驻横幅**而非 ElMessage.toast：toast 会自动消失、会被下一次
+// 提交顶掉，且读不完就消失（A3 明确要求「下一次操作前不消失」）。
+const loginError = ref("");
+const registerError = ref("");
+const registerSuccess = ref("");
+const termsError = ref("");
+
+// 登录失败横幅在**下一次提交**时清空（见 handleLogin/handleRegister）：
+// 语义是"上一次提交的结果"，而不是"永远显示的残留"。
+// 不清空的话，用户修好密码后会一直看着上一次的红色横幅。
+
 // Rules (Chinese)
+// 登录页口径：必填项文案必须**带字段名**（"请输入用户名"），
+// 与 A1 要求的注册页口径保持一致。
 const loginRules = {
   username: [{ required: true, message: "请输入用户名", trigger: "blur" }],
   password: [{ required: true, message: "请输入密码", trigger: "blur" }],
 };
 
+// 注册规则：与 src/utils/auth-feedback.ts 的 REGISTER_RULES 同源，
+// 避免"文案说 6 位、校验按别的来"这类漂移。
 const registerRules = {
-  username: [{ required: true, message: "必填项", trigger: "blur" }],
-  email: [
-    {
-      required: true,
-      type: "email",
-      message: "邮箱格式不正确",
-      trigger: "blur",
-    },
-  ],
-  password: [
-    { required: true, min: 6, message: "至少 6 个字符", trigger: "blur" },
-  ],
+  ...REGISTER_RULES,
   confirmPassword: [
-    { required: true, message: "必填项", trigger: "blur" },
+    ...REGISTER_RULES.confirmPassword,
     {
-      validator: (r, v, c) =>
-        v !== registerForm.password ? c(new Error("密码不一致")) : c(),
-      trigger: "blur",
+      validator: createConfirmPasswordValidator(() => registerForm.password),
+      trigger: VALIDATE_TRIGGER,
     },
   ],
 };
 
+// 密码规则清单（常驻展示）+ 实时达成状态
+const passwordRules = computed(() =>
+  PASSWORD_RULE_ITEMS.map((rule) => ({
+    ...rule,
+    met:
+      rule.key === "length"
+        ? registerForm.password.length >= PASSWORD_MIN_LENGTH
+        : registerForm.password.length > 0 &&
+          registerForm.confirmPassword === registerForm.password,
+  })),
+);
+
+// 协议勾选框在 el-form 之外，EP 不会因为勾选而重跑校验 ⇒ 提示不会自己消失。
+// 用户勾上后必须立刻撤掉红字（A1 验收：逐项补填后对应提示消失）。
+watch(
+  () => registerForm.agreeTerms,
+  (agreed) => {
+    if (agreed) termsError.value = "";
+  },
+);
+
 // Login
 const handleLogin = async () => {
   if (!loginFormRef.value) return;
+  // 每次提交先清掉上一次的失败横幅：新结果会立刻覆盖它，
+  // 避免"旧错误还挂着"与"新错误"同时出现造成误读。
+  loginError.value = "";
   await loginFormRef.value.validate(async (valid) => {
     if (valid) {
       loading.value = true;
@@ -400,7 +520,10 @@ const handleLogin = async () => {
         }, 500);
       } catch (e) {
         log.error("Login Error:", e);
-        ElMessage.error(e.message || "登录失败，请检查用户名和密码");
+        // A3：**常驻横幅**，不是 toast。
+        // 文案来自 store 的 resolveLoginErrorMessage：401 一律「用户名或密码错误」，
+        // 不区分账号是否存在（后端两者返回同一句，前端也不得细分）。
+        loginError.value = e?.message || "登录失败，请重试";
       } finally {
         loading.value = false;
       }
@@ -418,25 +541,85 @@ const handleForgotPassword = () => {
   }, 1000);
 };
 
-const showRegister = () => (registerVisible.value = true);
+const showRegister = () => {
+  // 打开弹窗时清掉上一次的失败横幅：否则用户关掉再打开会看到「上一次的
+  // 用户名已存在」，而他这次根本还没提交。成功横幅在登录页上，不在此清理。
+  registerError.value = "";
+  termsError.value = "";
+  registerVisible.value = true;
+};
+
+/**
+ * 注册提交（A1 + A2 + A6）。
+ *
+ * A1：提交前做**前端**校验。Element Plus 的 validate 会对全部字段跑一遍并
+ *     逐项标红（不是 validateFirst），因此空表单提交会**同时**出现
+ *     用户名 / 邮箱 / 密码 / 确认密码 四条字段级红字。协议勾选框在 el-form
+ *     **之外**，EP 管不到，必须自己判断（termsError）。
+ * A2：失败时给出**具体原因**（优先后端 message，如「用户名已存在」/
+ *     「邮箱已被注册」），弹窗**不关闭**、已填内容不丢失；成功时关闭弹窗，
+ *     但成功横幅在**弹窗外**的登录页上，仍然可见并告知下一步。
+ */
 const handleRegister = async () => {
   if (!registerFormRef.value) return;
-  await registerFormRef.value.validate(async (valid) => {
-    if (valid) {
-      if (!registerForm.agreeTerms)
-        return ElMessage.warning("请先同意用户协议");
-      registerLoading.value = true;
-      try {
-        await userStore.register(registerForm);
-        ElMessage.success("注册成功，欢迎！");
-        registerVisible.value = false;
-      } catch (err) {
-        ElMessage.error((err && String(err.message)) || "注册失败，请重试");
-      } finally {
-        registerLoading.value = false;
-      }
-    }
-  });
+  registerError.value = "";
+  registerSuccess.value = "";
+  termsError.value = "";
+
+  // 先跑字段校验；不合法直接返回，不发请求。
+  // 用 validate 的 Promise 形式拿到布尔结果（不传 callback 时失败会 reject，
+  // 这里统一 catch 掉，避免未捕获的 rejection）。
+  let valid = false;
+  try {
+    valid = await registerFormRef.value.validate();
+  } catch {
+    valid = false;
+  }
+
+  // 协议勾选：EP 校验不到，自己实现（硬要求）。
+  if (!registerForm.agreeTerms) {
+    termsError.value = TERMS_REQUIRED;
+  }
+
+  if (!valid || !registerForm.agreeTerms) {
+    // 校验未通过 ⇒ 不发请求、弹窗保持打开。
+    return;
+  }
+
+  registerLoading.value = true;
+  try {
+    await userStore.register(registerForm);
+    // 成功：关闭弹窗 + 在登录页上留成功横幅（明确告知下一步）。
+    registerVisible.value = false;
+    registerSuccess.value = "注册成功，请使用新账号登录";
+    // 重置表单，避免下次打开弹窗还留着上一次的输入。
+    resetRegisterForm();
+  } catch (err) {
+    // 失败：具体原因（store 已优先取后端 message / detail）。
+    // 弹窗保持打开、已填内容保留，用户可直接改用户名/邮箱再提交。
+    registerError.value = err?.message || "注册失败，请重试";
+  } finally {
+    registerLoading.value = false;
+  }
+};
+
+/** 清空注册表单（成功后调用；失败时**不**调用，避免丢失用户已填内容） */
+const resetRegisterForm = () => {
+  registerForm.username = "";
+  registerForm.email = "";
+  registerForm.password = "";
+  registerForm.confirmPassword = "";
+  registerForm.agreeTerms = false;
+  termsError.value = "";
+  registerFormRef.value?.clearValidate();
+};
+
+/** 用户协议 / 隐私政策：暂无落地页面，给出明确反馈而不是静默无响应 */
+const showTerms = () => {
+  ElMessage.info("用户协议文档正在准备中，如需协助请联系客服");
+};
+const showPrivacy = () => {
+  ElMessage.info("隐私政策文档正在准备中，如需协助请联系客服");
 };
 </script>
 
@@ -727,6 +910,92 @@ const handleRegister = async () => {
   font-size: 14px;
   line-height: 22px;
   color: var(--auth-text-2);
+}
+
+/* ==========================================================================
+   反馈横幅（A1/A2/A3）
+   --------------------------------------------------------------------------
+   为什么用页面内横幅而不是 ElMessage.toast：
+   - toast 默认 3s（本项目曾配 6s）自动消失，读不完就没了；
+   - toast 会被下一次 toast 顶掉，且会挤在页面顶部，读错误信息时眼睛要来回找；
+   - A3 明确要求「提示在下一次操作前不消失」⇒ 必须是页面内常驻元素。
+   横幅用「图标 + 文字 + 左侧色条 + 浅底色」三重编码，不靠颜色单独表意。
+   ========================================================================== */
+.auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--auth-r-field);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+
+.auth-alert-ico {
+  flex: none;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.auth-alert-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.auth-alert--error {
+  border-color: var(--auth-danger);
+  border-left-width: 3px;
+  background: var(--auth-danger-bg);
+  color: var(--auth-danger);
+}
+
+.auth-alert--success {
+  border-color: #15803d;
+  border-left-width: 3px;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+/* ==========================================================================
+   密码规则（A6）：常驻展示在注册弹窗的密码字段下方
+   ========================================================================== */
+.pwd-rules {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pwd-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--auth-text-3);
+}
+
+.pwd-rule-ico {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.pwd-rule.is-met {
+  color: #15803d;
+}
+
+/* 协议未勾选提示：紧贴勾选框下方，与其它字段级错误同一视觉层级 */
+.terms-error {
+  margin: 6px 0 0;
+  padding-left: 24px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--auth-danger);
 }
 
 /* ---- 表单字段（Element Plus 覆写） ---- */
