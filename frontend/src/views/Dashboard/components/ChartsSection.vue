@@ -39,7 +39,7 @@
             </h3>
             <div class="header-actions">
               <el-tag size="small" type="info"
-                >{{ stats.activePlatforms || 3 }} 个平台</el-tag
+                >{{ stats.activePlatforms || 0 }} 个平台</el-tag
               >
             </div>
           </div>

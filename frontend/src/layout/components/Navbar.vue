@@ -263,6 +263,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
 import { formatRelativeTime } from "@/utils";
+import { clearSessionExpired } from "@/utils/auth-expiry";
 import api from "@/api";
 import notificationService from "@/services/NotificationService";
 import { globalThemeSystemManager } from "@/utils/theme-system";
@@ -647,14 +648,21 @@ const handleLogout = async () => {
         type: "warning",
       });
 
-    // 先执行登出操作
-    await userStore.logout();
+    // 主动登出 ⇒ 唯一会弹「已退出登录」的路径（notify:true）。
+    // 被动清 token（401 会话过期）不弹，见 stores/user.ts logout()。
+    await userStore.logout({ notify: true });
+
+    // A4：主动登出**不是**会话过期 ⇒ 清掉可能残留的过期提示标记。
+    // 否则用户下次打开登录页时，会看到一条与本次登出无关的陈旧「已过期」。
+    clearSessionExpired();
 
     // 使用 nextTick 确保状态更新完成后再跳转
     await nextTick();
 
-    // 强制跳转到登录页并刷新页面，确保状态完全更新
-    window.location.href = "/login";
+    // 用 SPA 路由跳转而不是 window.location.href 整页刷新：
+    // 整页刷新会立刻销毁刚弹出的「已退出登录」提示（DOM 随文档重建），
+    // 用户根本看不到；store 已在 logout() 里清空 token/userInfo，无需靠刷新复位。
+    await router.push("/login");
   } catch {
     // 用户取消
   }

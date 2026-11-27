@@ -93,11 +93,16 @@ import("./stores/auth")
 // 预加载热门话题 - 应用启动后 3 秒内触发
 // Property 3: Preload completes within timeout
 // Requirements: 1.3, 1.4
+//
+// A4：**必须先确认有登录态**。`/trending/topics` 是需要登录的接口，
+// 未登录（例如访客第一次打开带 ?redirect 的登录页）时调用必然 401「请先登录」，
+// 旧实现让这次无意义的 401 被拦截器当成「登录已过期」，于是登录页凭空冒出
+// 「登录状态已过期」「已退出登录」两条提示。这里从源头不发起该请求。
 setTimeout(() => {
-  import("./stores/hotTopics")
-    .then(({ useHotTopicsStore }) => {
-      const hotTopicsStore = useHotTopicsStore();
-      hotTopicsStore.preload();
+  Promise.all([import("./stores/hotTopics"), import("./stores/user")])
+    .then(([{ useHotTopicsStore }, { useUserStore }]) => {
+      if (!useUserStore().token) return;
+      useHotTopicsStore().preload();
     })
     .catch((err) => console.warn("Hot topics preload failed:", err));
 }, 3000);

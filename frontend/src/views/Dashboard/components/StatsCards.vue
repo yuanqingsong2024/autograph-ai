@@ -120,7 +120,7 @@
           <span class="unit">整体成功率</span>
         </div>
         <div class="stats-detail">
-          活跃: {{ stats.activePlatforms || 3 }} 个平台
+          活跃: {{ stats.activePlatforms || 0 }} 个平台
         </div>
       </div>
     </div>
@@ -212,20 +212,22 @@ const animatedStats = reactive({
 });
 
 // 初始化动画Hooks
+// 传 **getter** 而不是 `props.stats.x`：后者在 setup 时只会被求值一次，
+// 数据异步到达后动画目标仍是 0，卡片数字就永远显示 0（A5：计数必须反映真实值）。
 const totalCollectedAnim = useNumberAnimation(
   0,
-  props.stats.totalCollectedData,
+  () => props.stats.totalCollectedData,
 );
-const todayDataAnim = useNumberAnimation(0, props.stats.todayDataCollection);
+const todayDataAnim = useNumberAnimation(0, () => props.stats.todayDataCollection);
 const totalGeneratedAnim = useNumberAnimation(
   0,
-  props.stats.totalGeneratedContent,
+  () => props.stats.totalGeneratedContent,
 );
 const totalPublishedAnim = useNumberAnimation(
   0,
-  props.stats.totalPublishedContent,
+  () => props.stats.totalPublishedContent,
 );
-const successRateAnim = useNumberAnimation(0, props.stats.successRate || 98.5);
+const successRateAnim = useNumberAnimation(0, () => props.stats.successRate || 0);
 
 // 监听动画值更新到 reactive 对象
 watch(

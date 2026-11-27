@@ -5,6 +5,14 @@ import { useAppStore } from "@/stores/app";
 import router from "@/router";
 import { showFriendlyError } from "@/utils/error-handler";
 import { buildLoginRedirectQuery } from "@/utils/navigation";
+import {
+  applyAuthorizationHeader,
+  decideUnauthorized401,
+  markSessionExpired,
+  markSessionExpiredError,
+  markUnauthenticatedError,
+  requestCarriedToken,
+} from "@/utils/auth-expiry";
 
 // 全局认证状态管理
 let isLoggingOut = false;
@@ -33,9 +41,12 @@ service.interceptors.request.use(
     const appStore = useAppStore();
 
     // 添加token
-    if (userStore.token) {
-      config.headers.Authorization = `Bearer ${userStore.token}`;
-    }
+    // A4：**显式写/删** Authorization，而不是「有 token 才设」。
+    // axios.create() 会把 axios.defaults.headers.common 快照进实例 defaults，
+    // 而 stores/auth.ts 会往这个全局默认值写 Authorization ⇒ 实例可能继承到一个
+    // 陈旧 token ⇒ 未登录请求也带 token ⇒ 401 被误判成「会话过期」。
+    // 显式删除把这条污染路径关死。
+    applyAuthorizationHeader(config.headers, userStore.token);
 
     // API 请求使用页面级 loading，不阻塞整个应用。
 
@@ -88,15 +99,31 @@ service.interceptors.response.use(
 
     // 处理401认证失败
     if (error.response?.status === 401) {
+      // A4：区分「本来就没登录（请求没带 token）」与「会话确实过期（带了 token）」。
+      // 前者不算过期 —— 不提示、不清 token、不跳转（否则未登录访客打开登录页
+      // 会看到「登录状态已过期 / 已退出登录」两条假提示）。
+      const decision = decideUnauthorized401({
+        requestHadToken: requestCarriedToken(error.config),
+      });
+
+      if (decision === "not_authenticated") {
+        // A4：**本来就没登录**。给错误打标记，让下游 catch 里的 showFriendlyError
+        // 不要再把它渲染成「您的登录状态已过期」—— 那正是 A4 现场那句假提示。
+        return Promise.reject(markUnauthenticatedError(error));
+      }
+
       if (!isLoggingOut && !authErrorShown) {
         authErrorShown = true;
         isLoggingOut = true;
 
-        showFriendlyError(error, {
-          context: "请求",
-          showActions: false,
+        // 过期提示改为**登录页常驻横幅**（登录页挂载时消费），不再用 5 秒消失的 toast。
+        markSessionExpired();
+        console.error("[AUTH_EXPIRED]", {
+          url: error.config?.url,
+          message: "登录状态已过期，请重新登录",
         });
 
+        // 被动清 token（401 清理）不弹「已退出登录」，该提示只属于用户主动登出。
         userStore.logout().finally(() => {
           router.push({
             path: "/login",
@@ -108,7 +135,9 @@ service.interceptors.response.use(
           }, 1000);
         });
       }
-      return Promise.reject(error);
+      // 会话确实过期：打标记，下游 showFriendlyError 据此**不再**重复弹过期 toast
+      //（提示已由登录页常驻横幅承载）。
+      return Promise.reject(markSessionExpiredError(error));
     }
 
     // 使用友好的错误处理

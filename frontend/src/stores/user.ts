@@ -6,6 +6,7 @@ import axios, { type AxiosError } from "axios";
 import { apiConfig } from "@/config/api";
 import { createLogger } from "@/utils/logger";
 import { resolveLoginErrorMessage } from "@/utils/auth-feedback";
+import { markSessionExpired } from "@/utils/auth-expiry";
 const log = createLogger("user");
 
 // ==================== 类型定义 ====================
@@ -46,6 +47,12 @@ interface PasswordData {
   currentPassword: string;
   newPassword: string;
   [key: string]: unknown;
+}
+
+/** 登出选项 */
+interface LogoutOptions {
+  /** 是否弹「已退出登录」提示（仅用户主动登出时为 true） */
+  notify?: boolean;
 }
 
 /** 操作结果 */
@@ -342,7 +349,14 @@ export const useUserStore = defineStore("user", () => {
   };
 
   // 登出
-  const logout = async (): Promise<OperationResult> => {
+  /**
+   * @param options.notify 是否弹「已退出登录」。
+   *   默认 **false** —— 只有用户**主动**点「退出登录」才提示（Navbar 传 notify:true）。
+   *   被动清 token（401 拦截器判定会话过期后清理）不弹，
+   *   否则未登录/会话过期场景会凭空出现「已退出登录」（A4）。
+   */
+  const logout = async (options: LogoutOptions = {}): Promise<OperationResult> => {
+    const { notify = false } = options;
     try {
       // 这里可以调用登出API
       // await api.logout()
@@ -365,7 +379,7 @@ export const useUserStore = defineStore("user", () => {
 
       Cookies.remove("loginTime");
 
-      ElMessage.success("已退出登录");
+      if (notify) ElMessage.success("已退出登录");
       return { success: true };
     } catch (error) {
       const err = error as HttpError;
@@ -418,6 +432,10 @@ export const useUserStore = defineStore("user", () => {
         err.response &&
         (err.response.status === 401 || err.response.status === 403)
       ) {
+        // A4：这是**确实带着 token 去验证、结果被拒** ⇒ 会话真的过期/失效。
+        // 标记过期提示（登录页常驻横幅消费），但**不弹**「已退出登录」
+        //（被动清理不是用户主动登出）。
+        markSessionExpired();
         await logout();
         return { success: false, message: "Token已过期或无效" };
       }

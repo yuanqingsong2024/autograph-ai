@@ -5,6 +5,10 @@
 
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { getPlanName } from "@/utils/planNames";
+import {
+  isSessionExpiredError,
+  isUnauthenticatedError,
+} from "@/utils/auth-expiry";
 
 /**
  * 格式化额度重置时间（reset_at）。
@@ -173,6 +177,34 @@ const ERROR_MESSAGES = {
     ],
     type: "error",
     duration: 6000,
+  },
+
+  /**
+   * A4：**本来就没登录**（401 且请求未携带 token）。
+   *
+   * 与 AUTH_EXPIRED 区分开是本卡的核心：把「没登录」说成「登录状态已过期」，
+   * 会让未登录访客一打开登录页就看到一条莫名其妙的过期提示。
+   */
+  NOT_AUTHENTICATED: {
+    title: "需要登录",
+    message: "请先登录后再进行此操作",
+    actions: ["登录后即可继续操作"],
+    type: "info",
+    duration: 4000,
+  },
+
+  /**
+   * A4：**会话确实过期**，但提示已由登录页常驻横幅承载 ⇒ 这里**静默**。
+   *
+   * 不静默的话，同一条过期信息会出现两次：一次是登录页横幅（常驻、读得完），
+   * 一次是这里的 toast（5 秒消失）—— 重复且割裂。
+   */
+  SESSION_EXPIRED_HANDLED: {
+    title: "登录已过期",
+    message: "",
+    actions: [],
+    type: "warning",
+    duration: 0,
   },
 
   PERMISSION_DENIED: {
@@ -444,6 +476,19 @@ export function showFriendlyError(
     errorType = serverType || getErrorTypeByStatus(status ?? 0);
     customMessage = (data?.detail || data?.message) as string | null;
     quotaData = data?.data || null;
+
+    // A4：401 的两种语义由拦截器打标记区分（见 utils/auth-expiry.ts）。
+    // - 本来就没登录（请求没带 token）⇒ 不能说成「登录状态已过期」，
+    //   否则未登录访客打开登录页就会看到这句假提示（本卡的原始缺陷）。
+    // - 会话确实过期 ⇒ 提示已由**登录页常驻横幅**承载，这里**不再**重复弹 toast，
+    //   否则同一条过期提示会出现两次（一短一长），观感割裂。
+    if (status === 401 && !serverType) {
+      if (isUnauthenticatedError(error)) {
+        errorType = "NOT_AUTHENTICATED";
+      } else if (isSessionExpiredError(error)) {
+        errorType = "SESSION_EXPIRED_HANDLED";
+      }
+    }
   } else if (err.code) {
     // 网络错误
     errorType = getErrorTypeByCode(err.code) || "NETWORK_ERROR";
@@ -461,6 +506,18 @@ export function showFriendlyError(
   const errorConfig =
     (ERROR_MESSAGES as Record<string, ErrorMessageConfig>)[errorType] ||
     ERROR_MESSAGES.BUSINESS_ERROR;
+
+  // A4：会话确实过期 ⇒ 提示已由**登录页常驻横幅**承载，这里**静默**。
+  // 只记日志，不弹任何 toast / notification：
+  // 否则同一条过期信息会出现两次（横幅常驻 + toast 5 秒），重复且割裂。
+  if (errorType === "SESSION_EXPIRED_HANDLED") {
+    console.error("[AUTH_EXPIRED]", {
+      context,
+      url: err.response?.status,
+      message: "会话已过期，提示由登录页横幅承载，此处不再重复弹出",
+    });
+    return;
+  }
 
   // 构建完整的错误消息
   let fullMessage = errorConfig.message;

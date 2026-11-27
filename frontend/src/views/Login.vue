@@ -394,7 +394,7 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Login");
-import { ref, reactive, computed, watch, onMounted } from "vue";
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
@@ -408,6 +408,7 @@ import {
   VALIDATE_TRIGGER,
   createConfirmPasswordValidator,
 } from "@/utils/auth-feedback";
+import { consumeSessionExpired, subscribeSessionExpired } from "@/utils/auth-expiry";
 
 const route = useRoute();
 const router = useRouter();
@@ -423,6 +424,9 @@ const registerLoading = ref(false);
 // `/Autograph.ai.webp?v=2` 不一致，导致浏览器按两个 URL 重复下载。
 const LOGO_SRC = "/Autograph.ai.webp?v=2";
 
+/** A4：会话过期提示的退订函数（onUnmounted 时调用，避免页面反复进出堆订阅） */
+let unsubscribeSessionExpired = null;
+
 // 登录页首屏 LCP 优化：页面挂载后立即预加载 Logo
 onMounted(() => {
   const link = document.createElement("link");
@@ -431,6 +435,30 @@ onMounted(() => {
   link.type = "image/webp";
   link.href = LOGO_SRC;
   document.head.appendChild(link);
+});
+
+// A4：会话确实过期（带 token 的请求返回 401）时，拦截器把提示投递到这里，
+// 用与登录失败**同一个常驻横幅**渲染（不自动消失，读得完）。
+// 为什么不用 ElMessage：toast 5 秒消失读不完；而未登录访客的假阳性已在拦截器侧修掉。
+// 用订阅而不是「挂载时取一次」：过期可能在登录页渲染完之后才被异步发现。
+onMounted(() => {
+  unsubscribeSessionExpired = subscribeSessionExpired((message) => {
+    loginError.value = message;
+  });
+
+  // A4：**消费**掉待展示的过期提示（一次性事件，不是持久状态）。
+  // subscribeSessionExpired 只在「标记晚于挂载」时才会补发；
+  // 若过期是「先标记、后挂载」（拦截器先跑，登录页后渲染），标记会一直留在
+  // 模块里 ⇒ 用户下一次打开登录页时又看到一条陈旧的过期提示。
+  // 这里主动取走并清空，保证「一次过期 = 一次提示」。
+  const pending = consumeSessionExpired();
+  if (pending) {
+    loginError.value = pending;
+  }
+});
+
+onUnmounted(() => {
+  unsubscribeSessionExpired?.();
 });
 
 const loginFormRef = ref(null);

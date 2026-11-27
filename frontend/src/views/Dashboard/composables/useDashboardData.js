@@ -29,11 +29,15 @@ import { DashboardStatsService } from "@/services/dashboard-stats-service";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useDashboardData");
 
+/** 最近活动展示条数上限（与改动前硬编码 3 条的视觉占位一致，卡片高度不变） */
+const ACTIVITY_LIMIT = 5;
+
 export function useDashboardData() {
   // 响应式数据
   const loading = ref(false);
 
   // 统计数据
+  // 初值全 0：A5 要求「真实为 0 就显示 0」，不得在首帧先给一屏好看的假数字。
   const stats = reactive({
     totalCollectedData: 0,
     totalGeneratedContent: 0,
@@ -44,8 +48,9 @@ export function useDashboardData() {
     publishGrowth: 0,
     rateGrowth: 0,
     todayDataCollection: 0,
+    todayGeneratedContent: 0,
     publishSuccessRate: 0,
-    activePlatforms: 3,
+    activePlatforms: 0,
     pendingPublish: 0,
   });
 
@@ -61,33 +66,15 @@ export function useDashboardData() {
     aiQueueSize: 3,
   });
 
-  // 最近活动
-  const recentActivities = ref([
-    {
-      id: 1,
-      type: "data_collection",
-      title: "数据采集完成",
-      description: "成功采集了50条新数据",
-      time: new Date(Date.now() - 5 * 60 * 1000),
-      status: "success",
-    },
-    {
-      id: 2,
-      type: "ai_generation",
-      title: "AI内容生成",
-      description: "生成了3篇高质量文章",
-      time: new Date(Date.now() - 15 * 60 * 1000),
-      status: "success",
-    },
-    {
-      id: 3,
-      type: "publishing",
-      title: "内容发布",
-      description: "发布到微博平台成功",
-      time: new Date(Date.now() - 30 * 60 * 1000),
-      status: "success",
-    },
-  ]);
+  /**
+   * 最近活动。
+   *
+   * A5：**不再预置硬编码的 3 条 mock**（数据采集完成 / AI内容生成 / 内容发布）。
+   * 改动前新账号首屏出现「计数 0 但最近活动 3 条成功」的硬伤。
+   * 现在为空数组起步，真实数据由 `DashboardStatsService.getSnapshot()` 提供；
+   * 没有记录就保持空数组，由 RecentActivity.vue 渲染「暂无最近活动」空态。
+   */
+  const recentActivities = ref([]);
 
   // 自动刷新定时器
   let refreshTimer = null;
@@ -136,52 +123,27 @@ export function useDashboardData() {
   };
 
   /**
-   * 加载统计数据
+   * 加载统计数据 + 最近活动（同一份快照 ⇒ 计数与活动同口径）。
+   *
+   * A5 口径：只使用真实接口返回值。接口失败时保留 0 / 空数组，
+   * **不再** 回落 `getFallbackStats()` 的模拟数字，也不再用 `Math.random()` 造数。
    */
   const loadStats = async () => {
     try {
       loading.value = true;
+      const snapshot = await DashboardStatsService.getSnapshot({
+        activityLimit: ACTIVITY_LIMIT,
+      });
 
-      // 第一层：尝试获取真实统计数据
-      try {
-        const realStats = await DashboardStatsService.getRealStats();
+      safeUpdateStats(stats, snapshot.stats);
+      recentActivities.value = snapshot.activities;
 
-        // 验证获取到的数据
-        if (realStats && typeof realStats === "object") {
-          // 安全地更新统计数据
-          safeUpdateStats(stats, realStats);
-          stats.pendingPublish = Math.floor(Math.random() * 10);
-          return; // 成功获取数据，直接返回
-        }
-      } catch (apiError) {
-        log.warn("API获取统计数据失败:", apiError);
-      }
-
-      // 第二层：使用降级数据
-      try {
-        const fallbackStats = DashboardStatsService.getFallbackStats();
-        safeUpdateStats(stats, fallbackStats);
-        stats.pendingPublish = Math.floor(Math.random() * 10);
-      } catch (fallbackError) {
-        log.error("使用降级数据失败:", fallbackError);
-
-        // 第三层：手动设置基本数据
-        try {
-          stats.totalCollectedData = 1000;
-          stats.totalGeneratedContent = 300;
-          stats.totalPublishedContent = 500;
-          stats.publishSuccessRate = 95;
-          stats.activePlatforms = 3;
-          stats.dataGrowth = 10;
-          stats.contentGrowth = 8;
-          stats.publishGrowth = 12;
-          stats.pendingPublish = 5;
-        } catch (manualError) {
-          log.error("手动设置数据也失败:", manualError);
-        }
+      if (snapshot.degraded) {
+        log.warn("部分统计接口失败，相关计数按 0 展示（不使用模拟数据兜底）");
       }
     } catch (error) {
-      log.error("loadStats整体执行失败:", error);
+      // 整体失败：保持 0 / 空态。宁可显示 0，也不显示编造的数字。
+      log.error("加载 dashboard 数据失败（保持真实空态）:", error);
     } finally {
       loading.value = false;
     }
@@ -189,18 +151,20 @@ export function useDashboardData() {
 
   /**
    * 刷新活动列表
+   *
+   * 改动前只弹一句「活动数据已刷新」，并没有刷新任何数据（假刷新）。
+   * 现在真的重新拉一遍：计数与活动同源刷新，避免两者出现口径漂移。
    */
   const refreshActivities = async () => {
     try {
-      // 这里可以调用API获取最新活动
-      // const response = await api.getRecentActivities()
-      // recentActivities.value = response.data
-
-      // 使用安全的消息显示函数
+      const snapshot = await DashboardStatsService.getSnapshot({
+        activityLimit: ACTIVITY_LIMIT,
+      });
+      safeUpdateStats(stats, snapshot.stats);
+      recentActivities.value = snapshot.activities;
       safeShowMessage("success", "活动数据已刷新", 3000);
     } catch (error) {
       log.error("刷新活动失败:", error);
-      // 使用安全的消息显示函数
       safeShowMessage("error", "刷新活动失败", 5000);
     }
   };

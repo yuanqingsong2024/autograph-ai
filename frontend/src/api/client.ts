@@ -11,6 +11,14 @@ import { useAppStore } from "@/stores/app";
 import router from "@/router";
 import { showFriendlyError } from "@/utils/error-handler";
 import { buildLoginRedirectQuery } from "@/utils/navigation";
+import {
+  applyAuthorizationHeader,
+  decideUnauthorized401,
+  markSessionExpired,
+  markSessionExpiredError,
+  markUnauthenticatedError,
+  requestCarriedToken,
+} from "@/utils/auth-expiry";
 import { createLogger } from "@/utils/logger";
 
 const log = createLogger("API");
@@ -38,6 +46,12 @@ function createRequestInterceptor(context: string) {
     const appStore = useAppStore();
     if (userStore.token) {
       config.headers.Authorization = `Bearer ${userStore.token}`;
+    } else {
+      // A4：无 token 时**显式删除** Authorization。
+      // axios.create() 会把 axios.defaults.headers.common 快照进实例 defaults，
+      // 而 stores/auth.ts 会往那个全局默认值写 Authorization ⇒ 实例可能继承到
+      // 陈旧 token ⇒ 未登录请求也带 token ⇒ 401 被误判成「会话过期」。
+      applyAuthorizationHeader(config.headers, null);
     }
     // API 请求使用各页面自己的局部 loading，避免后台刷新阻塞整个应用。
     userStore.updateLastActiveTime();
@@ -70,10 +84,28 @@ function createResponseInterceptor(context: string) {
     const userStore = useUserStore();
     updateGlobalLoading(appStore, -1);
     if ((err as { response?: { status?: number } })?.response?.status === 401) {
+      // A4：区分「本来就没登录（请求没带 token）」与「会话确实过期（带了 token）」。
+      // 前者不提示、不清 token、不跳转。
+      const decision = decideUnauthorized401({
+        requestHadToken: requestCarriedToken(
+          (err as { config?: { headers?: unknown } }).config,
+        ),
+      });
+
+      if (decision === "not_authenticated") {
+        // A4：打标记，让下游 showFriendlyError 不再渲染成「登录状态已过期」。
+        return Promise.reject(markUnauthenticatedError(err));
+      }
+
       if (!isLoggingOut && !authErrorShown) {
         authErrorShown = true;
         isLoggingOut = true;
-        showFriendlyError(err as Error, { context, showActions: false });
+        // 过期提示走登录页常驻横幅（不再用 5 秒消失的 toast）
+        markSessionExpired();
+        log.error("[AUTH_EXPIRED] 会话已过期，跳转登录页", {
+          url: (err as { config?: { url?: string } }).config?.url,
+        });
+        // 被动清 token 不弹「已退出登录」
         userStore.logout().finally(() => {
           router.push({
             path: "/login",
@@ -85,7 +117,8 @@ function createResponseInterceptor(context: string) {
           }, 1000);
         });
       }
-      return Promise.reject(err);
+      // 会话确实过期：打标记，下游不再重复弹过期 toast（横幅已承载）。
+      return Promise.reject(markSessionExpiredError(err));
     }
     showFriendlyError(err as Error, { context, showActions: true });
     log.error(`${context}响应错误:`, err);
