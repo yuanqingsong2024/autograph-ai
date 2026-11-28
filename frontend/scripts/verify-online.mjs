@@ -9,7 +9,7 @@
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 
-const BASE = process.argv[2] || "https://autograph.storyfactory.dpdns.org";
+const BASE = process.argv[2] || "https://geoautograph.top";
 const LABEL = process.argv[3] || "online";
 const OUT = "../workspace/t_042001a0";
 const ts = Date.now();

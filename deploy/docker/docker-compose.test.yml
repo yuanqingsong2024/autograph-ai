@@ -94,7 +94,9 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY 必须显式提供（生产模式要求 >=32 字符）}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://autograph.storyfactory.dpdns.org}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://geoautograph.top,https://www.geoautograph.top,https://autograph.storyfactory.dpdns.org}
+      # 对外 API 基址（GSC OAuth redirect_uri 与 cookie Secure 共用）
+      API_BASE_URL: ${API_BASE_URL:-https://geoautograph.top}
     depends_on:
       pg:
         condition: service_healthy
@@ -120,7 +122,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY 必须显式提供（生产模式要求 >=32 字符）}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://autograph.storyfactory.dpdns.org}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://geoautograph.top,https://www.geoautograph.top,https://autograph.storyfactory.dpdns.org}
+      # 对外 API 基址（GSC OAuth redirect_uri 与 cookie Secure 共用）
+      # 契约 3.5.1：production 下缺失则 GSC A 层 fail-closed（禁止静默回落 localhost）
+      API_BASE_URL: ${API_BASE_URL:-https://geoautograph.top}
       # MinIO 不在本次范围内；显式关闭以走优雅降级（不因缺对象存储而启动失败）
       MINIO_ENABLED: "false"
       # 调度器在测试版关闭，避免后台任务反复打外部 API

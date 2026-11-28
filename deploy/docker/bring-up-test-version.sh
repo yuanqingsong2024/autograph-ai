@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键恢复本机 Docker 线上测试版（固定域名 autograph.storyfactory.dpdns.org）
+# 一键恢复本机 Docker 线上测试版（主域名 geoautograph.top，旧域名 autograph.storyfactory.dpdns.org 保留为镜像备用）
 #
 # 用途：Mac 重启 / OrbStack 重启 / 隧道进程异常后，一条命令恢复整套服务。
 #
@@ -129,11 +129,23 @@ done
 
 # ---------- 5. 端到端验收 ----------
 say "端到端验收（固定域名）"
-DOMAIN="https://autograph.storyfactory.dpdns.org"
+# 主域名（正式）；旧域名保留为镜像备用，两域名共用同一套后端/数据库
+DOMAIN="https://geoautograph.top"
+LEGACY_DOMAIN="https://autograph.storyfactory.dpdns.org"
 fail=0
 for path in / /login /dashboard /geo/ai-visibility /api/health; do
   code="$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$DOMAIN$path" || echo 000)"
   printf '  %-22s HTTP %s\n' "$path" "$code"
+  case "$code" in
+    200) ;;
+    *) fail=1 ;;
+  esac
+done
+
+# 旧域名镜像备用域名的回归：必须同样 200（不得因切主域名而回退）
+for path in /login /api/health; do
+  code="$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$LEGACY_DOMAIN$path" || echo 000)"
+  printf '  [legacy] %-15s HTTP %s\n' "$path" "$code"
   case "$code" in
     200) ;;
     *) fail=1 ;;

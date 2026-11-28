@@ -13,7 +13,7 @@
 | Docker context | 默认是 `desktop-linux`（Docker.app 是空壳 ⇒ socket 无响应 ⇒ 命令挂起）<br>⇒ **必须显式 `--context orbstack`** |
 | Compose | v2.39.2 |
 | 隧道 | `cloudflared` + **本项目独立隧道 `autograph-preview`**（配置 `~/.cloudflared/config-autograph.yml`，launchd 服务 `com.autograph.storyfactory-tunnel`），**已在运行**<br>⚠️ 与 soloforge-storyfactory 的 `soloforge` 隧道**完全独立**（故障域隔离，见第 3.1 节） |
-| 域名 | `autograph.storyfactory.dpdns.org`（DNS CNAME → `autograph-preview`，已生效） |
+| 域名 | `geoautograph.top`（主，DNS CNAME → `autograph-preview`，已生效）<br>`autograph.storyfactory.dpdns.org`（镜像备用，共用同一套后端/数据库） |
 | 宿主机端口 | 前端网关 `9290`、后端 `8488`、PG `5434`、Redis `8479` |
 
 ---
@@ -33,7 +33,8 @@ cp deploy/docker/.env.test.example deploy/docker/.env.test
 |---|---|
 | `JWT_SECRET_KEY` | **必填**，生产模式要求 ≥32 字符<br>`python -c "import secrets;print(secrets.token_urlsafe(48))"` |
 | `PG_PASSWORD` | PostgreSQL 口令 |
-| `ALLOWED_ORIGINS` | `https://autograph.storyfactory.dpdns.org` |
+| `ALLOWED_ORIGINS` | `https://geoautograph.top,https://www.geoautograph.top,https://autograph.storyfactory.dpdns.org` |
+| `API_BASE_URL` | `https://geoautograph.top`（GSC OAuth redirect_uri 与 cookie Secure 共用；契约 3.5.1 生产必填，缺失则 GSC A 层 fail-closed） |
 
 > `deploy/docker/.env.test` 已加入 `.gitignore`，且被 `.dockerignore` 排除 ⇒ 不会入库、不会进镜像。
 
@@ -111,7 +112,7 @@ docker --context orbstack exec -e SEED_USERNAME=testadmin \
 ### 3.1 DNS 记录（已完成）
 
 ```bash
-cloudflared tunnel route dns --overwrite-dns autograph-preview autograph.storyfactory.dpdns.org
+cloudflared tunnel route dns --overwrite-dns autograph-preview geoautograph.top
 ```
 
 DNS CNAME 指向 **`autograph-preview`** 隧道（本项目独立隧道）⇒ 解析到 Cloudflare 代理 IP。
@@ -130,7 +131,8 @@ tunnel: 6d11e265-3eb8-4167-b10f-776ec000db68   # 隧道资源 ID（非凭据，�
 credentials-file: ~/.cloudflared/<TUNNEL-UUID>.json  # 凭据文件，内容一律不落文档
 
 ingress:
-  - hostname: autograph.storyfactory.dpdns.org
+  - hostname: geoautograph.top
+  - hostname: www.geoautograph.top
     service: http://127.0.0.1:9290
   - service: http_status:404
 ```
@@ -160,11 +162,11 @@ connector 的来源（见第 7.1 节）。
 ### 3.4 验收
 
 ```bash
-curl -fsSI https://autograph.storyfactory.dpdns.org/ | head -1
-curl -fsS https://autograph.storyfactory.dpdns.org/api/health
+curl -fsSI https://geoautograph.top/ | head -1
+curl -fsS https://geoautograph.top/api/health
 ```
 
-浏览器打开 <https://autograph.storyfactory.dpdns.org>，用测试账号登录。
+浏览器打开 <https://geoautograph.top>，用测试账号登录。
 
 ---
 
@@ -241,7 +243,7 @@ fake-IP DNS**（198.18.x.x）污染 —— 解析得到假 IP，但没有对应�
 | 数据库 | 本机 Docker PG（新建干净库） | Railway PostgreSQL |
 | 后端 | 容器内 uvicorn | Railway（nixpacks） |
 | 前端 | 容器内 nginx | Vercel（`frontend/vercel.json`） |
-| 域名 | `autograph.storyfactory.dpdns.org`（Cloudflare 隧道） | 待定（`vercel.json` 仍是占位符 Railway 域名） |
+| 域名 | `geoautograph.top`（主，Cloudflare 隧道）<br>`autograph.storyfactory.dpdns.org`（镜像备用） | 待定（`vercel.json` 仍是占位符 Railway 域名） |
 | 数据 | 空库 + 种子账号 | 真实用户数据 |
 
 ⚠️ 本机 PG 库里**没有**真实用户数据；线上测试版看到的是空数据视图。
@@ -431,7 +433,7 @@ launchd 服务名显式传给门禁）。两道都是 **fail-closed**：
 3. 本地端口直连恒 200 + 经隧道间歇 000 ⇒ 问题在隧道/边缘侧，**不在你的应用**
 
 ⚠️ **2026-11-24 实测对照**（拆分前，三个域名共用 `soloforge` 隧道）：
-`autograph.storyfactory.dpdns.org` 9/12、`storyfactory.dpdns.org` 9/10、`api.storyfactory.dpdns.org` 4/8，
+`geoautograph.top` 9/12、`autograph.storyfactory.dpdns.org` 9/12、`storyfactory.dpdns.org` 9/10、`api.storyfactory.dpdns.org` 4/8，
 而三个本地端口（9290 / 9288）全部 200 ⇒ 残余 000 属**链路层**，与孤儿、与业务代码均无关。
 （2026-11-25 隧道已拆分，本项目走独立隧道 `autograph-preview`；此处的对照结论是**历史证据**，
 用来说明「清完孤儿仍 000」时如何定性。）
