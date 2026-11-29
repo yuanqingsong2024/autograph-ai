@@ -10,7 +10,7 @@ import time
 import hashlib
 import hmac as hmac_mod
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, Request
 from backend.middleware.auth_middleware import get_current_user
@@ -44,9 +44,45 @@ def _state_redis_key(state: str) -> str:
     return f"gsc:oauth:state:{state}"
 
 
-async def _store_oauth_state(state: str, user_id: int) -> None:
-    """写入 OAuth state：Redis 优先；不可用 → fail-open 进程内存降级"""
+def _extract_code_verifier(flow) -> Optional[str]:
+    """取出 Flow 上的 PKCE code_verifier（⛔ 不写日志、不回显、不进异常消息）。
+
+    google_auth_oauthlib 1.5.0 在 `Flow.authorization_url()` 内生成 128 字符
+    verifier 并挂到 `flow.code_verifier`（flow.py:244-257）。测试替身可能给出
+    非字符串对象，一律视为「无」，交由 `_assert_pkce_verifier_consistent` 判定。
+    """
+    verifier = getattr(flow, "code_verifier", None)
+    return verifier if isinstance(verifier, str) and verifier else None
+
+
+def _assert_pkce_verifier_consistent(auth_url: str, code_verifier: Optional[str]) -> None:
+    """fail-closed：授权 URL 声明了 `code_challenge` 就必然要拿到 verifier。
+
+    二者不一致（库行为变化 / 误关 PKCE / verifier 生成被绕过）⇒ 立刻拒绝发起
+    授权。否则用户走完 Google 授权后 token 交换必然 `invalid_grant`——把故障
+    提前到 /connect 并显式报错，⛔ 不静默放行一个注定失败的授权链。
+    """
+    params = parse_qs(urlparse(auth_url).query)
+    if params.get("code_challenge") and not code_verifier:
+        raise RuntimeError(
+            "GSC PKCE 不一致：授权 URL 含 code_challenge 但 Flow 未生成 code_verifier"
+        )
+
+
+async def _store_oauth_state(
+    state: str, user_id: int, code_verifier: Optional[str] = None
+) -> None:
+    """写入 OAuth state：Redis 优先；不可用 → fail-open 进程内存降级
+
+    GSC-PKCE-01：PKCE `code_verifier` 与 state **同生命周期**落库——
+    同 payload、同 TTL、同原子消费。回调时随 payload 一并原子取出，
+    交给 `Flow(..., code_verifier=...)`；否则授权 URL 已声明
+    `code_challenge`(S256) 但 token 交换不带 `code_verifier` ⇒ Google 拒
+    （`invalid_grant`）。verifier 是短生命周期秘密：⛔ 不写日志、不回显。
+    """
     payload = {"user_id": user_id, "issued_at": time.time()}
+    if code_verifier:
+        payload["code_verifier"] = code_verifier
     try:
         from backend.core.redis_config import get_redis
         r = await get_redis()
@@ -271,8 +307,10 @@ async def gsc_connect(
     # 生成状态码防止 CSRF
     state = secrets.token_urlsafe(32)
 
-    # 存储状态（契约候选甲：Redis key=gsc:oauth:state:{state}，TTL=10min；不可用降级内存）
-    await _store_oauth_state(state, user_id)
+    # GSC-PKCE-01：state 的落库延后到拿到 PKCE code_verifier 之后（见下方
+    # authorization_url 之后的一次写入）——verifier 只在 authorization_url() 内
+    # 生成，早写会把「无 verifier 的 state」落库、回调必然 invalid_grant。
+    # 仍然只写一次（同 payload 同 TTL），保持 B 层原子消费语义不变。
 
     # §233 A 层：种浏览器会话绑定 cookie（HMAC；HttpOnly/SameSite=Lax/
     # Secure=api_base_url scheme/Path=/api/v1/gsc/Max-Age=600）
@@ -344,6 +382,20 @@ async def gsc_connect(
             state=state,
         )
 
+        # ⛔ GSC-PKCE-01 缺陷修复：code_verifier 必须与 state 同生命周期落库。
+        #
+        # PKCE 在这里才真正生成：authorization_url() 内 flow.py:244-257 造出
+        # 128 字符 code_verifier 并算出 code_challenge(S256) 塞进授权 URL。
+        # 回调端是**全新 Flow**（HTTP 无状态），它的 code_verifier 恒为 None ⇒
+        # flow.py:288 kwargs.setdefault("code_verifier", None) ⇒ oauthlib 请求体
+        # 不含该参数 ⇒ 授权 URL 声明了 code_challenge 却不带 verifier，
+        # Google 以 invalid_grant 拒绝（实测：请求体只有 code/grant_type/redirect_uri）。
+        # 因此：拿到 verifier 后【一次】写入 state payload（Redis / 内存降级同源），
+        # 回调 B 层原子消费时随 payload 一并取出再传给新 Flow。
+        code_verifier = _extract_code_verifier(flow)
+        _assert_pkce_verifier_consistent(auth_url, code_verifier)
+        await _store_oauth_state(state, user_id, code_verifier)
+
         return {
             "success": True,
             "auth_url": auth_url,
@@ -406,6 +458,12 @@ async def gsc_callback(
         )
 
     user_id = int(stored_state["user_id"])
+    # GSC-PKCE-01：verifier 与 state 同 payload 原子取出（⛔ 不二次读取，
+    # 避免重放窗口；⛔ 不写日志）。缺失时保持 None（等价旧行为，不静默改用其它值）。
+    _stored_verifier = stored_state.get("code_verifier")
+    stored_code_verifier: Optional[str] = (
+        _stored_verifier if isinstance(_stored_verifier, str) and _stored_verifier else None
+    )
 
     try:
         from google_auth_oauthlib.flow import Flow
@@ -419,9 +477,13 @@ async def gsc_callback(
         base = _resolve_api_base(settings)
         redirect_uri = f"{base}/api/v1/gsc/callback"
 
+        # GSC-PKCE-01：把 /connect 时生成的 code_verifier 交给新 Flow。
+        # 不传 ⇒ fetch_token 请求体不含 code_verifier ⇒ Google invalid_grant
+        # （授权 URL 已声明 code_challenge=S256，PKCE 已在生效，verifier 必须回传）。
         flow = Flow.from_client_secrets_file(
             credentials_path,
-            scopes=['https://www.googleapis.com/auth/webmasters.readonly']
+            scopes=['https://www.googleapis.com/auth/webmasters.readonly'],
+            code_verifier=stored_code_verifier,
         )
         flow.redirect_uri = redirect_uri
 
