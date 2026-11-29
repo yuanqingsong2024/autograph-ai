@@ -126,10 +126,24 @@ services:
       # 对外 API 基址（GSC OAuth redirect_uri 与 cookie Secure 共用）
       # 契约 3.5.1：production 下缺失则 GSC A 层 fail-closed（禁止静默回落 localhost）
       API_BASE_URL: ${API_BASE_URL:-https://geoautograph.top}
+      # GSC OAuth A 层 HMAC 密钥（state 会话绑定，防 OAuth 劫持/CSRF）
+      # ⛔ 禁硬编码进仓库；仅经 .env.test（已 gitignore）注入
+      GSC_STATE_HMAC_SECRET: ${GSC_STATE_HMAC_SECRET:?GSC_STATE_HMAC_SECRET 必须显式提供（生产模式要求 >=32 字符）}
+      # GSC OAuth 客户端凭据路径 + per-user token 目录（均 bind mount 到宿主机 ~/.autograph）
+      GSC_CREDENTIALS_PATH: ${GSC_CREDENTIALS_PATH:-/home/autograph/.autograph/gsc_credentials.json}
+      GSC_TOKEN_PATH: ${GSC_TOKEN_PATH:-/home/autograph/.autograph/gsc_tokens}
+      # Redis 显式 URL：⛔ backend/core/redis_config.py 过去只读 REDIS_URL，
+      # 缺失时回落 localhost:6379（容器自己）⇒ GSC OAuth state 连接必失败。
+      # 显式提供可让 RedisManager 直连 redis 服务（与 quota_engine 同口径）。
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       # MinIO 不在本次范围内；显式关闭以走优雅降级（不因缺对象存储而启动失败）
       MINIO_ENABLED: "false"
       # 调度器在测试版关闭，避免后台任务反复打外部 API
       SKIP_SCHEDULER: "true"
+    volumes:
+      # GSC 凭据与 token 落盘目录（宿主机 ~/.autograph → 容器 /home/autograph/.autograph）
+      # ⛔ 凭据文件绝不进镜像/仓库；容器内非 root (uid 1000) 对该目录有写权限（已实测）
+      - ${HOME}/.autograph:/home/autograph/.autograph
     depends_on:
       pg:
         condition: service_healthy

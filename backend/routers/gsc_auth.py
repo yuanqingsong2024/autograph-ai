@@ -5,6 +5,7 @@ Google Search Console OAuth 认证路由
 """
 import logging
 import json
+import os
 import time
 import hashlib
 import hmac as hmac_mod
@@ -108,6 +109,46 @@ def _gsc_settings():
     except ImportError:
         from backend.core.settings import get_settings
         return get_settings()
+
+
+def _resolve_credentials_path(settings=None) -> str:
+    """解析 GSC OAuth 客户端凭据文件路径（只做路径解析，不校验存在性）。
+
+    ⛔ 过去用 getattr(settings, 'gsc_credentials_path', 'credentials.json')，
+    但该字段【从未在 Settings 里声明】⇒ extra="ignore" 下环境变量被静默丢弃、
+    getattr 恒回落相对路径 "credentials.json"（相对进程 cwd /app）。
+    后果：凭据文件放哪都找不到；且 FileNotFoundError 被上层 except Exception
+    吞成通用 500「GSC 连接配置失败」，运维看不出是【文件路径】问题。
+
+    现在：
+      1. 字段已在 Settings 显式声明（settings.py）；
+      2. 路径做 expanduser，~ 展开到容器内 HOME（/home/autograph）。
+
+    ⛔ 本函数【不】校验文件是否存在：
+      - 存在性校验属于调用点职责（谁真正要读文件谁负责），
+        否则单元测试里 mock 掉 Flow.from_client_secrets_file 的场景会被误伤
+        （测试故意不提供真实凭据文件）。
+      - 真正的读取方 Flow.from_client_secrets_file 自身会抛 FileNotFoundError，
+        上层已有 except FileNotFoundError 分支能转成明确中文提示。
+    """
+    s = settings or _gsc_settings()
+    raw = (getattr(s, "gsc_credentials_path", "") or "").strip()
+    if not raw:
+        raw = "~/.autograph/gsc_credentials.json"
+    return os.path.abspath(os.path.expanduser(raw))
+
+
+def _assert_credentials_file_exists(path: str) -> None:
+    """断言凭据文件存在，不存在时抛 FileNotFoundError（附可操作提示）。
+
+    与 _resolve_credentials_path 分开：路径解析是纯函数（便于测试与复用），
+    存在性校验只在真正需要读文件前调用。
+    """
+    if not os.path.isfile(path):
+        raise FileNotFoundError(
+            f"GSC OAuth 客户端凭据文件不存在：{path}（请把 Google Cloud Console "
+            f"下载的 client_secret JSON 放到该路径，或设置 GSC_CREDENTIALS_PATH）"
+        )
 
 
 def _resolve_api_base(settings=None) -> str:
@@ -261,7 +302,7 @@ async def gsc_connect(
     
     try:
         settings = get_settings()
-        credentials_path = getattr(settings, 'gsc_credentials_path', 'credentials.json')
+        credentials_path = _resolve_credentials_path(settings)
 
         flow = Flow.from_client_secrets_file(
             credentials_path,
@@ -352,7 +393,7 @@ async def gsc_callback(
             from backend.core.config import get_settings
 
         settings = get_settings()
-        credentials_path = getattr(settings, 'gsc_credentials_path', 'credentials.json')
+        credentials_path = _resolve_credentials_path(settings)
         base = _resolve_api_base(settings)
         redirect_uri = f"{base}/api/v1/gsc/callback"
 

@@ -59,7 +59,17 @@ class Settings(BaseSettings):
         default="~/.autograph/gsc_tokens",
         description="GSC per-user OAuth token 存储目录（默认仓库外）",
     )
-    
+
+    # GSC OAuth 客户端凭据文件路径（Google Cloud Console 下载的 client_secret JSON）。
+    # ⛔ 过去此字段【未声明】⇒ extra="ignore" 下 getattr(settings, "gsc_credentials_path", ...)
+    #    恒回落到相对路径 "credentials.json"（相对进程 cwd /app）⇒ 凭据文件放在哪都找不到，
+    #    且 GET /connect 报的是通用 500「GSC 连接配置失败」而非「文件未找到」。
+    #    显式声明后环境变量才不会被静默丢弃；路径含 ~ 时调用方需 expanduser。
+    gsc_credentials_path: str = Field(
+        default="~/.autograph/gsc_credentials.json",
+        description="GSC OAuth 客户端凭据 JSON 路径（仓库外，禁入库）",
+    )
+
     # =========================================================================
     # 日志配置
     # =========================================================================
