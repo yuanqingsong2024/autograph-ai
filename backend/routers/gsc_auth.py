@@ -316,10 +316,32 @@ async def gsc_connect(
 
         flow.redirect_uri = redirect_uri
 
+        # ⛔ GSC-STATE-01 缺陷修复：必须显式传 state=state。
+        #
+        # 不传 state 时，google_auth_oauthlib 会把这个 kwargs 原样透传给
+        # requests_oauthlib.OAuth2Session.authorization_url(url, state=None, **kwargs)，
+        # 而那行 `state = state or self.new_state()`（oauth2_session.py:183）会
+        # 自己造一个全新的随机 state 塞进授权 URL。于是 URL 里是库自造的 state、
+        # Redis 里是我们生成的 state、gsc_state_fp cookie 里是
+        # HMAC(secret, 我们生成的 state) —— 三者互不相干：
+        #   · 回调带回库自造的 state ⇒ 算出的 HMAC ≠ cookie ⇒ A 层 400
+        #   · 即使绕过 A 层，Redis 也只有我们的 state ⇒ B 层 400
+        # 整条授权链对任何用户都必然失败（编排方线上实测 SAME: False）。
+        # 显式传入后：URL 的 state == 本函数 state 变量 == Redis key
+        # gsc:oauth:state:{state} == _set_state_cookie 里 HMAC 的输入，完全一致。
+        #
+        # A-4 结论（state 与 PKCE code_verifier 不冲突，实测确认）：
+        #   google_auth_oauthlib/flow.py:244-257 在调用 session 之前【独立】生成
+        #   code_verifier 并算出 code_challenge（S256），塞进 kwargs；state 直到
+        #   flow.py:258 才作为 **kwargs 的一项透传下去，二者在库内是两条互不影响
+        #   的路径（oauth2_session.py:183 处理 state，184-190 处理 PKCE）。
+        #   实测：显式传 state 后 URL 仍带 code_challenge_method=S256 与
+        #   正确的 code_challenge，state 也等于传入值。
         auth_url, _ = flow.authorization_url(
             access_type='offline',
             prompt='consent',
-            include_granted_scopes='true'
+            include_granted_scopes='true',
+            state=state,
         )
 
         return {
