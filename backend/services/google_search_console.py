@@ -5,6 +5,7 @@ Google Search Console API 客户端
 """
 import logging
 import os
+import json
 from datetime import datetime, timedelta
 from typing import Optional, Any
 import asyncio
@@ -20,6 +21,12 @@ try:
     from backend.core.settings import get_settings
 except ImportError:
     from backend.core.settings import get_settings
+
+# GSC token 安全落盘（加密信封 + 0600 + client_secret 不落盘）
+try:
+    from backend.services.gsc_token_store import load_token_info, save_token_info
+except ImportError:  # pragma: no cover - 兼容 `from services.xxx` 的旧布局
+    from services.gsc_token_store import load_token_info, save_token_info
 
 
 logger = logging.getLogger(__name__)
@@ -42,6 +49,38 @@ def resolve_gsc_token_path(user_id: int) -> str:
     base_dir = os.path.abspath(os.path.expanduser(base_dir or "~/.autograph/gsc_tokens"))
     os.makedirs(base_dir, exist_ok=True)
     return os.path.join(base_dir, f".gsc_token_{int(user_id)}.json")
+
+
+# =============================================================================
+# 凭据落盘安全（GSC-TOKEN-SEC-01）
+#
+# 缺陷：回调端点原先 token 明文 json.dump 到 .gsc_token_{user_id}.json，
+#       文件里含长期有效的 refresh_token 与服务器端 OAuth 的 client_secret，
+#       且默认 umask 下是 644（同机其他用户可读）。
+# 修法实现在 backend/services/gsc_token_store.py：
+#       Fernet 加密信封 + 原子写 + 0600，且 client_secret 不再逐用户落盘
+#       （读回时从服务器端凭据文件注入）。
+# 这里只保留「按 user_id 定位路径」的薄封装——⛔ 路径约定不变，仍每用户一个文件。
+# =============================================================================
+
+
+def save_gsc_user_credentials(user_id: int, credentials) -> dict:
+    """回调成功后按 user_id 加密落盘 GSC 凭据（⛔ 明文 refresh_token/client_secret 禁止落盘）。"""
+    return save_token_info(
+        resolve_gsc_token_path(user_id),
+        {
+            "token": credentials.token,
+            "refresh_token": credentials.refresh_token,
+            "token_uri": credentials.token_uri,
+            "client_id": credentials.client_id,
+            "scopes": credentials.scopes,
+        },
+    )
+
+
+def load_gsc_user_token_info(user_id: int) -> Optional[dict]:
+    """按 user_id 读回（解密后的）token 信息；未连接/不可用时返回 None。"""
+    return load_token_info(resolve_gsc_token_path(user_id))
 
 
 class GoogleSearchConsoleClient:
@@ -137,33 +176,24 @@ class GoogleSearchConsoleClient:
         return os.path.exists(self.token_path)
 
     def _load_token_info(self) -> dict:
-        """加载 token 信息"""
-        import json
-        try:
-            with open(self.token_path, 'r') as f:
-                return json.load(f)
-        except Exception:
-            return {}
+        """加载 token 信息（解密 + 注入 client_id/client_secret，兼容旧明文并迁移）"""
+        return load_token_info(self.token_path) or {}
 
     def _save_token_info(self):
-        """保存 token 信息"""
-        import json
-        import os
+        """保存 token 信息（加密落盘 0600，⛔ 不存 client_secret）"""
         if self._credentials:
             try:
                 os.makedirs(os.path.dirname(self.token_path) or '.', exist_ok=True)
-                with open(self.token_path, 'w') as f:
-                    json.dump(
-                        {
-                            "token": self._credentials.token,
-                            "refresh_token": self._credentials.refresh_token,
-                            "token_uri": self._credentials.token_uri,
-                            "client_id": self._credentials.client_id,
-                            "client_secret": self._credentials.client_secret,
-                            "scopes": self._credentials.scopes,
-                        },
-                        f
-                    )
+                save_token_info(
+                    self.token_path,
+                    {
+                        "token": self._credentials.token,
+                        "refresh_token": self._credentials.refresh_token,
+                        "token_uri": self._credentials.token_uri,
+                        "client_id": self._credentials.client_id,
+                        "scopes": self._credentials.scopes,
+                    },
+                )
             except Exception as e:
                 logger.error(f"保存 GSC token 失败: {e}")
 

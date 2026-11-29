@@ -406,28 +406,13 @@ async def gsc_callback(
         # 交换授权码
         flow.fetch_token(code=code)
 
-        # 保存凭证（契约派单 C：落盘移出仓库 → settings.gsc_token_path）
-        from backend.services.google_search_console import (
-            get_gsc_client_for_user,
-            resolve_gsc_token_path,
-        )
+        # 保存凭证（GSC-TOKEN-SEC-01）：加密落盘 + 文件 0600，
+        # ⛔ 明文 refresh_token / client_secret 不再落盘（client_secret 由服务器端
+        # 凭据文件在读取时注入，不再逐用户重复存一份）。
+        from backend.services.google_search_console import save_gsc_user_credentials
+
         credentials = flow.credentials
-        token_path = resolve_gsc_token_path(user_id)
-
-        import json
-        import os
-
-        token_data = {
-            "token": credentials.token,
-            "refresh_token": credentials.refresh_token,
-            "token_uri": credentials.token_uri,
-            "client_id": credentials.client_id,
-            "client_secret": credentials.client_secret,
-            "scopes": credentials.scopes,
-        }
-
-        with open(token_path, 'w') as f:
-            json.dump(token_data, f)
+        save_gsc_user_credentials(user_id, credentials)
 
         # 验证连接（§230 读-G P0：禁 init_gsc_client 写全局单例 →
         # 改 get_gsc_client_for_user 纯新建 per-user，不碰 _gsc_client 单例）
