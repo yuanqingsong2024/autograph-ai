@@ -8,21 +8,86 @@
 
 import os
 import sys
+import warnings
 from pathlib import Path
 from typing import List, Tuple
+
+from pydantic import ValidationError
 
 # 添加项目根目录到路径
 backend_dir = Path(__file__).parent.parent
 sys.path.insert(0, str(backend_dir))
 
 try:
-    from backend.core.settings import get_settings
+    from backend.core.settings import Settings, get_settings
 except ImportError:
     try:
-        from core.settings import get_settings
+        from core.settings import Settings, get_settings
     except ImportError:
         print("Error: Cannot import settings module. Please run this script from the backend directory.")
         sys.exit(1)
+
+
+# =============================================================================
+# 弱密钥判定：唯一事实源 = backend/core/settings.py 的 validate_jwt_secret_key
+#
+# ⛔ 本脚本【不得】再手抄一份弱密钥清单：历史上这里抄了一份 insecure_secrets
+#    （5 条），与 settings.py validator 的清单（3 条）口径不一致 ⇒ 两份副本已漂移。
+#    现在改为直接让 settings 侧 validator 做判定，清单只有一份，不可能再漂移。
+# =============================================================================
+
+
+def _read_jwt_secret_key(settings_obj) -> str:
+    """显式读取应用主密钥（`Settings.jwt_secret_key`）。
+
+    ⛔ 禁止 `getattr(settings, 'secret_key', '')` 这种「字段不存在就静默返回空」的写法：
+    `Settings` 从未声明 `secret_key`（实际字段名是 `jwt_secret_key`，见
+    `backend/core/settings.py:139`），且 model_config `extra="ignore"`
+    ⇒ getattr 恒返回 `''` ⇒ `''` 永不在弱密钥清单中 ⇒
+    「生产环境使用默认密钥！」这条 CRITICAL 永不触发（第二道防线静默失效）。
+
+    读取字段必须**显式**：字段未声明、或对象上没有该属性时**直接报错**（fail-closed），
+    不得静默降级为空串。
+    """
+    if "jwt_secret_key" not in Settings.model_fields:
+        raise RuntimeError(
+            "Settings 未声明 jwt_secret_key 字段 ⇒ 弱密钥自检无法进行（fail-closed）。"
+            "请检查 backend/core/settings.py 的字段声明是否被误删。"
+        )
+    # 显式属性访问：对象上不存在时抛 AttributeError（而非静默返回 ''）
+    return settings_obj.jwt_secret_key
+
+
+def _is_insecure_secret(value: str) -> bool:
+    """判定密钥是否为「默认/弱」密钥 —— 复用 settings 侧 validator，不复制清单。
+
+    原理：构造一个「除密钥外全部合法」的**生产环境** `Settings` 探针；
+    `settings.py` 的 `validate_jwt_secret_key` 在生产环境会拒绝
+    （a）已登记的默认弱密钥（`settings.py:218-222`）
+    （b）空值 / 少于 32 字符（`settings.py:254-256`）。
+    仅当 ValidationError 落在 `jwt_secret_key` 字段上时才判为弱密钥
+    ⇒ 其他字段（如 LOG_LEVEL）的校验失败不会造成误判。
+
+    注：本函数是「第二道防线」自检的判据；第一道防线是 `Settings` 构造时的同一个
+    validator（弱密钥根本进不了生产运行态）。
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # 探针构造会触发 pydantic 的告警，这里静音
+        try:
+            Settings(
+                _env_file=None,
+                environment="production",
+                jwt_secret_key=value or "",
+                allowed_origins="",
+                cors_origins="",
+            )
+        except ValidationError as exc:
+            return any(
+                err.get("loc") and err["loc"][0] == "jwt_secret_key"
+                for err in exc.errors()
+            )
+    return False
+
 
 
 class SecurityChecker:
@@ -129,18 +194,18 @@ class SecurityChecker:
             self.passed.append(f"JWT 过期时间: {settings.jwt_access_token_expire_minutes} 分钟")
     
     def _check_secret_keys(self, settings):
-        """检查应用密钥"""
-        insecure_secrets = [
-            "dev-only-insecure-secret-change-me",
-            "change-me",
-            "secret",
-            "your-secret-key-here",
-            "your_production_secret_key_here",
-        ]
-        
-        # 检查 SECRET_KEY
-        secret_key = getattr(settings, 'secret_key', '')
-        if secret_key in insecure_secrets:
+        """检查应用密钥（应用主密钥 + 加密密钥）。
+
+        ⛔ 应用主密钥就是 `Settings.jwt_secret_key`：`Settings` 没有独立的
+        `secret_key` 字段（`extra="ignore"` ⇒ 环境变量 `SECRET_KEY` 也不会成为属性）。
+        历史实现读 `getattr(settings, 'secret_key', '')` ⇒ 恒得 `''` ⇒ 自检永不触发；
+        现在显式读真实字段（`_read_jwt_secret_key`，字段缺失即报错）。
+        """
+        # 应用主密钥：显式读取（⛔ 不得静默回落空串）
+        secret_key = _read_jwt_secret_key(settings)
+
+        # 弱密钥判据复用 settings 侧 validator（同一份清单，不再维护第二份）
+        if _is_insecure_secret(secret_key):
             if settings.is_production:
                 self.issues.append((
                     "[CRITICAL]",
@@ -159,11 +224,11 @@ class SecurityChecker:
             ))
         else:
             self.passed.append("SECRET_KEY: 密钥强度符合要求")
-        
+
         # 检查 ENCRYPTION_MASTER_KEY
         encryption_key = settings.encryption_key
         if encryption_key:
-            if encryption_key in insecure_secrets or len(encryption_key) < 32:
+            if _is_insecure_secret(encryption_key):
                 self.warnings.append((
                     "ENCRYPTION_MASTER_KEY",
                     "加密密钥强度不足或使用默认值"
