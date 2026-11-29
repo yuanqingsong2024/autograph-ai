@@ -103,8 +103,16 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("REDIS_ENABLE", "REDIS_ENABLED", "redis_enabled"),
         description="是否启用 Redis（配额引擎生产推荐 true）",
     )
-    redis_host: str = Field(default="localhost", description="Redis主机")
-    redis_port: int = Field(default=8479, description="Redis端口（compose 默认映射 8479）")
+    redis_host: str = Field(default="localhost", description="Redis主机（REDIS_URL 未设时用于组装连接串）")
+    redis_port: int = Field(
+        default=8480,
+        description=(
+            "Redis宿主机端口（仅作配置记录；连接串统一由 core.redis_config 解析，"
+            "优先 REDIS_URL）。默认 8480 对齐线上测试版部署栈"
+            "（deploy/docker/docker-compose.test.yml 的 8480:6379 宿主映射）；"
+            "本地依赖栈（根 docker-compose.yml）映射 8479 ⇒ 宿主机直跑请显式设 REDIS_PORT"
+        ),
+    )
     redis_password: Optional[str] = Field(default=None, description="Redis密码")
     redis_db: int = Field(default=0, description="Redis数据库编号")
     
@@ -281,10 +289,24 @@ class Settings(BaseSettings):
     
     @property
     def redis_url(self) -> str:
-        """获取Redis连接URL"""
-        if self.redis_password:
-            return f"redis://:{self.redis_password}@{self.redis_host}:{self.redis_port}/{self.redis_db}"
-        return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
+        """获取Redis连接URL（唯一事实源：core.redis_config._resolve_redis_url）。
+
+        为什么不再自行拼装：历史上本属性只由 redis_host/redis_port/redis_db/redis_password
+        拼装且默认端口 8479，与 RedisManager / QuotaEngine 的口径不一致（仓库内第三套口径）——
+        「只设 REDIS_URL」的部署下本属性会忽略 REDIS_URL，宿主机直跑时还会连到别的实例/别的库。
+        现在统一委托 `_resolve_redis_url()`：REDIS_URL 优先，否则按 REDIS_HOST/PORT/DB/PASSWORD 组装。
+
+        ⚠️ 惰性导入的两个理由：
+        1) redis_config 顶层 `import redis.asyncio`，模块级导入会让每个导入 core.settings 的
+           离线工具/迁移脚本被迫加载 redis 依赖；
+        2) 预留 settings ⇄ redis_config 将来互引的空间，避免循环 import。
+        若 `backend` 包不可导入（如 backend 目录本身在 sys.path 首位），退回 `core.redis_config`。
+        """
+        try:
+            from backend.core.redis_config import _resolve_redis_url
+        except ImportError:
+            from core.redis_config import _resolve_redis_url
+        return _resolve_redis_url()
     
     # =========================================================================
     # 配置类

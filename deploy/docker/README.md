@@ -14,7 +14,7 @@
 | Compose | v2.39.2 |
 | 隧道 | `cloudflared` + **本项目独立隧道 `autograph-preview`**（配置 `~/.cloudflared/config-autograph.yml`，launchd 服务 `com.autograph.storyfactory-tunnel`），**已在运行**<br>⚠️ 与 soloforge-storyfactory 的 `soloforge` 隧道**完全独立**（故障域隔离，见第 3.1 节） |
 | 域名 | `geoautograph.top`（主，DNS CNAME → `autograph-preview`，已生效）<br>`autograph.storyfactory.dpdns.org`（镜像备用，共用同一套后端/数据库） |
-| 宿主机端口 | 前端网关 `9290`、后端 `8488`、PG `5434`、Redis `8479` |
+| 宿主机端口 | 前端网关 `9290`、后端 `8488`、PG `5434`、Redis `8480`（本机 `autograph-redis` 占 8479，故本方案用 8480；见第 5.6 节） |
 
 ---
 
