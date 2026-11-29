@@ -89,6 +89,30 @@ const routes = [
       hideInMenu: true,
     },
   },
+  // 法务文档页（LEGAL-PAGE-01）。
+  // ⛔ requiresAuth 必须显式为 false：用户**注册前**就要能读到协议正文。
+  // 守卫判断的是 `to.meta.requiresAuth !== false`，缺少该字段同样会被拦去登录页，
+  // 所以这里既不能省略也不能置 true。
+  {
+    path: "/terms",
+    name: "Terms",
+    component: () => import("@/views/Legal/TermsView.vue"),
+    meta: {
+      title: "用户协议",
+      requiresAuth: false,
+      hideInMenu: true,
+    },
+  },
+  {
+    path: "/privacy",
+    name: "Privacy",
+    component: () => import("@/views/Legal/PrivacyView.vue"),
+    meta: {
+      title: "隐私政策",
+      requiresAuth: false,
+      hideInMenu: true,
+    },
+  },
   {
     path: "/",
     component: Layout,

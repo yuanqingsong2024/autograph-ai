@@ -14,15 +14,13 @@
       <!-- ── 品牌栏：桌面左栏 / ≤950px 收成顶部条 ── -->
       <aside class="auth-brand" aria-label="产品简介">
         <div class="brand-head">
-          <!-- Logo：按图形包围盒裁切（源图 512²，图形区 x 69–438 / y 170–315），
-               纯视口裁切，无硬编码色块遮罩，且排除右下角水印。 -->
-          <div class="brand-lock" role="img" aria-label="Autograph.ai">
+          <div class="brand-lock">
             <img
               class="brand-lock-img"
               :src="LOGO_SRC"
               alt="Autograph.ai"
-              width="183"
-              height="183"
+              width="740"
+              height="126"
               decoding="async"
             />
           </div>
@@ -325,13 +323,35 @@
             </el-input>
           </el-form-item>
           <div class="terms-check">
+            <!--
+              协议 / 隐私政策入口（LEGAL-PAGE-01 · B-2）。
+              为什么用 <a target="_blank"> 而不是 @click 里 router.push：
+              1. 同页跳转会把用户从注册弹窗带走、已填表单全丢；
+              2. 实测点击后 .el-checkbox 的 input.checked 会被打回未选
+                 （点击落在 label 内会触发原生 label 激活），
+                 `@click.stop` 阻断了冒泡到 label 的那一段，勾选态得以保留；
+              3. 新标签页打开 = 用户始终留在注册流程里。
+              rel="noopener noreferrer" 防反向 window.opener 劫持。
+            -->
             <el-checkbox v-model="registerForm.agreeTerms" class="auth-check"
-              >我已阅读并同意<span class="link" @click="showTerms"
-                >用户协议</span
+              >我已阅读并同意<a
+                class="link"
+                :href="LEGAL_PATHS.terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="terms-link"
+                @click.stop="openLegalDoc('terms')"
+                >用户协议</a
               >
               与
-              <span class="link" @click="showPrivacy"
-                >隐私政策</span
+              <a
+                class="link"
+                :href="LEGAL_PATHS.privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="privacy-link"
+                @click.stop="openLegalDoc('privacy')"
+                >隐私政策</a
               ></el-checkbox
             >
             <!--
@@ -346,6 +366,23 @@
               :data-testid="TERMS_ERROR_TESTID"
             >
               {{ termsError }}
+            </p>
+            <!--
+              B-4 · 提示去重（验收第 4 条）：协议相关提示用**页面内单条常驻元素**，
+              不是 ElMessage toast。
+              为什么不用 ElMessage.info：实测连点两次「用户协议」链接会堆叠出
+              2 条完全相同的 .el-message（ElMessage 默认不合并），且 5 秒后消失读不完。
+              幂等性由结构保证：状态只有一个 ref，重复触发只是覆盖同一个值，
+              DOM 里始终只有 1 个节点 —— 这也是测试断言「数量 === 1」的依据。
+            -->
+            <p
+              v-if="legalOpened"
+              class="legal-hint"
+              data-testid="legal-opened-hint"
+              role="status"
+            >
+              <span class="legal-hint-ico" aria-hidden="true">↗</span>
+              已在新标签页打开{{ legalOpenedLabel }}，本页已填内容不会丢失。
             </p>
           </div>
         </el-form>
@@ -409,6 +446,7 @@ import {
   createConfirmPasswordValidator,
 } from "@/utils/auth-feedback";
 import { consumeSessionExpired, subscribeSessionExpired } from "@/utils/auth-expiry";
+import LOGO_SRC from "@/assets/login-logo-ag-stacked.svg";
 
 const route = useRoute();
 const router = useRouter();
@@ -419,20 +457,15 @@ const registerVisible = ref(false);
 const forgotLoading = ref(false);
 const registerLoading = ref(false);
 
-// Logo 地址：写成脚本常量而非模板静态 src —— 静态 src 会被 Vite 的
-// transformAssetUrls 重写成不带 query 的 URL，与 onMounted 预加载的
-// `/Autograph.ai.webp?v=2` 不一致，导致浏览器按两个 URL 重复下载。
-const LOGO_SRC = "/Autograph.ai.webp?v=2";
-
 /** A4：会话过期提示的退订函数（onUnmounted 时调用，避免页面反复进出堆订阅） */
 let unsubscribeSessionExpired = null;
 
-// 登录页首屏 LCP 优化：页面挂载后立即预加载 Logo
+// 登录页首屏 Logo：图片和预加载共用同一个构建产物 URL。
 onMounted(() => {
   const link = document.createElement("link");
   link.rel = "preload";
   link.as = "image";
-  link.type = "image/webp";
+  link.type = "image/svg+xml";
   link.href = LOGO_SRC;
   document.head.appendChild(link);
 });
@@ -482,6 +515,55 @@ const loginError = ref("");
 const registerError = ref("");
 const registerSuccess = ref("");
 const termsError = ref("");
+
+/**
+ * 用户协议 / 隐私政策的线上路径。
+ * 与 `src/router/index.ts` 中注册的 `/terms`、`/privacy` 必须同源
+ * （legalDocs.spec.ts 里有一条用例直接比对两者，防止改一处忘另一处）。
+ */
+const LEGAL_PATHS = { terms: "/terms", privacy: "/privacy" };
+
+/**
+ * 协议链接点击后的**页面内**提示状态（B-3 / B-4）。
+ *
+ * 为什么不是 ElMessage：toast 会堆叠（实测连点两次出现两条同文案）、
+ * 会自动消失读不完，也无法做到「同一页面只出现一次」；
+ * 而 A3 已确立的反馈模式就是页面内常驻元素，这里沿用同一套。
+ * 取值为 ""（无提示）| "terms" | "privacy"。
+ */
+const legalOpened = ref("");
+const legalOpenedLabel = computed(() =>
+  legalOpened.value === "terms" ? "《用户协议》" : "《隐私政策》",
+);
+
+/**
+ * 点击「用户协议 / 隐私政策」。
+ *
+ * B-1：不再有任何「文档尚未就绪」类提示（原 ElMessage 提示已彻底移除）。
+ * B-2：跳转动作由 <a target="_blank"> 的原生行为完成（新标签页），
+ *      这里**不** preventDefault、不 router.push —— 保证注册弹窗不关闭、
+ *      已填表单不丢失。
+ * B-3：本函数不产生任何 toast / ElMessage。
+ * B-4：重复点击只是把同一个 ref 覆盖成同一个值 ⇒ 页面上始终只有 1 条提示。
+ *
+ * @param {"terms" | "privacy"} kind
+ */
+const openLegalDoc = (kind) => {
+  legalOpened.value = kind;
+};
+
+/**
+ * B-4：登录页仅剩的一处 toast（忘记密码「重置链接已发送」）也必须幂等。
+ * ElMessage 默认堆叠 —— 先 closeAll 再弹，保证同一提示在页面上最多 1 条。
+ * 为什么保留 toast 而不改成横幅：该提示出现在**另一个**弹窗（忘记密码）里，
+ * 提交后弹窗关闭，没有可承载常驻横幅的宿主元素；closeAll 已足够消除叠加。
+ *
+ * @param {string} message
+ */
+const notifyOnce = (message) => {
+  ElMessage.closeAll();
+  ElMessage.success(message);
+};
 
 // 登录失败横幅在**下一次提交**时清空（见 handleLogin/handleRegister）：
 // 语义是"上一次提交的结果"，而不是"永远显示的残留"。
@@ -565,7 +647,8 @@ const handleForgotPassword = () => {
   setTimeout(() => {
     forgotLoading.value = false;
     forgotPasswordVisible.value = false;
-    ElMessage.success("重置链接已发送");
+    // B-4：走幂等出口，连点不会堆叠出多条「重置链接已发送」
+    notifyOnce("重置链接已发送");
   }, 1000);
 };
 
@@ -574,6 +657,9 @@ const showRegister = () => {
   // 用户名已存在」，而他这次根本还没提交。成功横幅在登录页上，不在此清理。
   registerError.value = "";
   termsError.value = "";
+  // 协议提示属于「上一次交互的残留」，重开弹窗时一并清掉，
+  // 保证每次进入注册流程都从干净状态开始（同一条提示不会跨会话攒着）。
+  legalOpened.value = "";
   registerVisible.value = true;
 };
 
@@ -640,14 +726,6 @@ const resetRegisterForm = () => {
   registerForm.agreeTerms = false;
   termsError.value = "";
   registerFormRef.value?.clearValidate();
-};
-
-/** 用户协议 / 隐私政策：暂无落地页面，给出明确反馈而不是静默无响应 */
-const showTerms = () => {
-  ElMessage.info("用户协议文档正在准备中，如需协助请联系客服");
-};
-const showPrivacy = () => {
-  ElMessage.info("隐私政策文档正在准备中，如需协助请联系客服");
 };
 </script>
 
@@ -751,6 +829,23 @@ const showPrivacy = () => {
   box-sizing: border-box;
 }
 
+/* 窄窗口沿用纯色底：单列卡片会遮住插画的两侧叙事。 */
+@media (min-width: 1024px) {
+  .auth-page {
+    background-image: url("../assets/login-bg-content-discovery.webp");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+}
+
+/* 常见桌面比例下保留画面四边，避免 cover 裁掉右侧的引用角标。 */
+@media (min-width: 1024px) and (min-aspect-ratio: 3/2) and (max-aspect-ratio: 2/1) {
+  .auth-page {
+    background-size: 100% 100%;
+  }
+}
+
 /* ==========================================================================
    外壳：margin:auto 居中 —— 内容高于视口时 auto 归零，顶边 ≥ 0
    ========================================================================== */
@@ -784,29 +879,22 @@ const showPrivacy = () => {
   border-right: 1px solid var(--auth-line);
 }
 
-/* Logo：视口裁切（wrapper 132×52 + 内图按图形包围盒偏移），无色块遮罩。
-   源图 512²，图形区 x 69–438 / y 170–315 ⇒ 缩放 132/370 = 0.3568，
-   底图 182.7px，偏移 -24.6px / -60.7px（同时排除右下角水印）。 */
+/* 双层铅字 SVG 自带紧凑画板，框内居中，不再裁切位图。 */
 .brand-head {
   flex: 0 0 auto;
 }
 
 .brand-lock {
-  width: 132px;
+  width: 152px;
   height: 52px;
-  overflow: hidden;
-  position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
 }
 
 .brand-lock-img {
   display: block;
-  width: 182.7px;
-  height: 182.7px;
-  max-width: none;
-  position: relative;
-  left: -24.6px;
-  top: -60.7px;
+  width: 100%;
+  height: auto;
 }
 
 .brand-copy {
@@ -1024,6 +1112,28 @@ const showPrivacy = () => {
   font-size: 12px;
   line-height: 18px;
   color: var(--auth-danger);
+}
+
+/* 协议链接点击后的页面内常驻提示（B-4）：与 .terms-error 同处勾选框下方，
+   不自动消失、不会叠加 —— 因为它本来就只有一个节点。 */
+.legal-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-left: 3px solid var(--auth-brand-600);
+  border-radius: 0 8px 8px 0;
+  background: var(--auth-tint-a);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--auth-text-2);
+}
+
+.legal-hint-ico {
+  flex: none;
+  color: var(--auth-brand-600);
+  font-weight: 700;
 }
 
 /* ---- 表单字段（Element Plus 覆写） ---- */
@@ -1522,17 +1632,9 @@ const showPrivacy = () => {
     gap: 6px;
   }
 
-  /* 104×41：缩放 104/370 = 0.2811 → 底图 144px，偏移 -19.4 / -47.8 */
   .brand-lock {
     width: 104px;
     height: 41px;
-  }
-
-  .brand-lock-img {
-    width: 144px;
-    height: 144px;
-    left: -19.4px;
-    top: -47.8px;
   }
 
   .auth-panel {
@@ -1577,17 +1679,9 @@ const showPrivacy = () => {
     padding: 18px 16px 16px;
   }
 
-  /* 96×38：缩放 96/370 = 0.2595 → 底图 133px，偏移 -17.9 / -44.2 */
   .brand-lock {
-    width: 96px;
+    width: 116px;
     height: 38px;
-  }
-
-  .brand-lock-img {
-    width: 133px;
-    height: 133px;
-    left: -17.9px;
-    top: -44.2px;
   }
 
   .chip {

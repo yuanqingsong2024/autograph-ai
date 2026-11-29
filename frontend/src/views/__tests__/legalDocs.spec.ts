@@ -1,0 +1,474 @@
+/**
+ * LEGAL-PAGE-01 · 用户协议 / 隐私政策落地页 + 注册弹窗链接修复
+ * 回归用例（覆盖 A-1…A-9、B-1…B-6、C-2）
+ *
+ * 设计原则同 loginFeedback.spec.ts：每条断言都要**能证伪**。
+ *  - 把 /terms 从路由里删掉 → 路由用例转红
+ *  - 把协议页正文截断 → 章节标题断言转红
+ *  - 把 openLegalDoc 改回 ElMessage.info → 「零 toast」与「提示数量 === 1」双双转红
+ *  - 去掉 @click.stop → 勾选态被打回断言转红
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/* ---------------------------- 依赖 seam ---------------------------- */
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
+const { loginMock, registerMock } = vi.hoisted(() => ({
+  loginMock: vi.fn(),
+  registerMock: vi.fn(),
+}));
+
+vi.mock("vue-router", async (importOriginal) => {
+  // 只替换 useRoute/useRouter，保留 createRouter/createWebHistory 等真实实现：
+  // 路由用例要导入**真实**的 @/router/index.ts（否则测的是复制品，不是线上配置）。
+  const actual = await importOriginal<typeof import("vue-router")>();
+  return {
+    ...actual,
+    useRoute: () => ({ query: {} }),
+    useRouter: () => ({ push: pushMock }),
+  };
+});
+
+vi.mock("@/stores/user", () => ({
+  useUserStore: () => ({ login: loginMock, register: registerMock }),
+}));
+
+import Login from "@/views/Login.vue";
+import TermsView from "@/views/Legal/TermsView.vue";
+import PrivacyView from "@/views/Legal/PrivacyView.vue";
+import {
+  parseLegalDocMeta,
+  renderLegalMarkdown,
+  stripInternalSections,
+} from "@/views/Legal/legal-content";
+
+/** pm 交付的正文原文（与 src/content/legal 下的副本要求逐字一致） */
+const PM_DIR = resolve(
+  __dirname,
+  "../../../../workspace/t_pm_legal_docs",
+);
+const readPm = (name: string) => readFileSync(resolve(PM_DIR, name), "utf8");
+const readSrc = (name: string) =>
+  readFileSync(resolve(__dirname, "../../content/legal", name), "utf8");
+
+const flush = async () => {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+/* ==================================================================== */
+describe("A-1/A-8 · 路由：/terms 与 /privacy 存在且未登录可访问", () => {
+  it("路由表里有 /terms 与 /privacy，且 requiresAuth 显式为 false", async () => {
+    // 直接读真实路由模块（不是复制一份配置），确保测的就是线上生效的那份
+    const { default: router } = await import("@/router/index");
+
+    const terms = router.getRoutes().find((r) => r.path === "/terms");
+    const privacy = router.getRoutes().find((r) => r.path === "/privacy");
+
+    expect(terms, "/terms 必须注册在路由表里").toBeTruthy();
+    expect(privacy, "/privacy 必须注册在路由表里").toBeTruthy();
+
+    // ⛔ 不能是 true，也不能 absence——守卫判断的是 `!== false`
+    expect(terms!.meta.requiresAuth).toBe(false);
+    expect(privacy!.meta.requiresAuth).toBe(false);
+    expect(terms!.meta.title).toBe("用户协议");
+    expect(privacy!.meta.title).toBe("隐私政策");
+  });
+
+  it("路由懒加载的组件就是能渲染出正文的协议页（不是空壳）", async () => {
+    const { default: router } = await import("@/router/index");
+    const terms = router.getRoutes().find((r) => r.path === "/terms")!;
+    const privacy = router.getRoutes().find((r) => r.path === "/privacy")!;
+
+    type Loader = () => Promise<{ default?: unknown } | unknown>;
+    const loadTerms = terms.components!.default as Loader;
+    const loadPrivacy = privacy.components!.default as Loader;
+    expect(typeof loadTerms).toBe("function");
+
+    const termsMod = (await loadTerms()) as { default?: unknown };
+    const privacyMod = (await loadPrivacy()) as { default?: unknown };
+    const TermsComp = (termsMod.default ?? termsMod) as never;
+    const PrivacyComp = (privacyMod.default ?? privacyMod) as never;
+
+    // 内容断言：路由真正指到的组件里就该有 pm 交付的章节
+    const t = mount(TermsComp);
+    expect(t.text()).toContain("AI 生成内容特别条款");
+    t.unmount();
+
+    const p = mount(PrivacyComp);
+    expect(p.text()).toContain("我们收集哪些信息");
+    p.unmount();
+  });
+});
+
+/* ==================================================================== */
+describe("A-3/A-4 · 正文内容：11 章全量渲染、版本号与生效日期在页面标注", () => {
+  it("两页都能渲染出 pm 交付的具体章节标题（不是只断言没报错）", () => {
+    const terms = mount(TermsView);
+    const termsText = terms.text();
+    // 逐章抽查：首章、争议最大的 AI 条款、末章
+    expect(termsText).toContain("协议的接受与生效方式");
+    expect(termsText).toContain("AI 生成内容特别条款");
+    expect(termsText).toContain("联系方式与更新日期");
+    // 11 个二级章节全都在 DOM 里
+    const termsH2 = terms.findAll("h2").map((h) => h.text());
+    expect(termsH2.length).toBe(11);
+    terms.unmount();
+
+    const privacy = mount(PrivacyView);
+    const privacyText = privacy.text();
+    expect(privacyText).toContain("我们收集哪些信息");
+    expect(privacyText).toContain("第三方服务与数据共享");
+    expect(privacyText).toContain("数据保留与删除");
+    const privacyH2 = privacy.findAll("h2").map((h) => h.text());
+    expect(privacyH2.length).toBe(11);
+    privacy.unmount();
+  });
+
+  it("正文不是摘要：渲染字符量与 pm 原文同量级（截断/摘要必然大幅缩水）", () => {
+    const terms = mount(TermsView);
+    const bodyChars = terms.find('[data-testid="legal-prose"]').text().length;
+    const sourceChars = stripInternalSections(readPm("user-agreement.md")).length;
+    // 去空白后比较：正文可见字符数不得低于原文的 60%
+    expect(bodyChars).toBeGreaterThan(sourceChars * 0.6);
+    terms.unmount();
+  });
+
+  it("A-4：页面上标注版本号与生效日期，取值来自 pm 文档", () => {
+    const terms = mount(TermsView);
+    expect(terms.find('[data-testid="legal-version"]').text()).toBe("v1.0");
+    expect(terms.find('[data-testid="legal-effective"]').text()).toBe(
+      "2026-11-29",
+    );
+    terms.unmount();
+
+    const privacy = mount(PrivacyView);
+    expect(privacy.find('[data-testid="legal-version"]').text()).toBe("v1.0");
+    expect(privacy.find('[data-testid="legal-effective"]').text()).toBe(
+      "2026-11-29",
+    );
+    privacy.unmount();
+  });
+
+  it("A-2：页面不出现「正在准备中」，也不出现 SPA 兜底块文案", () => {
+    for (const View of [TermsView, PrivacyView]) {
+      const wrapper = mount(View);
+      const text = wrapper.text();
+      // 用户可见文案里不得有「正在准备中」
+      expect(text).not.toContain("正在准" + "备中");
+      // A-9：禁止复用 index.html 的「应用加载失败」兜底文案
+      expect(text).not.toContain("应用加载失败");
+      wrapper.unmount();
+    }
+  });
+
+  it("内部清单（待人工确认项）不得作为章节出现在对外页面上", () => {
+    for (const View of [TermsView, PrivacyView]) {
+      const wrapper = mount(View);
+      // 内部 checklist 是给业务方的上线前待办，不能作为章节渲染给终端用户
+      const headings = wrapper.findAll("h2").map((h) => h.text());
+      expect(headings.some((t) => t.includes("待人工确认"))).toBe(false);
+      expect(headings.some((t) => t.includes("发布前需业务方"))).toBe(false);
+      // 内部清单里特有的实现状态描述，绝不能泄露给终端用户
+      const text = wrapper.text();
+      expect(text).not.toContain("后端未发现");
+      expect(text).not.toContain("当前无自助注销接口");
+      wrapper.unmount();
+    }
+  });
+
+  it("内容副本与 pm 交付原文逐字一致（防止前端擅自改写协议）", () => {
+    expect(readSrc("user-agreement.md")).toBe(readPm("user-agreement.md"));
+    expect(readSrc("privacy-policy.md")).toBe(readPm("privacy-policy.md"));
+  });
+});
+
+/* ==================================================================== */
+describe("A-6/A-7 · 页面导航：返回登录页 + 两页互跳", () => {
+  it("/terms 有返回登录页入口与「查看隐私政策」跳转", () => {
+    const wrapper = mount(TermsView);
+    expect(wrapper.find('[data-testid="legal-back-login"]').attributes("href")).toBe(
+      "/login",
+    );
+    expect(wrapper.find('[data-testid="legal-alt-link"]').attributes("href")).toBe(
+      "/privacy",
+    );
+    // 正文底部也有，长文档滚到底不必回顶
+    expect(
+      wrapper.find('[data-testid="legal-back-login-bottom"]').attributes("href"),
+    ).toBe("/login");
+    wrapper.unmount();
+  });
+
+  it("/privacy 有返回登录页入口与「查看用户协议」跳转", () => {
+    const wrapper = mount(PrivacyView);
+    expect(wrapper.find('[data-testid="legal-back-login"]').attributes("href")).toBe(
+      "/login",
+    );
+    expect(wrapper.find('[data-testid="legal-alt-link"]').attributes("href")).toBe(
+      "/terms",
+    );
+    wrapper.unmount();
+  });
+});
+
+/* ==================================================================== */
+describe("A-5 · 排版：正文宽度受限、不横向溢出、标题层级清晰", () => {
+  const PAGE_SOURCE = readFileSync(
+    resolve(__dirname, "../Legal/LegalPage.vue"),
+    "utf8",
+  );
+
+  it("正文最大宽度落在 720–820px 区间", () => {
+    const m = PAGE_SOURCE.match(/\.legal-article\s*\{[^}]*max-width:\s*(\d+)px/);
+    expect(m, ".legal-article 必须有 max-width").toBeTruthy();
+    const width = Number(m![1]);
+    expect(width).toBeGreaterThanOrEqual(720);
+    expect(width).toBeLessThanOrEqual(820);
+  });
+
+  it("行高舒适（≥1.6），且移动端有断点", () => {
+    const lh = PAGE_SOURCE.match(/\.legal-prose\s*\{[^}]*line-height:\s*([\d.]+)/);
+    expect(lh).toBeTruthy();
+    expect(Number(lh![1])).toBeGreaterThanOrEqual(1.6);
+    expect(PAGE_SOURCE).toContain("@media (max-width: 640px)");
+  });
+
+  it("长串强制断行 + 表格自身滚动（移动端不横向溢出）", () => {
+    expect(PAGE_SOURCE).toContain("overflow-wrap: anywhere");
+    expect(PAGE_SOURCE).toMatch(/overflow-x:\s*(hidden|auto)/);
+  });
+
+  it("标题层级：正文里 H1 唯一，H2 承载章节", () => {
+    const terms = mount(TermsView);
+    expect(terms.findAll("h1").length).toBe(1);
+    expect(terms.findAll("h2").length).toBe(11);
+    terms.unmount();
+  });
+});
+
+/* ==================================================================== */
+describe("A-9 · 注入面：正文渲染走白名单消毒", () => {
+  it("markdown 里的 <script> 不会进入产出 HTML", () => {
+    const html = renderLegalMarkdown(
+      '# 标题\n\n<script>window.__pwned=1</script>\n\n正文段落',
+    );
+    expect(html).not.toContain("<script");
+    expect(html).toContain("正文段落");
+  });
+
+  it("版本号解析不会把 Markdown 星号带进页面", () => {
+    const meta = parseLegalDocMeta("**版本号：v1.0**\n**生效日期：2026-11-29**");
+    expect(meta.version).toBe("v1.0");
+    expect(meta.effectiveDate).toBe("2026-11-29");
+  });
+});
+
+/* ==================================================================== */
+/* 组件层：注册弹窗里的两个链接（B-1…B-6）                              */
+/* ==================================================================== */
+function mountLogin() {
+  return mount(Login, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        // 与 loginFeedback.spec.ts 同一套桩：jsdom 里真 dialog 的 teleport 会吞内容
+        "el-dialog": {
+          name: "ElDialog",
+          props: { modelValue: Boolean, width: String },
+          template:
+            "<div class='el-dialog-douce' v-if='modelValue'><slot /></div>",
+        },
+      },
+    },
+  });
+}
+
+async function openRegisterDialog(wrapper: ReturnType<typeof mountLogin>) {
+  await wrapper.find(".auth-foot .link").trigger("click");
+  await flush();
+}
+
+describe("B-1/B-2/B-3 · 注册弹窗链接：新标签页打开、零 toast", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    loginMock.mockReset();
+    registerMock.mockReset();
+  });
+
+  it("两个链接是 <a>，href 指向 /terms 与 /privacy", async () => {
+    const wrapper = mountLogin();
+    await openRegisterDialog(wrapper);
+
+    const terms = wrapper.find('[data-testid="terms-link"]');
+    const privacy = wrapper.find('[data-testid="privacy-link"]');
+    expect(terms.element.tagName).toBe("A");
+    expect(privacy.element.tagName).toBe("A");
+    expect(terms.attributes("href")).toBe("/terms");
+    expect(privacy.attributes("href")).toBe("/privacy");
+
+    // B-2：新标签页打开（不把用户从注册弹窗带走）
+    for (const a of [terms, privacy]) {
+      expect(a.attributes("target")).toBe("_blank");
+      expect(a.attributes("rel")).toContain("noopener");
+      expect(a.attributes("rel")).toContain("noreferrer");
+    }
+    wrapper.unmount();
+  });
+
+  it("点击协议链接不再产生任何 .el-message（「正在准备中」彻底消失）", async () => {
+    const wrapper = mountLogin();
+    await openRegisterDialog(wrapper);
+
+    await wrapper.find('[data-testid="terms-link"]').trigger("click");
+    await flush();
+    await wrapper.find('[data-testid="privacy-link"]').trigger("click");
+    await flush();
+
+    // ⛔ 这是本卡的核心验收：勾选/点击协议后顶部零条 toast
+    expect(document.querySelectorAll(".el-message").length).toBe(0);
+    // 全页面（含 teleport 到 body 的部分）都不得再出现该文案
+    expect(document.body.textContent).not.toContain("正在准" + "备中");
+    expect(document.body.textContent).not.toContain("如需协助请联系客服");
+    wrapper.unmount();
+  });
+
+  it("B-4 · 去重：连续触发两次协议提示，DOM 里该提示元素数量 === 1", async () => {
+    const wrapper = mountLogin();
+    await openRegisterDialog(wrapper);
+
+    const terms = wrapper.find('[data-testid="terms-link"]');
+    await terms.trigger("click");
+    await flush();
+    await terms.trigger("click");
+    await flush();
+
+    // 同一提示只出现一次（不是 2），且不是靠 toast 承载
+    expect(
+      document.querySelectorAll('[data-testid="legal-opened-hint"]').length,
+    ).toBe(1);
+    expect(document.querySelectorAll(".el-message").length).toBe(0);
+
+    // 再从「用户协议」切到「隐私政策」：仍是 1 条（覆盖而非追加）
+    await wrapper.find('[data-testid="privacy-link"]').trigger("click");
+    await flush();
+    const hints = document.querySelectorAll('[data-testid="legal-opened-hint"]');
+    expect(hints.length).toBe(1);
+    expect(hints[0].textContent).toContain("隐私政策");
+    wrapper.unmount();
+  });
+
+  it("点击链接不打回勾选态、不关弹窗、表单内容不丢", async () => {
+    const wrapper = mountLogin();
+    await openRegisterDialog(wrapper);
+
+    // 填好表单并勾上协议
+    const inputs = wrapper.findAll(".el-dialog-douce input");
+    await inputs[0].setValue("qa-legal-1");
+    await inputs[1].setValue("qa-legal-1@example.com");
+    await inputs[2].setValue("abcd1234");
+    await inputs[3].setValue("abcd1234");
+    const vm = wrapper.vm as unknown as {
+      registerForm: { agreeTerms: boolean };
+    };
+    vm.registerForm.agreeTerms = true;
+    await flush();
+
+    await wrapper.find('[data-testid="terms-link"]').trigger("click");
+    await flush();
+
+    // 勾选态保留（@click.stop 阻断 label 原生激活）
+    expect(vm.registerForm.agreeTerms).toBe(true);
+    // 作用域必须限定在协议勾选框：登录表单里还有一个「记住我」.auth-check
+    const checkboxInput = wrapper.find(".terms-check input")
+      .element as HTMLInputElement;
+    expect(checkboxInput.checked).toBe(true);
+
+    // 弹窗仍开着、没有导航离开
+    expect(wrapper.find(".el-dialog-douce").exists()).toBe(true);
+    expect(pushMock).not.toHaveBeenCalled();
+
+    // 已填内容原样还在
+    const after = wrapper.findAll(".el-dialog-douce input");
+    expect((after[0].element as HTMLInputElement).value).toBe("qa-legal-1");
+    expect((after[1].element as HTMLInputElement).value).toBe(
+      "qa-legal-1@example.com",
+    );
+    wrapper.unmount();
+  });
+});
+
+/* ==================================================================== */
+describe("B-5/B-6 · 提交链路：不受协议链接改动影响", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    registerMock.mockReset();
+  });
+
+  it("B-5：注册提交过程中不出现协议提示、不出现 toast", async () => {
+    registerMock.mockResolvedValueOnce({ success: true });
+    const wrapper = mountLogin();
+    await openRegisterDialog(wrapper);
+
+    // 先点一次协议链接（用户读了协议），再提交
+    await wrapper.find('[data-testid="terms-link"]').trigger("click");
+    await flush();
+
+    const inputs = wrapper.findAll(".el-dialog-douce input");
+    await inputs[0].setValue("qa-legal-2");
+    await inputs[1].setValue("qa-legal-2@example.com");
+    await inputs[2].setValue("abcd1234");
+    await inputs[3].setValue("abcd1234");
+    const vm = wrapper.vm as unknown as {
+      registerForm: { agreeTerms: boolean };
+    };
+    vm.registerForm.agreeTerms = true;
+    await flush();
+
+    const registerButton = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("立即注册"));
+    await registerButton!.trigger("click");
+    await flush();
+
+    expect(registerMock).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll(".el-message").length).toBe(0);
+    expect(document.body.textContent).not.toContain("正在准" + "备中");
+    wrapper.unmount();
+  });
+
+  it("B-6：termsError 行为不变——未勾选仍报错、勾上后立即消失", async () => {
+    const wrapper = mountLogin();
+    await openRegisterDialog(wrapper);
+
+    const inputs = wrapper.findAll(".el-dialog-douce input");
+    await inputs[0].setValue("qa-legal-3");
+    await inputs[1].setValue("qa-legal-3@example.com");
+    await inputs[2].setValue("abcd1234");
+    await inputs[3].setValue("abcd1234");
+    await flush();
+
+    const registerButton = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("立即注册"));
+    await registerButton!.trigger("click");
+    await flush();
+
+    expect(wrapper.find('[data-testid="register-terms-error"]').text()).toBe(
+      "请先同意用户协议",
+    );
+    expect(registerMock).not.toHaveBeenCalled();
+
+    const vm = wrapper.vm as unknown as {
+      registerForm: { agreeTerms: boolean };
+    };
+    vm.registerForm.agreeTerms = true;
+    await flush();
+    expect(wrapper.find('[data-testid="register-terms-error"]').exists()).toBe(
+      false,
+    );
+    wrapper.unmount();
+  });
+});
