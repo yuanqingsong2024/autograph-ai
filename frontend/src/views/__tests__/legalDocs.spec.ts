@@ -152,6 +152,23 @@ describe("A-3/A-4 · 正文内容：11 章全量渲染、版本号与生效日�
     privacy.unmount();
   });
 
+  it("版本/生效日期在页面上只标注一次（正文首尾重复行已剔除，正文句子不受影响）", () => {
+    for (const View of [TermsView, PrivacyView]) {
+      const wrapper = mount(View);
+      const prose = wrapper.find('[data-testid="legal-prose"]').text();
+      // 正文里不应再有「版本号：v1.0」这种键值行（它由顶部元信息栏统一呈现）
+      expect(prose).not.toMatch(/版本(?:号)?\s*[:：]\s*v?\d/);
+      expect(prose).not.toContain("生效日期：2026-11-29");
+      // 但正文中「更新版本号与生效日期」「自 2026-11-29 起生效」这类句子必须保留
+      expect(prose).toContain("版本号与生效日期");
+      expect(prose).toContain("2026-11-29");
+      // 元信息栏仍然有且各一次
+      expect(wrapper.findAll('[data-testid="legal-version"]').length).toBe(1);
+      expect(wrapper.findAll('[data-testid="legal-effective"]').length).toBe(1);
+      wrapper.unmount();
+    }
+  });
+
   it("A-2：页面不出现「正在准备中」，也不出现 SPA 兜底块文案", () => {
     for (const View of [TermsView, PrivacyView]) {
       const wrapper = mount(View);

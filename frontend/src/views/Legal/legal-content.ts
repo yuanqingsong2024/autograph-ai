@@ -146,6 +146,41 @@ export function isInternalSection(title: string): boolean {
 }
 
 /**
+ * 剔除**正文开头的版本元信息行**。
+ *
+ * 为什么需要：页面顶部的元信息栏（LegalPage 的 .legal-meta）已经把
+ * 「版本号 / 生效日期」标注出来了（A-4）。而 pm 的正文首部也写了
+ * `**版本号：v1.0**`、`**生效日期：2026-11-29**` 两行 ——
+ * 实测线上页面会出现同一信息重复两遍（浏览器实测 versionWordsInProse = 2）。
+ * 这里把正文里**开头连续**的元信息行去掉，让页面只显示一次，
+ * 同时正文段落（如「本协议自 2026-11-29 起生效」）原样保留。
+ */
+export function stripLeadingMetaLines(source: string): string {
+  const text = (source ?? "").replace(/\r\n/g, "\n");
+  // 判定「整行只承载版本/生效日期」——pm 文档首部和尾部各写了一份同样内容。
+  // 注意：正文中的日期引用（如「11.1 本政策当前版本为 v1.0，生效日期为 2026-11-29。」）
+  // 不含「版本号：/生效日期：」这种键值形式，因此不会被误删。
+  const isMetaOnlyLine = (line: string): boolean => {
+    const t = line.trim();
+    if (!t || t.startsWith("#")) return false;
+    const hasVersionKV = /版本(?:号)?\s*[:：]/.test(t);
+    const hasDateKV = /(?:生效日期|生效时间)\s*[:：]/.test(t);
+    if (!hasVersionKV && !hasDateKV) return false;
+    // 整行必须**只有**这两类键值信息（去掉标记符号后不残留其它句子）
+    const residue = t
+      .replace(/[*_`]/g, "")
+      .replace(/版本(?:号)?\s*[:：]\s*[^\s·,，;；|]+/g, "")
+      .replace(/(?:生效日期|生效时间)\s*[:：]\s*[^\s·,，;；|]+/g, "")
+      .replace(/[·,，;；|\s]/g, "");
+    return residue === "";
+  };
+
+  const lines = text.split("\n");
+  const kept = lines.filter((line) => !isMetaOnlyLine(line));
+  return kept.join("\n").replace(/^\n+/, "");
+}
+
+/**
  * 剔除内部章节后再渲染。
  * 以 `## ` 为界切块（保留每块开头的 `## `），丢掉标题命中内部特征的块，
  * 其余内容**原样保留**——不做任何改写、合并或截断。
