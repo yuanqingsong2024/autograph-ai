@@ -35,8 +35,36 @@ cp deploy/docker/.env.test.example deploy/docker/.env.test
 | `PG_PASSWORD` | PostgreSQL 口令 |
 | `ALLOWED_ORIGINS` | `https://geoautograph.top,https://www.geoautograph.top,https://autograph.storyfactory.dpdns.org` |
 | `API_BASE_URL` | `https://geoautograph.top`（GSC OAuth redirect_uri 与 cookie Secure 共用；契约 3.5.1 生产必填，缺失则 GSC A 层 fail-closed） |
+| `GSC_STATE_HMAC_SECRET` | **GSC 必填**，≥32 字符<br>`openssl rand -hex 32`。用于 OAuth state 的 HMAC 会话绑定（防 OAuth 劫持）；⛔ 禁入库，仅经本文件注入 |
+| `GSC_CREDENTIALS_PATH` | 容器内凭据路径，默认 `/home/autograph/.autograph/gsc_credentials.json` |
+| `GSC_TOKEN_PATH` | 容器内 per-user token 目录，默认 `/home/autograph/.autograph/gsc_tokens` |
 
 > `deploy/docker/.env.test` 已加入 `.gitignore`，且被 `.dockerignore` 排除 ⇒ 不会入库、不会进镜像。
+
+### 1.1b GSC（Search Console）凭据投放
+
+GSC OAuth 需要**一份 Google OAuth 客户端凭据 JSON**（Google Cloud Console → API 和服务 → 凭据 → 创建 OAuth 客户端 ID → 下载 JSON）。
+
+```bash
+# 1) 放到宿主机 ~/.autograph/（已被 compose bind mount 进容器）
+cp ~/Downloads/client_secret_*.json ~/.autograph/gsc_credentials.json
+
+# 2) Google Cloud Console 里登记的【授权重定向 URI】必须与线上一致：
+#    https://geoautograph.top/api/v1/gsc/callback
+#    （由 API_BASE_URL 推导；换域名必须同步改这里）
+```
+
+**投放后的检查**：
+
+```bash
+docker exec autograph-test-backend ls -l /home/autograph/.autograph/gsc_credentials.json
+docker exec autograph-test-backend printenv | grep GSC_
+```
+
+**未投放时的表现**：`GET /api/v1/gsc/connect` 返回 500，message 为
+`GSC credentials 文件未找到。请先配置 Google OAuth 客户端凭证。`（这是**预期**行为，非缺陷）。
+
+⛔ 凭据 JSON 与 token 一律落在宿主机 `~/.autograph/`，**绝不进仓库、绝不进镜像**。
 
 ### 1.2 确认容器运行时可用
 
