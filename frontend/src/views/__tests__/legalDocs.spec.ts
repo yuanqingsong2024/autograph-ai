@@ -380,6 +380,90 @@ describe("A-9 · 注入面：正文渲染走白名单消毒", () => {
 });
 
 /* ==================================================================== */
+/* BUG-LEGAL-01 · 产品名「Autograph.ai」不得被外链到第三方域名            */
+/*                                                                      */
+/* 缺陷：markdown-it 的 linkify（fuzzyLink）把裸域名 Autograph.ai 补成    */
+/* `<a href="http://Autograph.ai">`，线上 /terms 与 /privacy 各 2 处      */
+/* （H1 标题 + 首段），点标题即被带离站外。这组用例守两件事：            */
+/*  1. 自动识别层面：裸域名保持纯文本，H1 内不存在 <a>；                  */
+/*  2. 兜底层面：即便正文显式写成链接，指向 autograph.ai 的锚点也被摊平。 */
+/* ==================================================================== */
+describe("BUG-LEGAL-01 · 产品名不得被外链到 autograph.ai", () => {
+  /** 大小写不敏感的「指向产品域名」判定，口径与 QA 回归脚本一致 */
+  const isProductHref = (href: string | undefined) =>
+    /autograph\.ai/i.test(href ?? "");
+  /** 渲染产出里是否残留指向产品域名的锚点（含大小写变体） */
+  const hasProductAnchor = (html: string) =>
+    /<a\b[^>]*href\s*=\s*["'][^"']*autograph\.ai/i.test(html);
+
+  it("渲染层：裸域名不再被识别成链接，但文字一个不丢", () => {
+    const html = renderLegalMarkdown(
+      '# Autograph.ai 用户协议\n\n欢迎使用 Autograph.ai（下称"本平台"）。',
+    );
+    // 文字仍在（不能靠删文本「修」掉链接）
+    expect(html).toContain("Autograph.ai 用户协议");
+    expect(html).toContain('欢迎使用 Autograph.ai（下称"本平台"）');
+    // 但产出里没有任何指向该域名的 a 标签
+    expect(hasProductAnchor(html)).toBe(false);
+    expect(html).not.toContain("<a href=\"http://Autograph.ai\"");
+    // H1 里尤其不能有链接
+    const h1 = html.match(/<h1>([\s\S]*?)<\/h1>/);
+    expect(h1, "H1 必须渲染出来").toBeTruthy();
+    expect(h1![1]).not.toContain("<a");
+  });
+
+  it("兜底：正文显式写成链接时，指向产品域名的锚点被摊平成纯文本", () => {
+    const variants = [
+      "http://autograph.ai",
+      "https://autograph.ai/terms",
+      "https://www.AutoGraph.ai/privacy",
+      "//autograph.ai/x",
+      "autograph.ai/x",
+    ];
+    for (const href of variants) {
+      const html = renderLegalMarkdown(`[Autograph.ai](${href})`);
+      expect(hasProductAnchor(html), `${href} 不应渲染成链接`).toBe(false);
+      // 文字保留
+      expect(html, `${href} 的文字不该丢`).toContain("Autograph.ai");
+    }
+  });
+
+  it("不误伤：站内相对路径 / 自有域名 / 邮箱的链接能力仍在", () => {
+    const html = renderLegalMarkdown(
+      "[查看《隐私政策》](/privacy)\n\n详见 https://geoautograph.top/terms ，或联系 support@example.com 。",
+    );
+    expect(html).toContain('href="/privacy"');
+    // 带协议的自有域名仍会被 linkify（关掉的是裸域名模糊识别，不是全部链接）
+    expect(html).toContain('href="https://geoautograph.top/terms"');
+    expect(html).toContain('href="mailto:support@example.com"');
+    expect(hasProductAnchor(html)).toBe(false);
+  });
+
+  it("两页线上渲染：autograph.ai 外链 0 处、H1 内无 <a>、产品名仍是纯文本", () => {
+    for (const [label, View] of [
+      ["用户协议", TermsView],
+      ["隐私政策", PrivacyView],
+    ] as const) {
+      const wrapper = mount(View);
+      const badAnchors = wrapper
+        .findAll("a")
+        .filter((a) => isProductHref(a.attributes("href")));
+      expect(badAnchors.length, `${label}页仍有指向 autograph.ai 的链接`).toBe(0);
+
+      // H1 内不得有 <a> 子节点（标题不该可点）
+      expect(wrapper.findAll("h1 a").length, `${label}页 H1 内含链接`).toBe(0);
+
+      // 产品名必须仍以纯文本形式出现在 H1 里
+      const h1 = wrapper.find("h1");
+      expect(h1.exists(), `${label}页必须渲染 H1`).toBe(true);
+      expect(h1.text(), `${label}页 H1 丢失产品名`).toContain("Autograph.ai");
+      expect(h1.element.textContent ?? "").toContain("Autograph.ai");
+      wrapper.unmount();
+    }
+  });
+});
+
+/* ==================================================================== */
 /* 组件层：注册弹窗里的两个链接（B-1…B-6）                              */
 /* ==================================================================== */
 function mountLogin() {

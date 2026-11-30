@@ -9,6 +9,14 @@
  * 正文来自 pm 交付的 Markdown，不允许其中出现裸 HTML —— 关掉原始 HTML
  * 让 markdown-it 自行转义，再叠一层 DOMPurify 白名单，双保险。
  * （渲染结果会进 v-html，这是本模块唯一的注入面，必须夹死。）
+ *
+ * 为什么关掉 fuzzyLink（BUG-LEGAL-01）：
+ * 正文里的产品名「Autograph.ai」是一个**裸域名**，linkify-it 的 fuzzyLink
+ * 会把它识别成链接并补成 `<a href="http://Autograph.ai">` —— 实测线上
+ * /terms 与 /privacy 各 2 处（H1 标题 + 首段），点标题就会把读协议的用户
+ * 带去归属未知的站外域名（仿冒/钓鱼风险），且 H1 内含链接不符合标题语义。
+ * 关掉 fuzzyLink 后：裸域名一律保持纯文本；带协议的完整 URL（如
+ * https://geoautograph.top/terms）与邮箱仍会被 linkify，正文可读性不变。
  */
 import MarkdownIt from "markdown-it";
 import DOMPurify from "dompurify";
@@ -19,6 +27,21 @@ const md = new MarkdownIt({
   breaks: false,
   typographer: false,
 });
+
+/**
+ * 只保留「带协议的完整 URL / 邮箱」的自动识别，关掉「裸域名模糊识别」。
+ * fuzzyLink = 给 `foo.com` 这种无协议文本补 http:// 并加链接的那条规则，
+ * 正是本缺陷的来源；它是 linkify 实例级开关，因此在这里一次性设死。
+ */
+md.linkify.set({ fuzzyLink: false });
+
+/**
+ * 本产品的对外自称域名。
+ *
+ * ⚠️ 线上实际域名是 geoautograph.top，`autograph.ai` 只是产品名里出现的字样，
+ * 归属不由我们控制 —— 任何指向它的链接都不能出现在协议正文里。
+ */
+const PRODUCT_DOMAIN = "autograph.ai";
 
 /** 白名单：只保留排版必需的标签，div/span/style 一律不放行 */
 const ALLOWED_TAGS = [
@@ -52,6 +75,63 @@ const ALLOWED_TAGS = [
 
 const ALLOWED_ATTR = ["href", "title", "target", "rel", "class"];
 
+/**
+ * href 是否指向产品自称域名（`autograph.ai` 及其子域）。
+ *
+ * 判据只取主机名，因此以下写法都会被命中：
+ * `http://Autograph.ai`、`https://autograph.ai/terms`、`//www.autograph.ai`、
+ * `autograph.ai/x`；而 `https://geoautograph.top`（自有线上域名）不会命中。
+ */
+function isProductDomainHref(href: string): boolean {
+  const raw = (href ?? "").trim();
+  if (!raw) return false;
+  const host = raw
+    // 去协议（http:、mailto: 等）与协议相对前缀 //
+    .replace(/^[a-z][a-z0-9+.-]*:/i, "")
+    .replace(/^\/\//, "")
+    // 取 authority 段：到第一个 / ? # 为止
+    .split(/[/?#]/)[0]
+    // 去 userinfo（user@）与端口
+    .replace(/^[^@]*@/, "")
+    .replace(/:\d+$/, "")
+    // 去 www. 前缀，最后统一小写
+    .replace(/^www\./i, "")
+    .toLowerCase();
+  return host === PRODUCT_DOMAIN || host.endsWith(`.${PRODUCT_DOMAIN}`);
+}
+
+/**
+ * 兜底：把指向产品自称域名的 `<a>` 摊平成纯文本（保留可见文字）。
+ *
+ * 为什么 fuzzyLink:false 之外还要这一层：
+ * fuzzyLink 只挡「裸域名自动识别」，挡不住正文里**显式写成链接**的写法
+ * （`[Autograph.ai](http://autograph.ai)`）。协议正文一旦出现这种链接，
+ * 用户点击同样会被带离站外，而这一风险与它是自动识别还是手写无关。
+ * 因此渲染层统一收口：凡是 href 落在 autograph.ai（含子域）的锚点，
+ * 一律退化成纯文本。
+ *
+ * 只在**消毒之后**执行，摊平结果由 sanitize 产出的文本节点组成，不引入新的注入面。
+ */
+function unwrapProductDomainAnchors(html: string): string {
+  // 绝大多数文档不含该域名：先做字符串短路，避免每个协议页都跑一遍 DOM 解析
+  if (!new RegExp(PRODUCT_DOMAIN.replace(/\./g, "\\."), "i").test(html)) {
+    return html;
+  }
+  // 非浏览器环境（SSR/Node）没有 DOM：此时保持 sanitize 产物，由下面的兜底不动它
+  if (typeof document === "undefined" || !document.createElement) return html;
+
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  let changed = false;
+  for (const anchor of Array.from(tpl.content.querySelectorAll("a[href]"))) {
+    if (!isProductDomainHref(anchor.getAttribute("href") ?? "")) continue;
+    // 用子节点替换 <a>：文字保留，链接外壳去掉
+    anchor.replaceWith(...Array.from(anchor.childNodes));
+    changed = true;
+  }
+  return changed ? tpl.innerHTML : html;
+}
+
 export interface LegalDocMeta {
   /** H1 标题（文档首行 `# xxx`）；缺失时回退为空串，由调用方决定展示口径 */
   title: string;
@@ -66,13 +146,15 @@ export interface LegalDocMeta {
 /** 把 Markdown 渲染成可直接 v-html 的安全 HTML */
 export function renderLegalMarkdown(source: string): string {
   const html = md.render(source ?? "");
-  return DOMPurify.sanitize(html, {
+  const sanitized = DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     // 文档正文里不应出现脚本类协议，彻底禁掉
     FORBID_TAGS: ["script", "style", "iframe", "object", "embed", "form"],
     FORBID_ATTR: ["style", "onerror", "onload", "onclick"],
   });
+  // BUG-LEGAL-01：产品名不得成为站外链接的最后一道闸
+  return unwrapProductDomainAnchors(sanitized);
 }
 
 /** 取第一个匹配到的捕获组；全部不中则返回空串 */
