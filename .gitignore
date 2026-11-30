@@ -153,3 +153,6 @@ workspace/openseo-reference/
 
 # 线上测试版 compose 环境变量（含真实 JWT 密钥与数据库口令，禁止入库）
 deploy/docker/.env.test
+# ⛔ 同类备份文件也含真实密钥，必须一并忽略（.env.test.bak.20261130 这类）
+deploy/docker/.env.test.bak*
+deploy/docker/.env.test.*
