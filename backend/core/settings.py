@@ -70,6 +70,20 @@ class Settings(BaseSettings):
         description="GSC OAuth 客户端凭据 JSON 路径（仓库外，禁入库）",
     )
 
+    # GSC OAuth 授权成功后 302 的前端基址（env: GSC_FRONTEND_BASE，仅 http/https）。
+    # ⛔ 必须显式声明：model_config 里 extra="ignore"，未声明的 env 会被静默丢弃，
+    #    `os.getenv()` 与 `getattr(settings, ...)` 会变成两套互不相认的口径
+    #    （gsc_auth.py 历史上正是用 os.getenv 读取，导致「配置了却读不到」的隐患）。
+    # 语义（GSC-CONFIG-01 裁定）：
+    #   · 显式设置且合法 ⇒ 授权完成后的落点，代码按声明执行（同域部署也请显式
+    #     写成 API 基址，声明即视为「运维确认该域承载前端」，不再误报 error）；
+    #   · 未声明 ⇒ 代码回退 api_base_url 且无法判断该域是否承载前端（分离部署
+    #     会 404）⇒ 记 error 要求部署侧显式声明（分不清时 fail-loud）。
+    gsc_frontend_base: str = Field(
+        default="",
+        description="GSC OAuth 成功后 302 的前端基址（空=未声明，回退 api_base_url 并告警）",
+    )
+
     # =========================================================================
     # 日志配置
     # =========================================================================

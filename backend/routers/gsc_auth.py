@@ -216,6 +216,149 @@ def _resolve_api_base(settings=None) -> str:
     return "http://localhost:8000"  # dev/testing 本地回退：Secure=False 正确
 
 
+# ============================================================================
+# 配置就绪自检（GSC-CONFIG-01）：路径/解析口径一律复用上面的既有函数
+# ============================================================================
+
+# GSC A 层 HMAC 密钥最短长度。与部署门禁同口径（scripts/p1a_deploy_preflight_check.py
+# `_MIN_SECRET_LEN = 32` ← DEPLOY.md `secrets.token_urlsafe(32)`），⛔ 不另立数字。
+_GSC_HMAC_SECRET_MIN_LEN = 32
+
+_HTTP_BASE_SCHEMES = ("http", "https")
+
+
+def _parse_http_base(raw: str) -> Optional[str]:
+    """把「显式声明的对外基址」规范化（去空白/尾斜杠），非法返回 None。
+
+    只接受 http/https + 必须有 netloc——与 `_resolve_api_base` 同口径。
+
+    ⛔ 额外拒绝 query / fragment / userinfo（`user:pass@host`）：
+      1. 落点由 `f"{base}/settings?tab=gsc"` 拼接，基址自带 query/fragment
+         必然拼出畸形 URL（`https://x/?a=b/settings?tab=gsc`）；
+      2. 这类值多半是误粘贴（把带 token 的回调地址贴进了基址），
+         而原因字符串会进日志 ⇒ 放行即等于把 secret 写进日志。
+      判定为非法后由调用方 fail-loud 并安全回退，且不回显原始值。
+    """
+    value = (raw or "").strip().rstrip("/")
+    if not value:
+        return None
+    parsed = urlparse(value)
+    if (parsed.scheme or "").lower() not in _HTTP_BASE_SCHEMES:
+        return None
+    if not parsed.netloc:
+        return None
+    if parsed.query or parsed.fragment or parsed.username or parsed.password:
+        return None
+    return value
+
+
+def _resolve_frontend_landing(
+    settings=None, api_base: Optional[str] = None
+) -> tuple[str, int, str]:
+    """决定 OAuth 成功后 302 的前端落点，返回 (落点基址, 日志级别, 原因)。
+
+    ★ 为什么按「是否显式声明」分层，而不是按 host 是否等于 API 域判死：
+
+    1. `gsc_frontend_base`（env `GSC_FRONTEND_BASE`）是**运维对前端基址的显式声明**。
+       一旦显式设置且合法，「该域是否承载前端」就不再是代码能/该推断的问题，
+       代码按声明执行即可：同域部署（同一 nginx 同时挂前端与 API）与分离部署
+       （Vercel 前端域）都是合法拓扑 ⇒ 两者都只记 info。
+       ⛔ 不得因为「与 API 同 host」就报 error：编排方 2026-11-30 线上实测
+       `https://geoautograph.top/settings?tab=gsc` 在同域部署下可达；
+       历史脚本 p1a_deploy_expectation_check.py 的「同 host 必红」是**分离部署
+       假设**下的部署门禁口径，不应反向决定运行时代码的日志级别。
+    2. 未声明 ⇒ 代码只能回退 api_base_url，且**无法判断该域是否承载前端**
+       （分离部署会 404、同域部署恰好可用）⇒ 分不清时 fail-loud（error），
+       要求部署侧显式声明（同域部署也请显式写成 API 基址，声明即消音）。
+    3. 声明了但非法（非 http/https / 无 netloc）⇒ error，并安全回退 API 基址
+       ——⛔ 不把用户 302 到畸形地址，也⛔ 不回显畸形值原文（可能是误粘贴的 secret）。
+    """
+    s = settings or _gsc_settings()
+    base = api_base or _resolve_api_base(s)
+    declared_raw = (getattr(s, "gsc_frontend_base", "") or "").strip()
+
+    if not declared_raw:
+        return base, logging.ERROR, (
+            f"GSC_FRONTEND_BASE 未声明：OAuth 302 将落到 API 域 {base}；"
+            "代码无法判断该域是否同时承载前端（分离部署会 404）⇒ 请部署侧显式声明"
+            "前端基址（同域部署也请显式写成 API 基址，声明后不再告警）"
+        )
+
+    declared = _parse_http_base(declared_raw)
+    if declared is None:
+        scheme = (urlparse(declared_raw).scheme or "").lower()
+        return base, logging.ERROR, (
+            f"GSC_FRONTEND_BASE 非法：scheme={scheme!r}（仅接受 http/https 绝对基址），"
+            f"已回退 API 域 {base}（⛔ 实际值不回显）"
+        )
+
+    fe_host = (urlparse(declared).netloc or "").lower()
+    api_host = (urlparse(base).netloc or "").lower()
+    if fe_host == api_host:
+        return declared, logging.INFO, (
+            f"GSC_FRONTEND_BASE 显式声明为同域部署（host={fe_host}），302 落点 {declared}"
+        )
+    return declared, logging.INFO, (
+        f"GSC_FRONTEND_BASE 显式声明为分离部署（前端 host={fe_host}），302 落点 {declared}"
+    )
+
+
+def _credentials_file_ready(path: str) -> bool:
+    """凭据文件是否**存在且可被解析为可用的 OAuth 客户端配置**。
+
+    判定标准对齐 `Flow.from_client_secrets_file` 的真实要求：合法 JSON 字典，
+    含 `installed` 或 `web` 段，且该段里 client_id / client_secret 均非空字符串。
+    ——只判「文件存在」不够：解析失败/结构不对时 /connect 仍会失败，
+    前端会看到「已配置」却点不动，正是本卡要消除的误导。
+
+    ⛔ 本函数只返回布尔：
+      · 不返回、不记录文件内容、client_id、client_secret（连长度都不记）；
+      · 不抛异常（凭据缺失/损坏是**正常状态**，调用方据此返回 200 + false）。
+    """
+    try:
+        if not path or not os.path.isfile(path):
+            return False
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError, UnicodeDecodeError):
+        # ValueError 覆盖 json.JSONDecodeError（其子类）
+        return False
+
+    if not isinstance(data, dict):
+        return False
+    section = data.get("installed") or data.get("web")
+    if not isinstance(section, dict):
+        return False
+    client_id = section.get("client_id")
+    client_secret = section.get("client_secret")
+    return bool(
+        isinstance(client_id, str)
+        and client_id.strip()
+        and isinstance(client_secret, str)
+        and client_secret.strip()
+    )
+
+
+def _display_path_for_status(path: str) -> str:
+    """把凭据路径压成**可对外展示**的形式（⛔ 不泄露宿主机用户名/目录结构）。
+
+    规则：位于用户 HOME 之下 ⇒ 折叠成 `~/<相对路径>`；其余绝对路径 ⇒ 只留文件名
+    （外层目录属于宿主/容器的私有布局）。空路径 ⇒ 空串。
+
+    为什么仍要返回路径：这是运维唯一能确认「读的是哪个文件」的信息，
+    折叠后 `~/.autograph/gsc_credentials.json` 已足够定位，且不含用户名。
+    """
+    if not path:
+        return ""
+    home = os.path.expanduser("~")
+    if home and home not in ("/", os.sep) and (
+        path == home or path.startswith(home + os.sep)
+    ):
+        rel = os.path.relpath(path, home)
+        return "~" if rel == "." else f"~/{rel}"
+    return os.path.basename(path)
+
+
 def _gsc_state_fingerprint(state: str, settings=None) -> str:
     """A 层绑定值：HMAC(server_secret, state)（⛔ 不得用 SHA256(state)）。
 
@@ -274,9 +417,32 @@ class GSCConnectionStatus(BaseModel):
 
 
 class GSCConfig(BaseModel):
-    """GSC 配置"""
+    """GSC 配置（历史遗留模型：从未被任何端点使用，保留避免误改既有符号）。
+
+    ⚠️ 对外配置状态请用 `GSCConfigStatus`（含就绪布尔，且不返回 token 路径）。
+    """
     credentials_path: str
     token_path: str
+
+
+class GSCConfigStatus(BaseModel):
+    """GSC 配置就绪状态（GSC-CONFIG-01，只读、⛔ 不含任何敏感值）。
+
+    用途：让前端区分「后端没配 Google OAuth 凭据」与「用户还没授权 Google 账号」——
+    前者是本对象里的 credentials_configured=False，后者是 /status 的 connected=False。
+
+    字段语义：
+      · credentials_configured：凭据文件存在**且可解析**为可用 OAuth 客户端配置
+        （installed/web 段 + client_id + client_secret 非空）。
+      · credentials_path：**脱敏后的**可展示路径（HOME 折叠为 `~`；其余只留文件名）。
+        ⛔ 不含文件内容、client_id、client_secret，也不含宿主机用户名/目录结构。
+      · state_hmac_configured：gsc_state_hmac_secret 非空且长度 ≥ 32（A 层可用）。
+      · api_base_configured：api_base_url 可解析（非法/生产缺失 ⇒ False，⛔ 不 500）。
+    """
+    credentials_configured: bool
+    credentials_path: str
+    state_hmac_configured: bool
+    api_base_configured: bool
 
 
 # ============================================================================
@@ -288,6 +454,65 @@ class GSCConfig(BaseModel):
 #   - /connect 挂 Depends(get_current_user)（真实 user_id 存 state）
 #   - /callback 不挂强制鉴权（OAuth 回调由浏览器跳转，无 Authorization 头），
 #     身份【只来自 state】（PM 决策 50 裁 4）
+
+@router.get("/config", response_model=GSCConfigStatus)
+async def gsc_config_status(
+    current_user: dict = Depends(get_current_user),
+):
+    """GSC 配置就绪状态（只读）。
+
+    与 `/status` 同级的「登录即可读」端点：**不要求用户已授权 GSC**
+    （授权状态由 /status 回答，问题域不同）。
+
+    契约要点（GSC-CONFIG-01）：
+      · 凭据缺失/损坏是**正常状态** ⇒ 200 + credentials_configured=false，
+        ⛔ 绝不 500（旧 /connect 在缺凭据时 500，前端因此无法区分两类未就绪）。
+      · ⛔ 不返回任何敏感值：client_secret / client_id / token 内容 / HMAC 密钥
+        的值一律不出现在响应体与日志里；路径做 HOME 折叠后展示。
+      · 路径解析复用 `_resolve_credentials_path`（唯一口径，⛔ 不另写拼接）。
+    """
+    settings = _gsc_settings()
+    credentials_configured = False
+    credentials_path_display = ""
+    state_hmac_configured = False
+    api_base_configured = False
+
+    try:
+        # 唯一路径口径：_resolve_credentials_path（内部负责 ~ 展开与仓库外默认路径）
+        credentials_path = _resolve_credentials_path(settings)
+        credentials_configured = _credentials_file_ready(credentials_path)
+        credentials_path_display = _display_path_for_status(credentials_path)
+
+        secret = getattr(settings, "gsc_state_hmac_secret", "") or ""
+        state_hmac_configured = len(secret.strip()) >= _GSC_HMAC_SECRET_MIN_LEN
+
+        try:
+            _resolve_api_base(settings)
+            api_base_configured = True
+        except (ValueError, RuntimeError):
+            # 缺失/非法 ⇒ fail-closed 返回 false（⛔ 不 500：这是「未配置」不是「故障」）
+            api_base_configured = False
+    except HTTPException:
+        # 显式 HTTP 语义（401/403/…）必须向上冒泡：兜底只负责「自检自身出错」，
+        # ⛔ 不得把显式状态码吞成 200，否则调用方无法区分「未配置」与「鉴权/故障」。
+        raise
+    except Exception as exc:  # pragma: no cover - 兜底：状态自检永不 500
+        # 只记异常类型，⛔ 不记异常消息（可能携带路径/配置值）
+        logger.warning("GSC 配置状态自检异常（%s），按未就绪返回", type(exc).__name__)
+        return GSCConfigStatus(
+            credentials_configured=False,
+            credentials_path="",
+            state_hmac_configured=False,
+            api_base_configured=False,
+        )
+
+    return GSCConfigStatus(
+        credentials_configured=credentials_configured,
+        credentials_path=credentials_path_display,
+        state_hmac_configured=state_hmac_configured,
+        api_base_configured=api_base_configured,
+    )
+
 
 @router.get("/connect")
 async def gsc_connect(
@@ -508,17 +733,15 @@ async def gsc_callback(
         # §233 泄露缓解②/③：成功后 302 到干净前端 URL（不带 code/state；
         # 编排方 09:44 裁定落点 = /settings?tab=gsc）+ Referrer-Policy 防下游 Referer)
         base = _resolve_api_base(settings)
-        frontend_base = os.getenv("GSC_FRONTEND_BASE", base) if base else base
-        if frontend_base == base and os.getenv("GSC_FRONTEND_BASE") is None:
-            # 后端域上只有 API，前端路由不存在 ⇒ 生产不注入 GSC_FRONTEND_BASE
-            # 会让用户授权完成落到后端域 404（编排方 12:48 实跑证据）。
-            # 显式告警（与 api_base_url fail-closed 同源思路），⛔ 不静默。
-            logger.error(
-                "GSC_FRONTEND_BASE 未配置：OAuth 302 将落到后端域 %s（前端路由 404）。"
-                "生产必须在部署侧注入 Vercel 前端基址（如 https://app.example.com）",
-                base,
-            )
-        # 生产前端在 Vercel 前端域（另行注入），本地默认后端基址同源
+        # GSC-CONFIG-01：落点与告警级别由「GSC_FRONTEND_BASE 是否显式声明」决定
+        # （显式合法 ⇒ info；未声明/非法 ⇒ error + 安全回退 API 域）。
+        # ⛔ 不再用「frontend_base == base 且 os.getenv 为空」判死：同域部署（同一
+        # nginx 同时承载前端与 API）是合法拓扑，线上实测该落点可达，历史 error 属误报噪音。
+        frontend_base, log_level, landing_reason = _resolve_frontend_landing(settings, base)
+        if log_level >= logging.ERROR:
+            logger.error("GSC OAuth 302 前端落点告警：%s", landing_reason)
+        else:
+            logger.info("GSC OAuth 302 前端落点：%s", landing_reason)
         landing = f"{frontend_base}/settings?tab=gsc"
         response = RedirectResponse(url=landing, status_code=302)
         response.headers["Referrer-Policy"] = "no-referrer"
