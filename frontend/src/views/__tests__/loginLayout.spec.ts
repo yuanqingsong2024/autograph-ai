@@ -261,12 +261,15 @@ describe("Login.vue 新版结构（品牌栏 / 四步工作流 / 徽章）", () 
     ]);
   });
 
-  it("Logo 走视口裁切（.brand-lock + .brand-lock-img），保留 webp 源与 v=2 版本号", () => {
+  it("登录页使用双层铅字 SVG，保留品牌名和原始宽高比", () => {
     const wrapper = mountLogin();
     expect(wrapper.find(".brand-lock").exists()).toBe(true);
     const img = wrapper.find(".brand-lock-img");
     expect(img.exists()).toBe(true);
-    expect(img.attributes("src")).toBe("/Autograph.ai.webp?v=2");
+    expect(img.attributes("src")).toMatch(/login-logo-ag-stacked\.svg$/);
+    expect(img.attributes("alt")).toBe("Autograph.ai");
+    expect(img.attributes("width")).toBe("740");
+    expect(img.attributes("height")).toBe("126");
   });
 
   it("旧版装饰元素全部移除（硬约束：零命中）", () => {
@@ -357,8 +360,12 @@ describe("行为契约保持不变（改版只动视觉）", () => {
       'link[rel="preload"]',
     );
     expect(link).not.toBeNull();
-    expect(link?.getAttribute("href")).toBe("/Autograph.ai.webp?v=2");
-    expect(link?.getAttribute("type")).toBe("image/webp");
+    const href = link?.getAttribute("href");
+    // 预加载 URL 必须与模板里 <img> 用的是同一个构建产物（改版后是构建期引入的
+    // SVG，路径由 Vite 生成，不能写死字面量；但必须确认它确实是新的 logo 资源）
+    expect(href).toBe(wrapper.find(".brand-lock-img").attributes("src"));
+    expect(href).toMatch(/login-logo-ag-stacked\.svg$/);
+    expect(link?.getAttribute("type")).toBe("image/svg+xml");
     // jsdom 未实现 HTMLLinkElement.as 的 IDL→attribute 反射，故断言属性赋值
     expect(link?.as).toBe("image");
   });
