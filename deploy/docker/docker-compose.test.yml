@@ -132,6 +132,10 @@ services:
       # GSC OAuth 客户端凭据路径 + per-user token 目录（均 bind mount 到宿主机 ~/.autograph）
       GSC_CREDENTIALS_PATH: ${GSC_CREDENTIALS_PATH:-/home/autograph/.autograph/gsc_credentials.json}
       GSC_TOKEN_PATH: ${GSC_TOKEN_PATH:-/home/autograph/.autograph/gsc_tokens}
+      # GSC OAuth 授权成功后的 302 回跳落点（前端地址）。
+      # 本项目前端与 API 同域（geoautograph.top），显式声明可消除回调里的同域误报警告；
+      # 若未来前后端分离部署，改 .env.test 里的 GSC_FRONTEND_BASE 即可，无需改代码。
+      GSC_FRONTEND_BASE: ${GSC_FRONTEND_BASE:-https://geoautograph.top}
       # Redis 显式 URL：⛔ backend/core/redis_config.py 过去只读 REDIS_URL，
       # 缺失时回落 localhost:6379（容器自己）⇒ GSC OAuth state 连接必失败。
       # 显式提供可让 RedisManager 直连 redis 服务（与 quota_engine 同口径）。
