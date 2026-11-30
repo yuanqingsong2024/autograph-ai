@@ -154,7 +154,23 @@ def test_resolve_credentials_path_default_is_repo_external(monkeypatch):
         `Settings(_env_file=None).gsc_credentials_path` 抛 AttributeError ⇒ 本用例变红
       - 默认值若被改成仓库内路径（如 `./credentials.json` 解析到仓库）⇒ 变红
       - 默认值若不再指向用户目录（不再是 `~` 开头）⇒ 变红
+
+    ◆ 环境隔离（本用例此前唯一的脆弱点，2026-11-30 修复）：
+    `Settings(_env_file=None)` 只禁用 **env 文件**读取，pydantic-settings 仍会读**进程环境
+    变量**。因此当进程里存在 `GSC_CREDENTIALS_PATH`（CI / 生产同机测试 / 容器内跑测试时
+    真实存在，例如 `deploy/docker/.env.test` 把它指向 `/home/autograph/...`）时，
+    `s.gsc_credentials_path` 取到的是**环境变量值**而非**默认值** ⇒ 断言必然误红。
+    本用例要验证的是「字段默认值」，故必须先显式清掉同族 env，把「默认值」这个前提
+    **由用例自己构造**，而不是隐式依赖运行环境里恰好没有该变量。
     """
+    # 显式隔离 GSC 同族环境变量（GSC_CREDENTIALS_PATH 是唯一影响 gsc_credentials_path 的变量；
+    # 其余同族变量一并清掉，避免将来新增字段时再次引入同类隐式依赖）
+    for _var in ("GSC_CREDENTIALS_PATH", "GSC_TOKEN_PATH", "GSC_STATE_HMAC_SECRET", "API_BASE_URL"):
+        monkeypatch.delenv(_var, raising=False)
+
+    # 前置校验：隔离确实生效（否则下文断言的是环境变量值，而非默认值）
+    assert "GSC_CREDENTIALS_PATH" not in os.environ, "环境隔离失败：仍存在 GSC_CREDENTIALS_PATH"
+
     s = Settings(_env_file=None)
 
     assert s.gsc_credentials_path.startswith("~"), "默认凭据路径应指向用户目录"
