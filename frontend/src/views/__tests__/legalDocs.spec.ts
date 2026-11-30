@@ -8,8 +8,9 @@
  *  - 把 openLegalDoc 改回 ElMessage.info → 「零 toast」与「提示数量 === 1」双双转红
  *  - 去掉 @click.stop → 勾选态被打回断言转红
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,14 +45,60 @@ import {
   stripInternalSections,
 } from "@/views/Legal/legal-content";
 
-/** pm 交付的正文原文（与 src/content/legal 下的副本要求逐字一致） */
-const PM_DIR = resolve(
-  __dirname,
-  "../../../../workspace/t_pm_legal_docs",
-);
+/**
+ * pm 交付的正文原文 —— **受版本控制的副本**（`src/content/legal/pm-source/`）。
+ *
+ * 2026-11-30 之前这里指向 `workspace/t_pm_legal_docs/`，而 `workspace/` 下的交付物
+ * 从未入库（`git cat-file -e develop:workspace/t_pm_legal_docs/user-agreement.md`
+ * ⇒ not a valid object name），于是**任何干净克隆上都读不到文件**，这两条用例必以
+ * ENOENT 失败。现改为读 `src/content/legal/pm-source/`，并在文件末尾增加
+ * 「基准入库守卫」用例，防止基准再次落回未受控路径。
+ *
+ * 两份正文的关系：`pm-source/*.md` 是权威源，`src/content/legal/*.md` 是渲染副本，
+ * 二者必须逐字节一致（见本文件「内容副本与 pm 交付原文逐字一致」用例）。
+ * 说明文档：`src/content/legal/README.md`。
+ */
+const PM_DIR = resolve(__dirname, "../../content/legal/pm-source");
 const readPm = (name: string) => readFileSync(resolve(PM_DIR, name), "utf8");
 const readSrc = (name: string) =>
   readFileSync(resolve(__dirname, "../../content/legal", name), "utf8");
+
+/* ---------------------- 「基准是否入库」判定工具 ---------------------- */
+/**
+ * 仓库根目录（`frontend/src/views/__tests__` 往上四级）。
+ * 仓库根 = autograph.ai/frontend/../ ，用于把绝对路径换算成 git 相对路径。
+ */
+const REPO_ROOT = resolve(__dirname, "../../../..");
+
+/** 本机是否有可用的 git 可执行文件（没有时守卫用例显式 skip，绝不静默变绿） */
+const GIT_AVAILABLE = (() => {
+  try {
+    execFileSync("git", ["--version"], { stdio: "pipe" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+/**
+ * 该路径是否被 git 索引跟踪。
+ *
+ * 为什么不用 `existsSync` 就够：文件存在但未入库，在干净克隆上依然 ENOENT
+ * ——本卡要防的正是这种「本地假绿」。`git ls-files --error-unmatch` 在
+ * 未跟踪/不存在时以非 0 退出，这里据此返回 false。
+ */
+function isGitTracked(absPath: string): boolean {
+  try {
+    execFileSync(
+      "git",
+      ["ls-files", "--error-unmatch", "--", relative(REPO_ROOT, absPath)],
+      { cwd: REPO_ROOT, stdio: "pipe" },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const flush = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve();
@@ -199,6 +246,55 @@ describe("A-3/A-4 · 正文内容：11 章全量渲染、版本号与生效日�
   it("内容副本与 pm 交付原文逐字一致（防止前端擅自改写协议）", () => {
     expect(readSrc("user-agreement.md")).toBe(readPm("user-agreement.md"));
     expect(readSrc("privacy-policy.md")).toBe(readPm("privacy-policy.md"));
+  });
+});
+
+/* ==================================================================== */
+/* 基准入库守卫：pm 原文基准必须在受版本控制的路径上                      */
+/*                                                                      */
+/* 历史问题：基准曾放在 `workspace/t_pm_legal_docs/`（交付物不入库），    */
+/* 干净克隆 / CI 上读取必然 ENOENT，导致「逐字一致」断言无从证伪。        */
+/* 这一组用例守住「基准存在于源码树内 + 已被 git 索引跟踪」。             */
+/* ==================================================================== */
+describe("基准入库守卫 · pm-source 必须受版本控制", () => {
+  const BASELINES = ["user-agreement.md", "privacy-policy.md"] as const;
+
+  it("基准文件位于 frontend/src 源码树内、存在且非空", () => {
+    for (const name of BASELINES) {
+      const abs = resolve(PM_DIR, name);
+      expect(existsSync(abs), `${abs} 必须存在（基准缺失则用例无法证伪）`).toBe(
+        true,
+      );
+      // 空文件会让「逐字一致」在两边都为空时假绿，必须拦住
+      expect(readPm(name).length).toBeGreaterThan(1000);
+    }
+  });
+
+  it("基准文件已被 git 跟踪（干净克隆上必须能读到）", (ctx) => {
+    if (!GIT_AVAILABLE) {
+      // 极少数环境（未安装 git 的构建镜像）无法判定，显式 skip 并打印人工检查指令，
+      // 绝不静默变绿。人工检查：git ls-files frontend/src/content/legal/pm-source
+      console.warn(
+        "[legalDocs] 本机无 git，跳过「基准是否入库」检查；" +
+          "请人工执行：git ls-files frontend/src/content/legal/pm-source",
+      );
+      ctx.skip();
+      return;
+    }
+
+    // 判定工具的自证伪：不存在的路径必须返回 false（否则这个守卫是恒真断言）
+    expect(
+      isGitTracked(resolve(PM_DIR, "__nonexistent_probe__.md")),
+      "isGitTracked 对不存在的路径必须返回 false",
+    ).toBe(false);
+
+    for (const name of BASELINES) {
+      const abs = resolve(PM_DIR, name);
+      expect(
+        isGitTracked(abs),
+        `${abs} 未被 git 跟踪 → 干净克隆上必然 ENOENT`,
+      ).toBe(true);
+    }
   });
 });
 
