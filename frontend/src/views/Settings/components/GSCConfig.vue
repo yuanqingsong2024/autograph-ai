@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="config-header-actions">
-        <el-button type="success" :loading="loading" @click="loadStatus">
+        <el-button type="success" :loading="loading" @click="loadAll">
           <el-icon><Refresh /></el-icon>
           刷新
         </el-button>
@@ -34,11 +34,19 @@
           description="尚未连接 Google Search Console"
           :image-size="80"
         >
-          <el-button type="primary" :loading="connecting" @click="handleConnect">
+          <el-button
+            type="primary"
+            :loading="connecting"
+            :disabled="connectDisabled"
+            data-testid="gsc-connect-button"
+            @click="handleConnect"
+          >
             <el-icon><Link /></el-icon>
             连接 Google Search Console
           </el-button>
-          <p class="connect-hint">点击后跳转到 Google 授权页面，通过后自动返回</p>
+          <p v-if="!connectDisabled" class="connect-hint">
+            点击后跳转到 Google 授权页面，通过后自动返回
+          </p>
         </el-empty>
 
         <template v-else>
@@ -71,18 +79,55 @@
         <el-empty v-if="!status.sites || status.sites.length === 0" description="暂无网站" :image-size="60" />
       </el-card>
 
-      <!-- 配置说明 -->
-      <el-card v-if="!connected" class="config-card" shadow="hover">
+      <!-- 连接前准备：按后端真实配置状态分支（未就绪 / 状态未知 / 已就绪待授权） -->
+      <el-card
+        v-if="!connected"
+        class="config-card"
+        shadow="hover"
+        data-testid="gsc-config-card"
+      >
         <template #header>
-          <span class="card-title">需要 Google 凭证</span>
+          <span class="card-title">连接前准备</span>
         </template>
+
+        <!-- ① 配置未就绪：平台侧还没配好，用户自己做什么都没用 -->
         <el-alert
+          v-if="configMissing"
+          data-testid="gsc-config-missing"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="平台尚未配置 Google 授权，请联系管理员"
+          :description="missingDetailText"
+        />
+
+        <!-- ② 配置状态获取失败：降级为「状态未知」，但不阻断连接尝试 -->
+        <el-alert
+          v-else-if="configFailed"
+          data-testid="gsc-config-unknown"
           type="info"
           :closable="false"
           show-icon
-          title="连接前请确保后端已配置 Google OAuth 客户端凭证"
-          description="需要在后端配置 credentials.json（Google Cloud Console 创建 OAuth 2.0 凭证）以及 GSC 服务账号相关配置。配置完成后点击上方按钮完成授权。"
+          title="无法获取配置状态"
+          description="暂时读不到平台的 Google 授权配置状态。你仍可以尝试连接；若跳转后报错，请联系管理员检查后端配置。"
         />
+
+        <!-- ③ 配置就绪、用户尚未授权：给出操作指引 -->
+        <div v-else-if="configReady" data-testid="gsc-config-ready-guide">
+          <p class="guide-intro">
+            平台已完成 Google 授权配置，你只需用自己的 Google 账号授权一次：
+          </p>
+          <ol class="guide-steps">
+            <li>点击上方「连接 Google Search Console」按钮</li>
+            <li>在 Google 授权页选择你的账号，并同意授予 Search Console 数据读取权限</li>
+            <li>授权完成后浏览器会自动返回本页面，已授权的网站随即出现在下方列表</li>
+          </ol>
+        </div>
+
+        <!-- 首次加载中（配置状态尚未返回） -->
+        <p v-else class="connect-hint" data-testid="gsc-config-loading">
+          正在检查平台的 Google 授权配置…
+        </p>
       </el-card>
     </div>
   </div>
@@ -103,9 +148,58 @@ import { gsc } from "@/api/modules/gsc";
 
 const loading = ref(false);
 const connecting = ref(false);
+/** 用户侧连接状态（GET /gsc/status） */
 const status = ref(null);
+/** 平台侧配置就绪状态（GET /gsc/config）；null = 尚未取到 */
+const backendConfig = ref(null);
+/** config() 请求失败（端点未部署 404 / 网络错误）——与「明确 false」严格区分 */
+const configFailed = ref(false);
 
 const connected = computed(() => Boolean(status.value?.connected));
+
+/** 后端配置的三项就绪判定字段（顺序即展示顺序） */
+const CONFIG_FIELDS = [
+  { key: "credentials_configured", label: "OAuth 客户端凭据" },
+  { key: "state_hmac_configured", label: "授权状态签名密钥" },
+  { key: "api_base_configured", label: "服务基址" },
+];
+
+/**
+ * 配置未就绪：后端**明确**返回了 false（或该字段缺失，无法确认就绪）。
+ *
+ * 只用 `!== true` 而非 `=== false`：字段缺失属于「无法确认就绪」，
+ * 按未就绪处理才不会把用户推到必然失败的授权跳转。
+ * 请求失败（backendConfig 为 null）不走这里，见 configFailed。
+ */
+const configMissing = computed(() => {
+  const cfg = backendConfig.value;
+  if (!cfg) return false;
+  return CONFIG_FIELDS.some((f) => cfg[f.key] !== true);
+});
+
+/** 配置就绪：三项全部明确为 true */
+const configReady = computed(
+  () => Boolean(backendConfig.value) && !configMissing.value,
+);
+
+/**
+ * 连接按钮是否禁用。
+ *
+ * 仅「明确未就绪」时禁用；config 请求失败时保持可用 —— 后端端点一挂
+ * 就永久禁止连接是更差的体验，宁可让用户试一次。
+ */
+const connectDisabled = computed(() => configMissing.value);
+
+/** 「配置未就绪」分支的具体缺项（可对用户展示，不含任何路径/密钥） */
+const missingDetailText = computed(() => {
+  const cfg = backendConfig.value;
+  if (!cfg) return "";
+  const missing = CONFIG_FIELDS.filter((f) => cfg[f.key] !== true).map(
+    (f) => f.label,
+  );
+  if (missing.length === 0) return "";
+  return `缺少：${missing.join("、")}。请管理员完成配置后再连接，在此之前你无需操作。`;
+});
 
 async function loadStatus() {
   loading.value = true;
@@ -119,7 +213,36 @@ async function loadStatus() {
   }
 }
 
+/**
+ * 加载平台配置就绪状态。
+ *
+ * 失败时只置 configFailed，不抛错、不落 status，保证面板其余部分照常渲染。
+ */
+async function loadConfig() {
+  try {
+    const res = await gsc.config();
+    backendConfig.value = res ?? null;
+    configFailed.value = !backendConfig.value;
+  } catch (err) {
+    backendConfig.value = null;
+    configFailed.value = true;
+    log.warn("加载 GSC 配置状态失败，降级为「状态未知」:", err);
+  }
+}
+
+/**
+ * 并行拉取两端状态。
+ *
+ * 刻意不串行 await：串行会让首屏等待两个 RTT 叠加。两个请求各自 独立 try/catch，
+ * 任一失败都不影响另一个。
+ */
+function loadAll() {
+  return Promise.all([loadStatus(), loadConfig()]);
+}
+
 async function handleConnect() {
+  // 防御：按钮已禁用时不应发起请求（避免用户点到必然失败的链路）
+  if (connectDisabled.value) return;
   connecting.value = true;
   try {
     const res = await gsc.connect();
@@ -129,12 +252,12 @@ async function handleConnect() {
     } else {
       const message = typeof res?.message === 'string' ? res.message : '连接失败，请检查配置'
       ElMessage.error(message)
-      loadStatus()
+      loadAll()
     }
   } catch (err) {
     const detail = err?.response?.data?.detail
     ElMessage.error(typeof detail === 'string' ? detail : 'GSC 连接失败，请检查后端凭证配置')
-    loadStatus()
+    loadAll()
   } finally {
     connecting.value = false;
   }
@@ -153,13 +276,13 @@ async function handleDisconnect() {
   try {
     await gsc.disconnect()
     ElMessage.success('已断开 GSC 连接')
-    loadStatus()
+    loadAll()
   } catch (err) {
     ElMessage.error('断开失败：' + (err?.message || '未知错误'))
   }
 }
 
-onMounted(loadStatus)
+onMounted(loadAll)
 </script>
 
 <style scoped>
@@ -188,5 +311,19 @@ onMounted(loadStatus)
 
 .action-row {
   margin-top: 12px;
+}
+
+.guide-intro {
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  margin: 0 0 8px;
+}
+
+.guide-steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--el-text-color-regular);
 }
 </style>

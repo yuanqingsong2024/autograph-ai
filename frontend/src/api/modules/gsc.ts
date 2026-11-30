@@ -10,6 +10,21 @@ export interface GSCSite {
   permission_level: string;
 }
 
+/**
+ * 后端 GSC 配置就绪状态（GET /gsc/config）
+ *
+ * 只含布尔值：后端不返回宿主机路径、不返回任何 secret。
+ * 前端据此区分「平台未配凭据」与「用户未授权」，不再写死静态提示。
+ */
+export interface GSCBackendConfig {
+  /** OAuth 客户端凭据文件存在且可被解析 */
+  credentials_configured: boolean;
+  /** OAuth state 的 HMAC 密钥已配置 */
+  state_hmac_configured: boolean;
+  /** api_base_url 可解析 */
+  api_base_configured: boolean;
+}
+
 export interface GSCConnectionStatus {
   connected: boolean;
   email?: string | null;
@@ -35,6 +50,14 @@ export const gsc = {
 
   /** 获取 GSC 连接状态 */
   status: () => service.get<GSCConnectionStatus>("/gsc/status"),
+
+  /**
+   * 获取后端 GSC 配置就绪状态（是否需要管理员先配凭据）
+   *
+   * 端点缺失/网络错误时会 reject，调用方必须按「状态未知」降级处理，
+   * 不可当成「凭据未配置」——否则端点一挂用户就永久无法连接。
+   */
+  config: () => service.get<GSCBackendConfig>("/gsc/config"),
 
   /** 列出 GSC 网站 */
   sites: () => service.get<GSCSite[]>("/gsc/sites"),
