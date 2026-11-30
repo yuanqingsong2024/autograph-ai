@@ -4,12 +4,74 @@
 返回 Agent 可用的能力和配置引导。
 """
 import logging
+import os
 import time
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 from ..tool_registry import AgentToolSpec, AgentToolContext, ToolResult
 
 logger = logging.getLogger(__name__)
+
+# GSC 绑定状态判定使用的配置键（user_configs 表中按 user_id 存的属性配置）
+GSC_PROPERTY_CONFIG_KEY = "gsc_property_url"
+
+
+def _read_gsc_property_config(user_id: int) -> Optional[str]:
+    """读取用户的 GSC 属性配置值（未配置返回 None）。
+
+    AUTH-DEFECTS-01 / D-2 · B-1 + B-2：
+    历史实现有两个独立失效点，任一即致死 ——
+      1. `async for db in get_db()` 迭代**同步** generator（`backend/core/database.py`
+         的 `get_db` 是普通 `def` + `yield`）⇒ TypeError；
+      2. 把「裸字符串 + ?」直接交给 SQLAlchemy 2.0 的 `Session.execute`
+         ⇒ ArgumentError（要求 `text()`），且 PG 里裸 `?` 是 JSONB 存在操作符，
+         即便包上 `text()` 也不会被当作绑定参数。
+    现在统一走项目自己的**方言安全路径** `db_manager.execute_query`
+    （内部 `qmark_params.convert_qmarks()`，SQLite/PG 同一份 SQL 语义一致）。
+
+    表名：`user_configs`（复数）—— 这是配置 API 真正读写的那张表
+    （`backend/routers/config_modules/generic.py`）；`user_config`（单数）只由 ORM
+    模型声明创建，运行时无任何写入方，读它恒为空 ⇒ 会把「已绑定」误判成未绑定。
+    """
+    from backend.core.database_config import db_manager
+
+    rows = db_manager.execute_query(
+        "SELECT config_value FROM user_configs "
+        "WHERE user_id = ? AND config_key = ? LIMIT 1",
+        [user_id, GSC_PROPERTY_CONFIG_KEY],
+    )
+    if not rows:
+        return None
+    value = rows[0].get("config_value")
+    if value is None:
+        return None
+    value = str(value).strip()
+    return value or None
+
+
+def _has_gsc_token_file(user_id: int) -> bool:
+    """用户是否已有 GSC OAuth 授权落盘（= 已完成绑定）。
+
+    与 `/api/v1/gsc/status` 的口径一致（`get_gsc_client_safe` 亦以 token 文件存在为准）。
+    路径查询用 `gsc_token_file_path`（纯函数、不建目录）：本检查是**只读**判定，
+    不应因为读状态而产生任何写入（含 mkdir）。
+    """
+    from backend.services.google_search_console import gsc_token_file_path
+
+    return os.path.exists(gsc_token_file_path(user_id))
+
+
+def _is_gsc_bound(user_id: int) -> bool:
+    """判定「GSC 是否已绑定」（AUTH-DEFECTS-01 / D-2 · B-4）。
+
+    两个来源任一成立即视为已绑定：
+      1. `user_configs` 中存在非空的 GSC 属性配置（显式配置过的属性 URL）；
+      2. per-user GSC OAuth token 文件存在（授权完成，权威信号）。
+    只读操作，不写任何用户数据。
+    """
+    if _read_gsc_property_config(user_id):
+        return True
+    return _has_gsc_token_file(user_id)
 
 
 # Agent 能力列表
@@ -121,25 +183,27 @@ async def handle_capabilities_read(
 
         # 检查 GSC
         try:
-            from backend.models.db_models import UserConfig
-            from backend.core.database import get_db
-
-            async for db in get_db():
-                result = await db.execute(
-                    "SELECT config_value FROM user_config WHERE user_id = ? AND config_key = 'gsc_property_url'",
-                    (context.user_id,)
-                )
-                row = result.fetchone()
-                if not row:
-                    missing_configs.append({
-                        "id": "gsc",
-                        "name": "Google Search Console",
-                        "path": "/settings/seo",
-                        "message": "尚未绑定 GSC，无法查询 SEO 数据"
-                    })
-                break
-        except Exception:
-            pass  # 配置检查失败不阻塞
+            if not _is_gsc_bound(context.user_id):
+                missing_configs.append({
+                    "id": "gsc",
+                    "name": "Google Search Console",
+                    "path": "/settings/seo",
+                    "message": "尚未绑定 GSC，无法查询 SEO 数据"
+                })
+        except Exception as exc:
+            # AUTH-DEFECTS-01 / D-2 · B-3：⛔ 不再 `except Exception: pass` 静默吞掉异常。
+            # 只记录**脱敏**上下文（异常类型名）：异常消息可能内嵌 SQL 文本/DSN/凭据，
+            # 一律不写进日志。
+            logger.warning(
+                "GSC 绑定状态检查失败，本次按未绑定处理（异常类型：%s）",
+                type(exc).__name__,
+            )
+            missing_configs.append({
+                "id": "gsc",
+                "name": "Google Search Console",
+                "path": "/settings/seo",
+                "message": "尚未绑定 GSC，无法查询 SEO 数据"
+            })
 
         # 组装响应
         return ToolResult(

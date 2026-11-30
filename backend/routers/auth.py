@@ -31,6 +31,53 @@ SECRET_KEY = settings.jwt_secret_key
 ALGORITHM = settings.jwt_algorithm
 ACCESS_TOKEN_EXPIRE_MINUTES = settings.jwt_access_token_expire_minutes
 
+# =============================================================================
+# 账号启用态判定（AUTH-DEFECTS-01 / D-1 · A-2）
+#
+# 线上 `users.is_active` 是 `varchar(10)`，实际存 **字符串** `'true'` / `'false'`
+# （不是布尔、不是整数）。⛔ 严禁用 Python truthiness 判断：
+#   `'false'` 是**非空字符串** ⇒ 布尔上下文为 True ⇒ 会把禁用账号判成启用。
+#
+# 判据是**白名单**（fail-closed）：只有明确落在「启用态集合」里的取值算启用，
+# 其余一切取值一律按禁用处理。这样既覆盖大小写/空白变体，也对未知取值保守。
+#
+#   启用态集合（判据前先 strip() + lower()）: "true" / "1" / "t" / "yes" / "y" / "on"
+#   显式归入禁用态的取值:
+#     'false' / 'False' / ' FALSE ' / ' false\t' / '0' / '' / '  ' /
+#     'no' / 'n' / 'off' / None（SQL NULL）/ 布尔 False / 整数 0 / 未知取值（如 'unknown'）
+# =============================================================================
+ACTIVE_FLAG_TRUTHY_VALUES = frozenset({"true", "1", "t", "yes", "y", "on"})
+
+# 登录失败统一文案（A-3）：账号不存在 / 密码错误 / 账号被禁用 三者**不可区分**
+LOGIN_FAILED_DETAIL = "用户名或密码错误"
+
+
+def is_active_flag(value: Any) -> bool:
+    """判定 `users.is_active` 取值的「启用」语义（本仓库唯一判据）。
+
+    Args:
+        value: 数据库中取出的原始取值。线上是字符串 'true'/'false'；
+               SQLite 里的布尔列可能以 0/1 或 True/False 返回，故一并兼容。
+
+    Returns:
+        True  —— 取值明确属于启用态集合（见 ACTIVE_FLAG_TRUTHY_VALUES）。
+        False —— 其余一切取值（禁用态集合，见上方注释），含 None / '' / 'false'
+                 / 'False' / '0' / 未知取值 —— fail-closed。
+    """
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)):
+        # 布尔列在部分驱动下以 1/0 返回；其它数字取值不属于启用态集合 ⇒ 禁用
+        return value == 1
+    if isinstance(value, (bytes, bytearray)):
+        value = bytes(value).decode("utf-8", "ignore")
+    if not isinstance(value, str):
+        return False
+    return value.strip().lower() in ACTIVE_FLAG_TRUTHY_VALUES
+
+
 class UserLogin(BaseModel):
     username: str
     password: str
@@ -103,8 +150,9 @@ async def login(user_login: UserLogin):
     """用户登录"""
     try:
         # 查找用户（支持用户名或邮箱登录）
+        # AUTH-DEFECTS-01 / D-1：必须一并取出 is_active（原实现从不读取该列 ⇒ 禁用形同虚设）
         user_query = """
-            SELECT id, username, email, password_hash, is_admin, last_login 
+            SELECT id, username, email, password_hash, is_admin, is_active, last_login 
             FROM users 
             WHERE username = ? OR email = ?
         """
@@ -112,13 +160,19 @@ async def login(user_login: UserLogin):
         
         # 验证用户存在
         if not user_result:
-            raise HTTPException(status_code=401, detail="用户名或密码错误")
+            raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
         
         user = user_result[0]
         
         # 验证密码
         if not verify_password(user_login.password, user["password_hash"]):
-            raise HTTPException(status_code=401, detail="用户名或密码错误")
+            raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
+        
+        # 验证账号启用态（AUTH-DEFECTS-01 / D-1）
+        # 放在密码校验之后、last_login 更新之前：禁用账号不得留下登录副作用。
+        # ⛔ 文案与「账号不存在 / 密码错误」完全一致，不泄露账号是否存在（A-3）。
+        if not is_active_flag(user.get("is_active")):
+            raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
         
         # 更新最后登录时间
         update_query = "UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?"

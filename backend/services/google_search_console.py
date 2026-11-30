@@ -42,13 +42,24 @@ _cached_service = None
 _gsc_client: Optional["GoogleSearchConsoleClient"] = None
 
 
-def resolve_gsc_token_path(user_id: int) -> str:
-    """返回用户专属 GSC token 路径，默认落在仓库外目录。"""
+def gsc_token_file_path(user_id: int) -> str:
+    """返回用户专属 GSC token **文件路径**（纯函数：不建目录、不落盘、不读文件）。
+
+    供「只读判定」类调用方使用（如 Agent 判断 GSC 是否已绑定）——
+    这类调用不应该因为要读一个状态而创建目录（在只读挂载/权限受限环境会抛 OSError）。
+    写入/读取 token 的调用方仍应使用 `resolve_gsc_token_path`（确保父目录存在）。
+    """
     settings = get_settings()
     base_dir = (getattr(settings, "gsc_token_path", "") or "").strip()
     base_dir = os.path.abspath(os.path.expanduser(base_dir or "~/.autograph/gsc_tokens"))
-    os.makedirs(base_dir, exist_ok=True)
     return os.path.join(base_dir, f".gsc_token_{int(user_id)}.json")
+
+
+def resolve_gsc_token_path(user_id: int) -> str:
+    """返回用户专属 GSC token 路径，默认落在仓库外目录（并确保父目录存在）。"""
+    path = gsc_token_file_path(user_id)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
 
 
 # =============================================================================
