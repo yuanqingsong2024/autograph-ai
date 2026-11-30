@@ -101,6 +101,7 @@ class TestAuthRouteIntegration:
                     "email": "demo@example.com",
                     "password_hash": password_hash,
                     "is_admin": "false",
+                    "is_active": "true",
                     "last_login": None,
                 }]
             return []
