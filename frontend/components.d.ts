@@ -107,6 +107,7 @@ declare module 'vue' {
     HotTopicsPanel: typeof import('./src/components/HotTopics/HotTopicsPanel.vue')['default']
     ImageDisplay: typeof import('./src/components/ImageDisplay.vue')['default']
     KeyboardShortcutsShortcutsHelp: typeof import('./src/components/KeyboardShortcuts/ShortcutsHelp.vue')['default']
+    LazyLoadFallback: typeof import('./src/components/LazyLoadFallback.vue')['default']
     LoadingSpinner: typeof import('./src/components/LoadingSpinner.vue')['default']
     MarkdownRenderer: typeof import('./src/components/MarkdownRenderer.vue')['default']
     MediaLibrary: typeof import('./src/components/MediaLibrary.vue')['default']

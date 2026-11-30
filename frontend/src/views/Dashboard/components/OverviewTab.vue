@@ -2,10 +2,7 @@
   <div class="overview-tab">
     <div class="main-content-area">
       <!-- 建议下一步行动 -->
-      <NextActionsPanel
-        class="stagger-enter"
-        style="--stagger-index: 1"
-      />
+      <NextActionsPanel class="stagger-enter" style="--stagger-index: 1" />
 
       <!-- 美化的统计卡片 -->
       <StatsCards
@@ -52,19 +49,25 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("OverviewTab");
-import { ref, computed, defineAsyncComponent } from "vue";
+import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import NextActionsPanel from "@/components/NextActionsPanel.vue";
 import { formatDate } from "@/utils";
+import { defineLazyView } from "@/utils/lazy-view";
 import { useDashboardData } from "../composables/useDashboardData";
 import StatsCards from "../components/StatsCards.vue";
 import ChartsSection from "../components/ChartsSection.vue";
 import RecentActivity from "../components/RecentActivity.vue";
 import { Refresh } from "@element-plus/icons-vue";
 
-// Lazy load heavy components
-const CostMonitor = defineAsyncComponent(
+// 重量级组件懒加载：走统一重试封装（瞬时 chunk 失败自动重试，全失败降级为区块占位，
+// 不会把整个 Dashboard 拖成空白页）
+const CostMonitor = defineLazyView(
   () => import("@/components/CostMonitor.vue"),
+  {
+    variant: "inline",
+    failureTitle: "成本监控模块加载失败",
+  },
 );
 
 const router = useRouter();

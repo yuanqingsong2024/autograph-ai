@@ -8,53 +8,89 @@ import NProgress from "nprogress";
 import "nprogress/nprogress.css";
 import { useUserStore } from "@/stores/user";
 import { createLogger } from "@/utils/logger";
+import { defineLazyView } from "@/utils/lazy-view";
 const log = createLogger("router");
 
 // 路由组件
-const Layout = () => import("@/layout/Layout.vue");
-const Dashboard = () => import("@/views/Dashboard/index.vue");
-const CreationCenter = () => import("@/views/CreationCenter/index.vue");
-const ContentLibrary = () => import("@/views/ContentLibrary/index.vue");
-const Settings = () => import("@/views/Settings/index.vue");
-const Messages = () => import("@/views/Messages.vue");
-const UserProfile = () => import("@/views/UserProfile/index.vue");
+const Layout = defineLazyView(() => import("@/layout/Layout.vue"));
+const Dashboard = defineLazyView(() => import("@/views/Dashboard/index.vue"));
+const CreationCenter = defineLazyView(
+  () => import("@/views/CreationCenter/index.vue"),
+);
+const ContentLibrary = defineLazyView(
+  () => import("@/views/ContentLibrary/index.vue"),
+);
+const Settings = defineLazyView(() => import("@/views/Settings/index.vue"));
+const Messages = defineLazyView(() => import("@/views/Messages.vue"));
+const UserProfile = defineLazyView(
+  () => import("@/views/UserProfile/index.vue"),
+);
 
 // SEO 模块
-const SeoDashboard = () => import("@/views/SEO/Dashboard/index.vue");
-const SeoAnalyze = () => import("@/views/SEO/Analyze.vue");
-const SeoOptimize = () => import("@/views/SEO/Optimize.vue");
-const SeoCompetitors = () => import("@/views/SEO/Competitors.vue");
-const SeoKeywords = () => import("@/views/SEO/Keywords.vue");
-const WebsiteAudit = () => import("@/views/WebsiteAudit/WebsiteAudit.vue");
-const TechnicalSEO = () => import("@/views/TechnicalSEO/TechnicalSEO.vue");
-const GEOSiteAudit = () => import("@/views/GEOSiteAudit/GEOSiteAudit.vue");
+const SeoDashboard = defineLazyView(
+  () => import("@/views/SEO/Dashboard/index.vue"),
+);
+const SeoAnalyze = defineLazyView(() => import("@/views/SEO/Analyze.vue"));
+const SeoOptimize = defineLazyView(() => import("@/views/SEO/Optimize.vue"));
+const SeoCompetitors = defineLazyView(
+  () => import("@/views/SEO/Competitors.vue"),
+);
+const SeoKeywords = defineLazyView(() => import("@/views/SEO/Keywords.vue"));
+const WebsiteAudit = defineLazyView(
+  () => import("@/views/WebsiteAudit/WebsiteAudit.vue"),
+);
+const TechnicalSEO = defineLazyView(
+  () => import("@/views/TechnicalSEO/TechnicalSEO.vue"),
+);
+const GEOSiteAudit = defineLazyView(
+  () => import("@/views/GEOSiteAudit/GEOSiteAudit.vue"),
+);
 
 // GEO 模块
-const GeoDashboard = () => import("@/views/GEO/Dashboard/index.vue");
-const GeoAnalyze = () => import("@/views/GEO/GEOAnalyze.vue");
-const GeoOptimize = () => import("@/views/GEO/GEOOptimize.vue");
-const GeoMonitor = () => import("@/views/GEO/Monitor.vue");
-const GeoBrandTracking = () => import("@/views/GEO/BrandTracking.vue");
-const GeoPromotion = () => import("@/views/GEO/GeoPromotion.vue");
-const GeoChat = () => import("@/views/GEO/GEOChat.vue");
-const GeoCitationTracker = () => import("@/views/GEO/CitationTracker.vue");
-const GeoAIVisibility = () => import("@/views/GEO/AIVisibilityTracker.vue");
-const GeoAIVisibilityResults = () =>
-  import("@/views/GEO/AIVisibilityResults.vue");
-const GeoCitability = () => import("@/views/GEO/GeoCitability.vue");
-const GeoEEATChecklist = () => import("@/views/GEO/EEATChecklist.vue");
-const GeoSchemaGenerator = () => import("@/views/GEO/SchemaGenerator.vue");
-const BrandProfile = () => import("@/views/BrandProfile/index.vue");
+const GeoDashboard = defineLazyView(
+  () => import("@/views/GEO/Dashboard/index.vue"),
+);
+const GeoAnalyze = defineLazyView(() => import("@/views/GEO/GEOAnalyze.vue"));
+const GeoOptimize = defineLazyView(() => import("@/views/GEO/GEOOptimize.vue"));
+const GeoMonitor = defineLazyView(() => import("@/views/GEO/Monitor.vue"));
+const GeoBrandTracking = defineLazyView(
+  () => import("@/views/GEO/BrandTracking.vue"),
+);
+const GeoPromotion = defineLazyView(
+  () => import("@/views/GEO/GeoPromotion.vue"),
+);
+const GeoChat = defineLazyView(() => import("@/views/GEO/GEOChat.vue"));
+const GeoCitationTracker = defineLazyView(
+  () => import("@/views/GEO/CitationTracker.vue"),
+);
+const GeoAIVisibility = defineLazyView(
+  () => import("@/views/GEO/AIVisibilityTracker.vue"),
+);
+const GeoAIVisibilityResults = defineLazyView(
+  () => import("@/views/GEO/AIVisibilityResults.vue"),
+);
+const GeoCitability = defineLazyView(
+  () => import("@/views/GEO/GeoCitability.vue"),
+);
+const GeoEEATChecklist = defineLazyView(
+  () => import("@/views/GEO/EEATChecklist.vue"),
+);
+const GeoSchemaGenerator = defineLazyView(
+  () => import("@/views/GEO/SchemaGenerator.vue"),
+);
+const BrandProfile = defineLazyView(
+  () => import("@/views/BrandProfile/index.vue"),
+);
 
 // 定价页面
-const Pricing = () => import("@/views/Billing/Pricing.vue");
+const Pricing = defineLazyView(() => import("@/views/Billing/Pricing.vue"));
 
 // 工作台
-const Workspace = () => import("@/views/Workspace/index.vue");
+const Workspace = defineLazyView(() => import("@/views/Workspace/index.vue"));
 
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
-const AuthSuccess = () => import("@/views/AuthSuccess.vue");
+const AuthSuccess = defineLazyView(() => import("@/views/AuthSuccess.vue"));
 
 // 独立页面组件已整合到创作中心，这些路由现在作为重定向存在
 
@@ -82,7 +118,7 @@ const routes = [
   {
     path: "/loading",
     name: "Loading",
-    component: () => import("@/views/LoadingPage.vue"),
+    component: defineLazyView(() => import("@/views/LoadingPage.vue")),
     meta: {
       title: "系统加载中",
       requiresAuth: false,
@@ -96,7 +132,7 @@ const routes = [
   {
     path: "/terms",
     name: "Terms",
-    component: () => import("@/views/Legal/TermsView.vue"),
+    component: defineLazyView(() => import("@/views/Legal/TermsView.vue")),
     meta: {
       title: "用户协议",
       requiresAuth: false,
@@ -106,7 +142,7 @@ const routes = [
   {
     path: "/privacy",
     name: "Privacy",
-    component: () => import("@/views/Legal/PrivacyView.vue"),
+    component: defineLazyView(() => import("@/views/Legal/PrivacyView.vue")),
     meta: {
       title: "隐私政策",
       requiresAuth: false,
@@ -216,7 +252,7 @@ const routes = [
       {
         path: "seo/briefs",
         name: "SeoBriefs",
-        component: () => import("@/views/SEO/Briefs.vue"),
+        component: defineLazyView(() => import("@/views/SEO/Briefs.vue")),
         meta: {
           title: "GEO Brief",
           icon: "Document",
@@ -480,7 +516,7 @@ const routes = [
   {
     path: "/:pathMatch(.*)*",
     name: "NotFound",
-    component: () => import("@/views/NotFound.vue"),
+    component: defineLazyView(() => import("@/views/NotFound.vue")),
     meta: {
       title: "页面不存在",
       hideInMenu: true,
