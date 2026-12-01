@@ -247,6 +247,9 @@
       class="future-dialog auth-tokens"
       append-to-body
       :show-close="false"
+      :close-on-click-modal="true"
+      :close-on-press-escape="true"
+      @close="closeRegisterDialog"
     >
       <div class="dialog-content">
         <h3>创建账户</h3>
@@ -406,7 +409,8 @@
           <button
             type="button"
             class="text-btn"
-            @click="registerVisible = false"
+            data-testid="register-cancel"
+            @click="closeRegisterDialog"
           >
             放弃
           </button>
@@ -431,7 +435,7 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Login");
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
@@ -703,11 +707,10 @@ const handleRegister = async () => {
   registerLoading.value = true;
   try {
     await userStore.register(registerForm);
-    // 成功：关闭弹窗 + 在登录页上留成功横幅（明确告知下一步）。
-    registerVisible.value = false;
+    // 成功：走**统一关闭入口**（关闭 + 清空 + 清校验态），
+    // 再在登录页上留成功横幅（明确告知下一步）。
+    closeRegisterDialog();
     registerSuccess.value = "注册成功，请使用新账号登录";
-    // 重置表单，避免下次打开弹窗还留着上一次的输入。
-    resetRegisterForm();
   } catch (err) {
     // 失败：具体原因（store 已优先取后端 message / detail）。
     // 弹窗保持打开、已填内容保留，用户可直接改用户名/邮箱再提交。
@@ -717,7 +720,7 @@ const handleRegister = async () => {
   }
 };
 
-/** 清空注册表单（成功后调用；失败时**不**调用，避免丢失用户已填内容） */
+/** 清空注册表单的字段与协议提示（成功后 / 关闭弹窗时调用；失败时**不**调用，避免丢失已填内容） */
 const resetRegisterForm = () => {
   registerForm.username = "";
   registerForm.email = "";
@@ -725,7 +728,46 @@ const resetRegisterForm = () => {
   registerForm.confirmPassword = "";
   registerForm.agreeTerms = false;
   termsError.value = "";
-  registerFormRef.value?.clearValidate();
+};
+
+/**
+ * 清掉字段下方的红色错误提示（A7）。
+ *
+ * ⚠️ 不能只用 `clearValidate()`：清空字段值本身会触发 el-input 的
+ * `watch(modelValue)` → `formItem.validate("change")`，而这条校验是**异步**的，
+ * 会在我们的 clearValidate 之后才把红字重新写回 ⇒ 红字复现。
+ *
+ * 用 EP 的 `resetFields()`：它把字段重置回 `initialValue`（挂载时的空值）并在
+ * `isResettingField` 守卫下 clearValidate —— 该守卫会让上述异步 change 校验
+ * **提前 return**，彻底消除竞态。`await nextTick()` 保证表单实例仍在（v-show /
+ * destroy-on-close:false 时）。
+ */
+const clearRegisterValidation = async () => {
+  await nextTick();
+  registerFormRef.value?.resetFields();
+};
+
+/**
+ * 注册弹窗的**唯一关闭入口**（A7）。
+ *
+ * 三条关闭路径全部收敛到这里：
+ * 1. 「放弃」按钮 —— `@click="closeRegisterDialog"`；
+ * 2. 点遮罩层 —— EP 默认 `close-on-click-modal=true`，它把 `registerVisible`
+ *    置 false（v-model）后触发 `@close`，这里正是 `@close` 的处理器；
+ * 3. ESC —— 同上（`close-on-press-escape` 默认 true）。
+ *
+ * 为什么挂在 `@close` 而不是只改按钮：用 `v-model` 时 EP 直接改 ref，绕过任何
+ * 我们自己的函数；`@close` 是 EP 对**所有**关闭来源都会发出的唯一信号。
+ *
+ * 刻意**不**在 `showRegister()` 里清空：清空必须发生在「关闭」而非「打开」，
+ * 否则「失败后重开还能看到上次填的内容」这类回归会被掩盖（关闭路径坏了也看不出来）。
+ */
+const closeRegisterDialog = () => {
+  registerVisible.value = false;
+  // 失败横幅属于「上一次提交的结果」，关闭即失效（重开时 showRegister 也会清）。
+  registerError.value = "";
+  resetRegisterForm();
+  clearRegisterValidation();
 };
 </script>
 
