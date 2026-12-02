@@ -1,8 +1,5 @@
 <template>
-  <section
-    v-if="items.length > 0 || loading"
-    class="publishing-history-section"
-  >
+  <section class="publishing-history-section" :aria-label="ariaLabel">
     <div class="section-header">
       <span class="section-title">
         <el-icon><Clock /></el-icon>
@@ -16,12 +13,19 @@
           共 {{ total }} 条
         </el-tag>
       </span>
-      <el-button text type="primary" size="small" @click="$emit('view-all')">
+      <el-button
+        v-if="total > 0"
+        text
+        type="primary"
+        size="small"
+        @click="$emit('view-all')"
+      >
         查看全部
         <el-icon><ArrowRight /></el-icon>
       </el-button>
     </div>
 
+    <!-- 列表区必须始终存在：加载中骨架 / 有数据列表 / 空状态文案，三者之一 -->
     <div class="history-list-compact">
       <template v-if="loading && items.length === 0">
         <SkeletonCard
@@ -31,9 +35,9 @@
           :show-header="false"
         />
       </template>
-      <template v-else>
+      <template v-else-if="items.length > 0">
         <div
-          v-for="record in items"
+          v-for="record in items.slice(0, maxDisplay)"
           :key="record.id"
           class="history-item-compact"
         >
@@ -59,6 +63,10 @@
           <span class="history-time">{{ record.time }}</span>
         </div>
       </template>
+      <!-- 空状态：无数据且非加载中时必须显示文案，不得留白 -->
+      <div v-else class="history-empty" data-testid="history-empty">
+        <span class="history-empty__text">{{ emptyText }}</span>
+      </div>
     </div>
   </section>
 </template>
@@ -72,6 +80,8 @@ defineProps({
   total: { type: Number, default: 0 },
   maxDisplay: { type: Number, default: 5 },
   loading: { type: Boolean, default: false },
+  emptyText: { type: String, default: "暂无发布记录" },
+  ariaLabel: { type: String, default: "最近发布记录" },
   platformName: { type: Function, required: true },
 });
 
@@ -105,6 +115,25 @@ defineEmits(["view-all"]);
   flex-direction: column;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* 空状态：明确文案，替代原来的隐藏留白 */
+.history-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  margin-top: 8px;
+  padding: 16px 12px;
+  border: 1px dashed var(--el-border-color-lighter);
+  border-radius: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.history-empty__text {
+  line-height: 1.5;
 }
 
 .history-item-compact {

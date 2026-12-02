@@ -164,12 +164,14 @@
 
     <!-- 最近发布记录 - 已提取为独立展示组件 -->
     <PublishingHistoryList
-      :items="displayedHistoryItems"
-      :total="historyCount"
-      :max-display="maxHistoryDisplay"
-      :loading="historyLoading"
       :platform-name="getPlatformName"
       @view-all="handleViewAllHistory"
+      :items="historyItems"
+      :total="historyTotal"
+      :max-display="maxHistoryDisplay"
+      :loading="historyLoading"
+      empty-text="暂无发布记录"
+      aria-label="最近发布记录"
     />
 
   </div>
@@ -218,6 +220,7 @@ import api from "@/api";
 import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import PublishingHistoryList from "./PublishingHistoryList.vue";
+import { useHistoryList } from "../composables/useHistoryList";
 
 const emit = defineEmits(["publish-complete"]);
 const router = useRouter();
@@ -243,11 +246,26 @@ const autoSelectedFromGeneration = ref(false);
 const isPublishing = ref(false);
 const publishingStatus = ref([]);
 
-// 历史记录
-const historyCount = ref(0);
-const historyItems = ref([]);
-const historyLoading = ref(false);
-const historyLoaded = ref(false);
+// 历史记录 - 单一数据源：去掉硬编码计数(8)与请求失败时的 mock 兜底，
+// total 与顶部「已发布」统计同源，均取自接口返回值
+const historyList = useHistoryList({
+  fetchList: (params) => api.publishing.getList(params),
+  pageSize: 10,
+  transform: (item) => ({
+    id: item.id,
+    title: item.title || item.content?.substring(0, 30) || "未命名内容",
+    platforms: (item.platforms || []).map((p) => ({
+      name: typeof p === "string" ? p : p.name,
+      success: typeof p === "string" ? true : p.success !== false,
+    })),
+    time: formatTime(item.created_at || item.createdAt || item.publishedAt),
+  }),
+});
+const {
+  items: historyItems,
+  total: historyTotal,
+  loading: historyLoading,
+} = historyList;
 
 // 计算属性
 const canPublish = computed(() => {
@@ -256,11 +274,6 @@ const canPublish = computed(() => {
 
 const successCount = computed(() => {
   return publishingStatus.value.filter((s) => s.status === "success").length;
-});
-
-// 显示的历史记录（最多5条）- 需求 2.3
-const displayedHistoryItems = computed(() => {
-  return historyItems.value.slice(0, maxHistoryDisplay);
 });
 
 /**
@@ -550,7 +563,7 @@ const addToHistory = () => {
   const selectedContent = availableContents.value.find(
     (c) => c.id === form.value.contentId,
   );
-  const historyItem = {
+  historyList.prependItem({
     id: Date.now(),
     title: selectedContent?.title || "未命名内容",
     platforms: publishingStatus.value.map((s) => ({
@@ -558,80 +571,23 @@ const addToHistory = () => {
       success: s.status === "success",
     })),
     time: "刚刚",
-  };
-  historyItems.value.unshift(historyItem);
-  historyCount.value++;
+  });
 };
 
 /**
- * 加载历史记录 - 懒加载 - 需求 8.5
+ * 加载历史记录 - 单一数据源 - 需求 8.5
+ * 委托给 useHistoryList：去掉 mock 兜底与硬编码计数，失败时由组件渲染空状态
  */
 const loadHistory = async () => {
-  if (historyLoaded.value) return;
-
-  historyLoading.value = true;
-  try {
-    const response = await api.publishing.getList({
-      page: 1,
-      size: 10,
+  await historyList.load();
+  // 列表项 Stagger 渐入动画
+  nextTick(() => {
+    applyStaggerAnimation('.publishing-tab .history-item-compact', {
+      type: 'fade',
+      delay: 0.04,
+      maxItems: 5,
     });
-
-    const items =
-      response?.items || response?.data?.items || response?.data || [];
-    historyItems.value = items.map((item) => ({
-      id: item.id,
-      title: item.title || item.content?.substring(0, 30) || "未命名内容",
-      platforms: (item.platforms || []).map((p) => ({
-        name: typeof p === "string" ? p : p.name,
-        success: typeof p === "string" ? true : p.success !== false,
-      })),
-      time: formatTime(item.created_at || item.createdAt || item.publishedAt),
-    }));
-
-    historyCount.value =
-      response?.total || response?.data?.total || items.length;
-    historyLoaded.value = true;
-  } catch (error) {
-    log.error("加载历史记录失败:", error);
-    // 使用模拟数据
-    historyItems.value = [
-      {
-        id: 1,
-        title: "人工智能发展趋势",
-        platforms: [
-          { name: "weibo", success: true },
-                  ],
-        time: "今天 16:00",
-      },
-      {
-        id: 2,
-        title: "科技产品评测",
-        platforms: [
-          { name: "douyin", success: true },
-          { name: "weibo", success: false },
-        ],
-        time: "今天 12:30",
-      },
-      {
-        id: 3,
-        title: "新品发布推文",
-        platforms: [{ name: "wechat", success: true }],
-        time: "昨天 18:00",
-      },
-    ];
-    historyCount.value = 8;
-    historyLoaded.value = true;
-  } finally {
-    historyLoading.value = false;
-    // 列表项 Stagger 渐入动画
-    nextTick(() => {
-      applyStaggerAnimation('.publishing-tab .history-item-compact', {
-        type: 'fade',
-        delay: 0.04,
-        maxItems: 5,
-      });
-    });
-  }
+  });
 };
 
 /**
@@ -709,9 +665,6 @@ onMounted(() => {
     form.value = { ...form.value, ...savedState.form };
   }
 
-  // 初始化历史计数
-  historyCount.value = 8; // 默认值，实际从API获取
-
   // 注册主要操作回调 (需求 4.5)
   workflowStore.registerPrimaryAction("publishing", handlePublish);
 
@@ -730,6 +683,9 @@ onMounted(() => {
 
 // 组件卸载时保存状态
 onUnmounted(() => {
+  // 阻止竞态：卸载后旧请求回来不再写入历史列表
+  historyList.dispose();
+
   workflowStore.updatePublishingState({
     form: { ...form.value },
   });
