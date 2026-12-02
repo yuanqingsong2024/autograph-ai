@@ -248,10 +248,12 @@
 
     <!-- 最近生成结果 - 已提取为独立展示组件 -->
     <AIGenerationHistoryList
-      :items="displayedHistoryItems"
-      :total="historyCount"
+      :items="historyItems"
+      :total="historyTotal"
       :max-display="maxHistoryDisplay"
       :loading="historyLoading"
+      empty-text="暂无生成记录"
+      aria-label="最近生成记录"
       :has-current-result="Boolean(currentResult)"
       :content-type-label="getContentTypeLabel"
       :content-type-tag-type="getContentTypeTagType"
@@ -311,6 +313,7 @@ import { useRipple } from "@/composables/useRipple";
 import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import AIGenerationHistoryList from "./AIGenerationHistoryList.vue";
 import MarketingGenerationPanel from "./MarketingGenerationPanel.vue";
+import { useHistoryList } from "../composables/useHistoryList";
 
 // F3: 发布前检查清单（懒加载）
 const PostGenerateChecklist = defineAsyncComponent(() =>
@@ -361,11 +364,26 @@ const generateProgress = ref(0);
 const generateProgressText = ref("");
 const currentResult = ref(null);
 
-// 历史记录
-const historyCount = ref(0);
-const historyItems = ref([]);
-const historyLoading = ref(false);
-const historyLoaded = ref(false);
+// 历史记录 - 单一数据源：去掉硬编码计数(12)与请求失败时的 mock 兜底，
+// total 与顶部「已生成」统计同源，均取自接口返回值
+const historyList = useHistoryList({
+  fetchList: (params) => api.aiGeneration.getList(params),
+  pageSize: 10,
+  transform: (item) => ({
+    id: item.id,
+    type: item.content_type || item.contentType || "article",
+    preview: item.title || item.content?.substring(0, 50) || "未命名内容",
+    content: item.content,
+    wordCount: item.word_count || item.wordCount || 0,
+    time: formatTime(item.created_at || item.createdAt),
+  }),
+});
+// 历史记录项引用（供 handleSelectHistory 等使用）
+const {
+  items: historyItems,
+  total: historyTotal,
+  loading: historyLoading,
+} = historyList;
 
 // 工作流引导状态 - 需求 8.2
 const showNextStepGuide = ref(false);
@@ -373,11 +391,6 @@ const showNextStepGuide = ref(false);
 // 计算属性
 const canGenerate = computed(() => {
   return form.value.dataSource.length > 0 && form.value.contentType;
-});
-
-// 显示的历史记录（最多5条）- 需求 2.3
-const displayedHistoryItems = computed(() => {
-  return historyItems.value.slice(0, maxHistoryDisplay);
 });
 
 /**
@@ -710,15 +723,13 @@ const generateMockContent = () => {
  * 添加到历史记录
  */
 const addToHistory = (result) => {
-  const historyItem = {
+  historyList.prependItem({
     id: result.id,
     type: result.type,
     preview: result.title || result.content?.substring(0, 50) + "...",
     wordCount: result.wordCount,
     time: "刚刚",
-  };
-  historyItems.value.unshift(historyItem);
-  historyCount.value++;
+  });
 };
 
 /**
@@ -803,71 +814,19 @@ const handleSelectHistory = (record) => {
 };
 
 /**
- * 加载历史记录 - 懒加载 - 需求 7.5
+ * 加载历史记录 - 单一数据源 - 需求 7.5
+ * 委托给 useHistoryList：去掉 mock 兜底与硬编码计数，失败时由组件渲染空状态
  */
 const loadHistory = async () => {
-  if (historyLoaded.value) return;
-
-  historyLoading.value = true;
-  try {
-    const response = await api.aiGeneration.getList({
-      page: 1,
-      size: 10,
+  await historyList.load();
+  // 列表项 Stagger 渐入动画
+  nextTick(() => {
+    applyStaggerAnimation('.ai-generation-tab .history-item-compact', {
+      type: 'fade',
+      delay: 0.04,
+      maxItems: 5,
     });
-
-    const items =
-      response?.items || response?.data?.items || response?.data || [];
-    historyItems.value = items.map((item) => ({
-      id: item.id,
-      type: item.content_type || item.contentType || "article",
-      preview: item.title || item.content?.substring(0, 50) || "未命名内容",
-      content: item.content,
-      wordCount: item.word_count || item.wordCount || 0,
-      time: formatTime(item.created_at || item.createdAt),
-    }));
-
-    historyCount.value =
-      response?.total || response?.data?.total || items.length;
-    historyLoaded.value = true;
-  } catch (error) {
-    log.error("加载历史记录失败:", error);
-    // 使用模拟数据
-    historyItems.value = [
-      {
-        id: 1,
-        type: "article",
-        preview: "人工智能发展趋势分析...",
-        wordCount: 1250,
-        time: "今天 15:30",
-      },
-      {
-        id: 2,
-        type: "video",
-        preview: "科技产品评测脚本...",
-        wordCount: 580,
-        time: "今天 11:20",
-      },
-      {
-        id: 3,
-        type: "social",
-        preview: "新品发布推文...",
-        wordCount: 320,
-        time: "昨天 18:00",
-      },
-    ];
-    historyCount.value = 12;
-    historyLoaded.value = true;
-  } finally {
-    historyLoading.value = false;
-    // 列表项 Stagger 渐入动画
-    nextTick(() => {
-      applyStaggerAnimation('.ai-generation-tab .history-item-compact', {
-        type: 'fade',
-        delay: 0.04,
-        maxItems: 5,
-      });
-    });
-  }
+  });
 };
 
 /**
@@ -958,9 +917,6 @@ onMounted(() => {
     currentResult.value = savedState.currentResult;
   }
 
-  // 初始化历史计数
-  historyCount.value = 12; // 默认值，实际从API获取
-
   // 注册主要操作回调 (需求 4.5)
   workflowStore.registerPrimaryAction("generation", handleGenerate);
 
@@ -979,6 +935,9 @@ onMounted(() => {
 
 // 组件卸载时保存状态
 onUnmounted(() => {
+  // 阻止竞态：卸载后旧请求回来不再写入历史列表
+  historyList.dispose();
+
   workflowStore.updateGenerationState({
     form: { ...form.value },
     currentResult: currentResult.value,
