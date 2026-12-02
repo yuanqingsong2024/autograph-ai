@@ -53,7 +53,7 @@ import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import NextActionsPanel from "@/components/NextActionsPanel.vue";
 import { formatDate } from "@/utils";
-import { defineLazyView } from "@/utils/lazy-view";
+import { defineLazyComponent } from "@/utils/lazy-view";
 import { useDashboardData } from "../composables/useDashboardData";
 import StatsCards from "../components/StatsCards.vue";
 import ChartsSection from "../components/ChartsSection.vue";
@@ -62,7 +62,9 @@ import { Refresh } from "@element-plus/icons-vue";
 
 // 重量级组件懒加载：走统一重试封装（瞬时 chunk 失败自动重试，全失败降级为区块占位，
 // 不会把整个 Dashboard 拖成空白页）
-const CostMonitor = defineLazyView(
+// ⚠️ 模板内联必须用 defineLazyComponent（返回真正的异步组件）；
+// 若误用 defineLazyView（返回异步 loader 函数），会把 Promise 渲染成 `[object Promise]`。
+const CostMonitor = defineLazyComponent(
   () => import("@/components/CostMonitor.vue"),
   {
     variant: "inline",

@@ -17,6 +17,7 @@
  *   - 非 chunk 类异常（组件初始化等真实缺陷）原样抛出，不掩盖。
  */
 import {
+  defineAsyncComponent,
   defineComponent,
   h,
   ref,
@@ -128,43 +129,101 @@ function createRecoverableFallback<T>(
 }
 
 /**
- * 创建带「重试 + 降级 UI」的懒加载 loader。
+ * 解析「重试后的组件」：
+ *
+ * 成功 ⇒ 返回真实组件；
+ * chunk 加载类错误全部失败 ⇒ 返回自愈降级组件（不抛错）；
+ * 其它异常 ⇒ 原样抛出，交由调用方 / app.config.errorHandler 处理（不掩盖真实缺陷）。
+ *
+ * defineLazyView（路由级）与 defineLazyComponent（模板内联级）共用本逻辑，
+ * 保证两条路径的重试次数、降级 UI、日志口径完全一致。
+ */
+async function resolveLazyComponent<T>(
+  loader: () => Promise<T>,
+  options: LazyViewOptions,
+): Promise<Component> {
+  // 记录首轮自动重试实际发生了几次，降级组件要原样展示给用户
+  let attempted = 0;
+  const tracked: LazyViewOptions = {
+    ...options,
+    onRetry: (info) => {
+      attempted = info.attempt;
+      options.onRetry?.(info);
+    },
+  };
+
+  try {
+    const component = toComponent(await retryDynamicImport(loader, tracked));
+    if (component) {
+      return component;
+    }
+    // loader 返回了非组件值：按失败处理，走降级 UI（不静默白屏）
+    log.error("懒加载模块未导出可用组件，改用降级 UI");
+  } catch (error) {
+    if (!isChunkLoadError(error)) throw error;
+    // 只在所有自动重试都失败后才会到这里；不再抛给上层，
+    // 让「一次网络抖动」停在应用内的降级 UI，而不是 index.html 的整页兜底块。
+    log.error("页面资源加载失败，改用降级 UI", error);
+  }
+  return createRecoverableFallback(loader, tracked, attempted);
+}
+
+/**
+ * 创建带「重试 + 降级 UI」的懒加载 loader（**仅供路由表 `component` 使用**）。
  *
  *   const Dashboard = defineLazyView(() => import("@/views/Dashboard/index.vue"));
  *   // 路由表里：component: Dashboard   ← 与 () => import(...) 同形
  *
+ * ⚠️ 返回值是**异步 loader 函数**（vue-router 期望的形态），**不是组件对象**，
+ * 不要把它放进模板 `<Xxx />` —— 那会把 Promise 渲染成字符串 `[object Promise]`。
+ * 模板内联懒加载请改用 {@link defineLazyComponent}。
+ *
  * 成功 ⇒ `{ default: 真实组件 }`；
  * chunk 加载类错误全部失败 ⇒ `{ default: 自愈降级组件 }`（不抛错）；
- * 其它异常 ⇒ 原样抛出，交由 app.config.errorHandler 处理（不掩盖真实缺陷）。
+ * 其它异常 ⇒ 原样抛出。
  */
 export function defineLazyView<T>(
   loader: () => Promise<T>,
   options: LazyViewOptions = {},
 ): () => Promise<{ default: Component }> {
   return async (): Promise<{ default: Component }> => {
-    // 记录首轮自动重试实际发生了几次，降级组件要原样展示给用户
-    let attempted = 0;
-    const tracked: LazyViewOptions = {
-      ...options,
-      onRetry: (info) => {
-        attempted = info.attempt;
-        options.onRetry?.(info);
-      },
-    };
-
-    try {
-      const component = toComponent(await retryDynamicImport(loader, tracked));
-      if (component) {
-        return { default: component };
-      }
-      // loader 返回了非组件值：按失败处理，走降级 UI（不静默白屏）
-      log.error("懒加载模块未导出可用组件，改用降级 UI");
-    } catch (error) {
-      if (!isChunkLoadError(error)) throw error;
-      // 只在所有自动重试都失败后才会到这里；不再抛给上层，
-      // 让「一次网络抖动」停在应用内的降级 UI，而不是 index.html 的整页兜底块。
-      log.error("页面资源加载失败，改用降级 UI", error);
-    }
-    return { default: createRecoverableFallback(loader, tracked, attempted) };
+    return { default: await resolveLazyComponent(loader, options) };
   };
+}
+
+/**
+ * 创建「页面内联」的懒加载异步组件（模板里 `<Xxx />` 直接用）。
+ *
+ *   const CostMonitor = defineLazyComponent(() => import("@/components/CostMonitor.vue"), {
+ *     variant: "inline",
+ *     failureTitle: "成本监控模块加载失败",
+ *   });
+ *
+ * 与 {@link defineLazyView} 的关键差别：本函数返回的是**真正的异步组件**，
+ * Vue 会正确挂起 / 渲染，绝不会把 Promise 渲染成 `[object Promise]`。
+ * chunk 加载失败同样回落到「可原地重新加载」的内联降级卡；非 chunk 类
+ * 真实缺陷交给 errorComponent 兜底，避免整页区块拖成空白。
+ */
+export function defineLazyComponent<T>(
+  loader: () => Promise<T>,
+  options: LazyViewOptions = {},
+): Component {
+  return defineAsyncComponent({
+    loader: async (): Promise<Component> => {
+      try {
+        return await resolveLazyComponent(loader, options);
+      } catch (error) {
+        // 内联区块不整页报错：非 chunk 类真实缺陷也交给降级卡呈现，并保留日志。
+        log.error("内联懒加载组件初始化失败，改用降级 UI", error);
+        return LazyLoadFallback as Component;
+      }
+    },
+    // 非网络类真实缺陷（组件初始化异常等）的兜底呈现层：一个最小函数组件
+    errorComponent: () =>
+      h(LazyLoadFallback, {
+        variant: options.variant ?? "inline",
+        title: options.failureTitle,
+      }),
+    delay: 200,
+  });
 }
