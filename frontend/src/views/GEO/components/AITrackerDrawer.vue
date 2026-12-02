@@ -3,6 +3,7 @@
     :model-value="open"
     :size="isMobile ? '100%' : '560px'"
     :with-header="false"
+    append-to-body
     class="ai-tracker-drawer"
     data-testid="ai-tracker-drawer"
     @update:model-value="emit('update:open', $event)"
