@@ -17,6 +17,10 @@ const Dashboard = defineLazyView(() => import("@/views/Dashboard/index.vue"));
 const CreationCenter = defineLazyView(
   () => import("@/views/CreationCenter/index.vue"),
 );
+// 数据采集完整页面（创作中心「数据采集 · 高级」入口目标页）
+const DataCollection = defineLazyView(
+  () => import("@/views/DataCollection/index.vue"),
+);
 const ContentLibrary = defineLazyView(
   () => import("@/views/ContentLibrary/index.vue"),
 );
@@ -436,6 +440,18 @@ const routes = [
         meta: {
           title: "定价套餐",
           icon: "Tickets",
+        },
+      },
+      // 数据采集完整页面 - 创作中心「数据采集 · 高级」按钮的目标页
+      // 必须注册为真实组件（不能是 redirect 壳），否则点击后无法进入可用页面
+      {
+        path: "data-collection",
+        name: "DataCollection",
+        component: DataCollection,
+        meta: {
+          title: "数据采集",
+          icon: "Collection",
+          hideInMenu: true,
         },
       },
       // 独立页面路由（提供完整功能，支持直接访问）

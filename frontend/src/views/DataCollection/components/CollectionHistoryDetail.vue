@@ -351,7 +351,7 @@
 <script setup>
 import { computed } from "vue";
 import { ElMessage } from "element-plus";
-import { globalPlatforms } from "@/config/platforms";
+import { availablePlatforms } from "@/config/platforms";
 
 const props = defineProps({
   visible: {
@@ -377,12 +377,12 @@ const detailTitle = computed(() => {
 
 // 平台标签
 function getPlatformLabel(platform) {
-  const p = globalPlatforms.find((p) => p.value === platform);
+  const p = availablePlatforms.find((p) => p.value === platform);
   return p ? p.label : platform || "未知";
 }
 
 function getPlatformTagType(platform) {
-  const p = globalPlatforms.find((p) => p.value === platform);
+  const p = availablePlatforms.find((p) => p.value === platform);
   return p ? p.badgeType : "info";
 }
 
