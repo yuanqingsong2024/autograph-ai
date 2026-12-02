@@ -254,7 +254,8 @@ const loadSettingsFromStorage = () => {
  */
 const handleGoToFullSettings = () => {
   // 导航到系统设置页面的数据采集配置区域
-  router.push("/settings?tab=data-collection");
+  // tab 必须用 Settings 页识别的键（data-collection-api），否则落不到对应设置区
+  router.push("/settings?tab=data-collection-api");
 
   // 关闭面板
   emit("close-panel");

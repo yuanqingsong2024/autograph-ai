@@ -8,8 +8,14 @@
  * 用例必须转红。用「解析路径 + 变异对照」双层断言，不依赖组件渲染/网络。
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 // 直接使用真实 router 实例：守卫只在真实导航时才跑，resolve 是纯静态匹配，安全。
 import router from "@/router";
+
+/** 读取 frontend 下的源码文件（vitest cwd = frontend） */
+const readSource = (relPath: string) =>
+  readFileSync(resolve(process.cwd(), relPath), "utf8");
 
 /* ==================================================================== */
 describe("W1 · /data-collection 路由已注册（点击「数据采集」不再 404）", () => {
@@ -56,5 +62,14 @@ describe("W1 · /data-collection 路由已注册（点击「数据采集」不�
     // 关键防线：若有人改回当年的 redirect 壳，这里会转红
     expect(rec.redirect).toBeUndefined();
     expect(rec.components?.default).toBeDefined();
+  });
+
+  it("浮动工具栏「前往完整设置」用 Settings 页识别的 tab 键（否则落不到数据采集设置区）", () => {
+    // Settings/index.vue 的 tabMenuMap 只认 api-config / data-collection-api
+    const src = readSource(
+      "src/views/DataCollection/components/FloatingToolbar/SettingsPanel.vue",
+    );
+    expect(src).toContain("/settings?tab=data-collection-api");
+    expect(src).not.toContain("/settings?tab=data-collection\"");
   });
 });
