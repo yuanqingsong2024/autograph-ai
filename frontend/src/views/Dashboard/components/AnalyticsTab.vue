@@ -3,17 +3,18 @@
     <!-- 顶部操作栏 -->
     <div class="tab-actions">
       <el-radio-group
-        v-model="period"
+        :model-value="trendPeriod"
         size="small"
         class="theme-radio-group"
-        @change="fetchData"
+        @change="handlePeriodChange"
       >
         <el-radio-button label="7d">近7天</el-radio-button>
         <el-radio-button label="30d">近30天</el-radio-button>
+        <el-radio-button label="90d">近90天</el-radio-button>
       </el-radio-group>
     </div>
 
-    <!-- 核心指标卡片 -->
+    <!-- 核心指标卡片：与「概览」页签读同一份快照 ⇒ 同一时刻不可能出现两套数字 -->
     <div class="stats-grid">
       <div class="analytics-stat-card modern-card">
         <div
@@ -32,10 +33,10 @@
           </div>
           <h3 class="card-title">总生成内容</h3>
           <div class="stats-value">
-            <span class="number">{{ stats.basic?.total_content || 0 }}</span>
+            <span class="number">{{ stats.totalGeneratedContent || 0 }}</span>
             <span class="unit">篇</span>
           </div>
-          <div class="stats-detail">较上周趋势分析</div>
+          <div class="stats-detail">来源：AI 生成记录总数</div>
         </div>
       </div>
 
@@ -49,12 +50,12 @@
           <h3 class="card-title">总字数</h3>
           <div class="stats-value">
             <span class="number">{{
-              (stats.basic?.total_words || 0).toLocaleString()
+              (stats.totalGeneratedWords || 0).toLocaleString()
             }}</span>
             <span class="unit">字</span>
           </div>
           <div class="stats-detail">
-            平均每篇 {{ stats.basic?.avg_words || 0 }} 字
+            成功率: {{ (stats.successRate || 0).toFixed(1) }}%
           </div>
         </div>
       </div>
@@ -76,25 +77,19 @@
           </div>
           <h3 class="card-title">内容发布</h3>
           <div class="stats-value">
-            <span class="number">{{ stats.basic?.published_count || 0 }}</span>
+            <span class="number">{{ stats.totalPublishedContent || 0 }}</span>
             <span class="unit">次发布</span>
           </div>
           <div class="stats-detail">
-            成功率:
-            {{
-              calculateSuccessRate(
-                stats.basic?.published_count,
-                stats.basic?.total_content,
-              )
-            }}%
+            成功率: {{ (stats.publishSuccessRate || 0).toFixed(1) }}%
           </div>
         </div>
       </div>
 
-      <div class="analytics-stat-card modern-card">
-        <div class="trend-badge trend-up">
+      <div class="analytics-stat-card modern-card" data-testid="analytics-status-card">
+        <div class="trend-badge" :class="statusBadgeClass">
           <el-icon><CircleCheck /></el-icon>
-          正常
+          {{ statusBadgeText }}
         </div>
         <div class="card-body">
           <div class="icon-wrapper">
@@ -107,13 +102,15 @@
               <el-icon><Setting /></el-icon>
             </div>
           </div>
-          <h3 class="card-title">系统状态</h3>
+          <h3 class="card-title">整体成功率</h3>
           <div class="stats-value">
-            <span class="number">98.5</span>
+            <span class="number">{{
+              (stats.successRate || 0).toFixed(1)
+            }}</span>
             <span class="unit">%</span>
           </div>
-          <div class="stats-detail">
-            活跃: {{ stats.activePlatforms || 4 }} 个平台
+          <div class="stats-detail" data-testid="analytics-active-platforms">
+            活跃: {{ stats.activePlatforms || 0 }} 个平台
           </div>
         </div>
       </div>
@@ -121,7 +118,7 @@
 
     <!-- 图表区域 -->
     <div class="charts-grid">
-      <!-- 趋势图 -->
+      <!-- 发布趋势 -->
       <el-card shadow="hover" class="chart-card wide modern-card">
         <template #header>
           <div class="unified-card-header gradient-info compact">
@@ -131,8 +128,13 @@
             </h3>
           </div>
         </template>
-        <div class="chart-container">
-          <v-chart class="chart" :option="trendOption" autoresize />
+        <div class="chart-container" data-testid="analytics-trend-container">
+          <div v-if="publishTrendEmpty" class="chart-empty-state" data-testid="analytics-trend-empty">
+            <el-icon><TrendCharts /></el-icon>
+            <p>暂无发布趋势数据</p>
+            <span>近 {{ periodLabel }}没有内容发布记录，发布后会显示每日发布量</span>
+          </div>
+          <v-chart v-else class="chart" :option="trendOption" autoresize />
         </div>
       </el-card>
 
@@ -146,8 +148,13 @@
             </h3>
           </div>
         </template>
-        <div class="chart-container">
-          <v-chart class="chart" :option="platformOption" autoresize />
+        <div class="chart-container" data-testid="analytics-platform-container">
+          <div v-if="platformDistribution.length === 0" class="chart-empty-state" data-testid="analytics-platform-empty">
+            <el-icon><PieChart /></el-icon>
+            <p>暂无平台占比数据</p>
+            <span>还没有任何发布记录，发布后这里会显示各平台占比</span>
+          </div>
+          <v-chart v-else class="chart" :option="platformOption" autoresize />
         </div>
       </el-card>
 
@@ -161,8 +168,13 @@
             </h3>
           </div>
         </template>
-        <div class="chart-container">
-          <v-chart class="chart" :option="qualityOption" autoresize />
+        <div class="chart-container" data-testid="analytics-quality-container">
+          <div v-if="qualityEmpty" class="chart-empty-state" data-testid="analytics-quality-empty">
+            <el-icon><Histogram /></el-icon>
+            <p>暂无质量分布数据</p>
+            <span>还没有带质量评分的生成内容</span>
+          </div>
+          <v-chart v-else class="chart" :option="qualityOption" autoresize />
         </div>
       </el-card>
     </div>
@@ -170,9 +182,16 @@
 </template>
 
 <script setup>
-import { createLogger } from "@/utils/logger";
-const log = createLogger("AnalyticsTab");
-import { ref, onMounted, computed, watch } from "vue";
+/**
+ * AnalyticsTab - 「深入分析」页签
+ *
+ * W3 口径统一：本组件**不再自己发请求**，全部数据来自 useDashboardData 单例
+ * （与「概览」页签同一份快照）。改动前这里自己直连 HTTP 拉取 `/statistics/growth-stats`
+ * —— 而后端该接口返回的是硬编码示例（12.5/8.3/15.7 + 2024-01 假日期序列），
+ * 并且把「系统状态成功率」「活跃平台数」写死成常量在模板里，与概览卡片的
+ * 真实 0.0% / 0 平台直接矛盾。
+ */
+import { computed } from "vue";
 import {
   TrendCharts,
   PieChart,
@@ -183,8 +202,6 @@ import {
   Setting,
   CircleCheck,
 } from "@element-plus/icons-vue";
-import axios from "axios";
-import { apiConfig } from "@/config/api";
 
 // ECharts
 import { use, graphic } from "echarts/core";
@@ -197,6 +214,7 @@ import {
   TitleComponent,
 } from "echarts/components";
 import VChart from "vue-echarts";
+import { useDashboardData } from "../composables/useDashboardData";
 
 use([
   CanvasRenderer,
@@ -209,72 +227,88 @@ use([
   TitleComponent,
 ]);
 
-const props = defineProps({
-  active: Boolean,
+const {
+  stats,
+  trend,
+  trendPeriod,
+  platformDistribution,
+  qualityDistribution,
+  setPeriod,
+} = useDashboardData();
+
+/** 平台饼图配色（仅决定颜色，不决定数据） */
+const PLATFORM_COLORS = [
+  "#ff6b6b",
+  "#4ecdc4",
+  "#45b7d1",
+  "#f093fb",
+  "#96ceb4",
+  "#fad961",
+];
+
+const PERIOD_LABEL = { "7d": "7 天", "30d": "30 天", "90d": "90 天" };
+
+const periodLabel = computed(() => PERIOD_LABEL[trendPeriod.value] || "7 天");
+
+/** 增长率来自同一份快照的 stats（真实 SQL 计算；新账号周新增为 0 ⇒ 显示 0） */
+const growth = computed(() => ({
+  contentGrowth: stats.contentGrowth || 0,
+  publishedGrowth: stats.publishGrowth || 0,
+}));
+
+/** 整体成功率的徽章：与数值同源，不再写死「正常」 */
+const statusBadgeText = computed(() => {
+  const rate = stats.successRate || 0;
+  if (rate <= 0) return "无数据";
+  return rate >= 95 ? "良好" : rate >= 80 ? "一般" : "偏低";
 });
 
-const period = ref("7d");
-const stats = ref({});
-const growth = ref({});
-const loading = ref(false);
+const statusBadgeClass = computed(() => {
+  const rate = stats.successRate || 0;
+  if (rate <= 0) return "trend-neutral";
+  return rate >= 95 ? "trend-up" : "trend-down";
+});
 
-const fetchData = async () => {
-  loading.value = true;
-  try {
-    const [contentRes, growthRes] = await Promise.all([
-      axios.get(apiConfig.statistics.content, {
-        params: { period: period.value },
-      }),
-      axios.get(apiConfig.statistics.growth),
-    ]);
+/** 空态判定：序列全 0 时不画空图 */
+const publishTrendEmpty = computed(
+  () => (trend.value?.totals?.publishing || 0) === 0,
+);
 
-    if (
-      contentRes.data.code === 200 ||
-      contentRes.data.status === "success" ||
-      contentRes.data.success
-    ) {
-      stats.value = contentRes.data.data;
-    }
-    if (growthRes.data.code === 200) {
-      growth.value = growthRes.data.data;
-    }
-  } catch (error) {
-    log.error("Failed to fetch statistics:", error);
-  } finally {
-    loading.value = false;
-  }
-};
+const qualityEmpty = computed(() => {
+  const q = qualityDistribution;
+  return (q.high || 0) + (q.medium || 0) + (q.low || 0) === 0;
+});
 
-const calculateSuccessRate = (published, total) => {
-  if (!total) return 0;
-  return Math.round((published / total) * 100);
-};
-
-// Chart Options
+/** 发布趋势图配置：X 轴与曲线同源（同一个 trend.dates / trend.publishing） */
 const trendOption = computed(() => {
-  const trendData = stats.value.trend || [];
+  const dates = trend.value?.dates || [];
+  const publishing = trend.value?.publishing || [];
   const isDark = document.documentElement.classList.contains("dark");
   const textColor = isDark ? "#e2e8f0" : "#333";
 
   return {
     tooltip: { trigger: "axis" },
-    grid: { left: "3%", right: "4%", bottom: "3%" },
+    grid: { left: "3%", right: "4%", bottom: "3%", containLabel: true },
     xAxis: {
       type: "category",
       boundaryGap: false,
-      data: trendData.map((item) => item.date),
+      data: dates.map((date) => {
+        const [, month, day] = String(date).split("-");
+        return month && day ? `${Number(month)}/${Number(day)}` : String(date);
+      }),
       axisLabel: { color: textColor },
     },
     yAxis: {
       type: "value",
+      minInterval: 1,
       axisLabel: { color: textColor },
       splitLine: { show: true, lineStyle: { opacity: 0.1 } },
     },
     series: [
       {
-        name: "生成量",
+        name: "发布量",
         type: "line",
-        data: trendData.map((item) => item.count),
+        data: publishing,
         smooth: true,
         showSymbol: false,
         symbolSize: 8,
@@ -295,32 +329,18 @@ const trendOption = computed(() => {
           },
         },
       },
-      {
-        name: "字数(百)",
-        type: "line",
-        data: trendData.map((item) => Math.round(item.words / 100)),
-        smooth: true,
-        showSymbol: false, // 保持风格一致
-        symbolSize: 8,
-        lineStyle: { width: 3, color: "#43e97b" },
-        itemStyle: { color: "#43e97b" },
-        areaStyle: {
-          opacity: 0.8,
-          color: new graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: "rgba(67, 233, 123, 0.4)" },
-            { offset: 1, color: "rgba(67, 233, 123, 0.05)" },
-          ]),
-        },
-      },
     ],
   };
 });
 
+/** 平台占比图：与「平台分布」饼图同一个数组 ⇒ 两处占比必然一致 */
 const platformOption = computed(() => {
-  const platformData = stats.value.by_platform || {};
-  const data = Object.keys(platformData).map((key) => ({
-    value: platformData[key],
-    name: key,
+  const data = platformDistribution.value.map((item, index) => ({
+    value: item.value,
+    name: item.name,
+    itemStyle: {
+      color: PLATFORM_COLORS[index % PLATFORM_COLORS.length],
+    },
   }));
   const isDark = document.documentElement.classList.contains("dark");
   const textColor = isDark ? "#e2e8f0" : "#333";
@@ -348,14 +368,15 @@ const platformOption = computed(() => {
             color: textColor,
           },
         },
-        data: data.length ? data : [{ value: 0, name: "无数据" }],
+        data,
       },
     ],
   };
 });
 
+/** 质量分布图：来自 /statistics/content 的 quality 分组计数 */
 const qualityOption = computed(() => {
-  const q = stats.value.quality || {};
+  const q = qualityDistribution;
   const isDark = document.documentElement.classList.contains("dark");
   const textColor = isDark ? "#e2e8f0" : "#333";
 
@@ -368,6 +389,7 @@ const qualityOption = computed(() => {
     },
     yAxis: {
       type: "value",
+      minInterval: 1,
       axisLabel: { color: textColor },
       splitLine: { show: true, lineStyle: { opacity: 0.1 } },
     },
@@ -375,29 +397,23 @@ const qualityOption = computed(() => {
       {
         data: [
           {
-            value: q.high_quality,
+            value: q.high || 0,
             itemStyle: {
-              color: new graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: '#10b981' },
-                { offset: 1, color: '#10b981' },
-              ]),
+              color: "#10b981",
               borderRadius: [4, 4, 0, 0],
             },
           },
           {
-            value: q.medium_quality,
+            value: q.medium || 0,
             itemStyle: {
-              color: new graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: '#f59e0b' },
-                { offset: 1, color: '#f59e0b' },
-              ]),
+              color: "#f59e0b",
               borderRadius: [4, 4, 0, 0],
             },
           },
           {
-            value: q.low_quality,
+            value: q.low || 0,
             itemStyle: {
-              color: '#ef4444',
+              color: "#ef4444",
               borderRadius: [4, 4, 0, 0],
             },
           },
@@ -411,23 +427,11 @@ const qualityOption = computed(() => {
   };
 });
 
-// Watch 'active' prop to fetch data when tab becomes active
-watch(
-  () => props.active,
-  (newVal) => {
-    if (newVal && !stats.value.basic) {
-      fetchData();
-    }
-  },
-  { immediate: true },
-);
+/** 周期切换：与「概览」共用同一个 trendPeriod（改一处，两处同步） */
+const handlePeriodChange = (period) => {
+  setPeriod(period);
+};
 
-onMounted(() => {
-  // Initial fetch if active
-  if (props.active) {
-    fetchData();
-  }
-});
 </script>
 
 <style lang="scss" scoped>
@@ -577,6 +581,14 @@ onMounted(() => {
       .dark & {
         background: rgba(153, 27, 27, 0.5);
         color: #f87171;
+      }
+    }
+    &.trend-neutral {
+      background: #f3f4f6;
+      color: #4b5563;
+      .dark & {
+        background: rgba(55, 65, 81, 0.5);
+        color: #9ca3af;
       }
     }
   }
@@ -750,6 +762,38 @@ onMounted(() => {
 .chart {
   height: 100%;
   width: 100%;
+}
+
+/* 空态：无真实数据时不画空图，给一句明确说明 */
+.chart-empty-state {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 24px;
+  color: var(--text-secondary);
+
+  .el-icon {
+    font-size: 36px;
+    opacity: 0.45;
+  }
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  span {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted, var(--text-secondary));
+    max-width: 320px;
+  }
 }
 
 /* 适配移动端 */
