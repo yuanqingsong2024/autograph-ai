@@ -6,7 +6,7 @@
         <div class="section-icon">🕷️</div>
         <div class="header-info">
           <h3 class="section-title">免费爬虫</h3>
-          <p class="section-subtitle">无需API密钥，免费采集多平台热搜数据</p>
+          <p class="section-subtitle">无需API密钥，免费采集微博 / 知乎热搜数据</p>
         </div>
       </div>
     </div>

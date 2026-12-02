@@ -101,9 +101,7 @@ export function useServiceConfig() {
             if (serviceObj) serviceObj.configured = item.configured;
             if (item.configured) {
               try {
-                const detail = await service.get(
-                  `/api/api-config/${item.service}`,
-                );
+                const detail = await service.get(`/api-config/${item.service}`);
                 if (detail?.status === "success" && detail.data) {
                   if (detail.data.agent_id)
                     configs[item.service].agent_id = detail.data.agent_id;
@@ -131,7 +129,7 @@ export function useServiceConfig() {
     }
     testing[serviceId] = true;
     try {
-      const response = await service.post(`/api/api-config/test/${serviceId}`);
+      const response = await service.post(`/api-config/test/${serviceId}`);
       const testTime = new Date().toISOString();
 
       if (response?.status === "success" && response.data?.valid) {
@@ -163,7 +161,7 @@ export function useServiceConfig() {
 
     testing[serviceId] = true;
     try {
-      const response = await service.post(`/api/api-config/test/${serviceId}`);
+      const response = await service.post(`/api-config/test/${serviceId}`);
       const testTime = new Date().toISOString();
 
       if (response?.status === "success" && response.data?.valid) {

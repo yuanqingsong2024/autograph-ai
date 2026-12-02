@@ -26,6 +26,8 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       description: "新浪微博实时热搜榜单",
       icon: "🔥",
       color: "#E6162D",
+      // 后端 services/collector_manager.py 已注册 weibo 适配器
+      integrated: true,
       enabled: true,
       stats: null,
     },
@@ -35,6 +37,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       description: "知乎热门问题和话题",
       icon: "💡",
       color: "#0084FF",
+      integrated: true,
       enabled: true,
       stats: null,
     },
@@ -44,6 +47,9 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       description: "抖音热门话题和视频",
       icon: "🎵",
       color: "#000000",
+      // 后端 collector_manager 已移除 douyin 适配器（视频平台，非文章内容）
+      // ⇒ 未接入，不得显示为「已启用」，也不参与启用数统计
+      integrated: false,
       enabled: false,
       stats: null,
     },
@@ -56,8 +62,16 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
   });
   const testingAllCrawlers = ref(false);
 
+  /** 已接入（后端存在适配器）的平台数 —— 用作启用统计的分母 */
+  const integratedCrawlersCount = computed(
+    () => crawlerPlatforms.value.filter((c) => c.integrated !== false).length,
+  );
+
+  /** 已启用且已接入的平台数 —— 未接入的平台永不计入 */
   const enabledCrawlersCount = computed(
-    () => crawlerPlatforms.value.filter((c) => c.enabled).length,
+    () =>
+      crawlerPlatforms.value.filter((c) => c.integrated !== false && c.enabled)
+        .length,
   );
 
   // 对话框状态
@@ -76,6 +90,9 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     responseTime: 0,
     itemsCount: 0,
     items: [],
+    // 后端采集源被拦截时会静默走降级策略（metadata.is_fallback=true），
+    // 这类「成功」不是真实连通结果，必须在弹窗里说清楚。
+    isFallback: false,
     error: "",
   });
 
@@ -87,7 +104,8 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
           const stats = cached[platform.id];
           if (stats) {
             platform.stats = stats.stats;
-            platform.enabled = stats.enabled;
+            platform.enabled =
+              platform.integrated !== false && stats.enabled !== false;
           }
         }
         return;
@@ -111,7 +129,8 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
               success_rate: stats.success_rate || 0,
               avg_response_time: stats.average_response_time || 0,
             };
-            platform.enabled = stats.enabled !== false;
+            platform.enabled =
+              platform.integrated !== false && stats.enabled !== false;
             cacheData[platform.id] = {
               stats: platform.stats,
               enabled: platform.enabled,
@@ -128,10 +147,17 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
   }
 
   async function toggleCrawler(platformId, enabled) {
+    const target = crawlerPlatforms.value.find((p) => p.id === platformId);
+    // 未接入的平台不允许被启用，避免页面上出现虚假的「已启用」
+    if (enabled && target && target.integrated === false) {
+      target.enabled = false;
+      ElMessage.warning(`${target.name} 尚未接入，无法启用`);
+      return;
+    }
     try {
       const endpoint = enabled
-        ? `/api/data-collection/crawler/enable/${platformId}`
-        : `/api/data-collection/crawler/disable/${platformId}`;
+        ? `/data-collection/crawler/enable/${platformId}`
+        : `/data-collection/crawler/disable/${platformId}`;
       const response = await service.post(endpoint);
       if (response?.status === "success") {
         ElMessage.success(
@@ -160,19 +186,40 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     testResultDialog.loading = true;
     testResultDialog.success = false;
     testResultDialog.items = [];
+    testResultDialog.isFallback = false;
     testResultDialog.error = "";
     testResultDialog.visible = true;
     testingCrawlers[platformId] = true;
 
+    // 未接入后端的平台：不发请求、直接给出具体原因，避免落到 404「Not Found」
+    if (platform.integrated === false) {
+      testResultDialog.loading = false;
+      testResultDialog.success = false;
+      testResultDialog.error = `「${platform.name}」尚未接入后端爬虫适配器，暂无法测试连通性`;
+      testingCrawlers[platformId] = false;
+      return;
+    }
+
     try {
+      // 注意：service 的 baseURL 已是 /api/v1，路径不得再带 /api 前缀
       const response = await service.post(
-        `/api/data-collection/crawler/test/${platformId}?count=5`,
+        `/data-collection/crawler/test/${platformId}`,
+        null,
+        { params: { count: 5 } },
       );
       if (response?.status === "success" && response.data) {
+        const previewItems = response.data.items_preview || [];
+        // 后端在采集源被反爬拦截时会返回降级占位数据，标 is_fallback=true
+        const fallbackOnly =
+          previewItems.length > 0 &&
+          previewItems.every((it) => it?.metadata?.is_fallback === true);
+
         testResultDialog.success = true;
         testResultDialog.responseTime = response.data.response_time;
         testResultDialog.itemsCount = response.data.items_count;
-        testResultDialog.items = response.data.items_preview || [];
+        testResultDialog.items = previewItems;
+        testResultDialog.isFallback = fallbackOnly;
+
         await loadCrawlerStats();
       } else {
         testResultDialog.success = false;
@@ -191,9 +238,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
   async function testAllCrawlers() {
     testingAllCrawlers.value = true;
     try {
-      const response = await service.post(
-        "/data-collection/crawler/test-all",
-      );
+      const response = await service.post("/data-collection/crawler/test-all");
       if (response?.status === "success" && response.data) {
         ElMessage.success({
           message: `测试完成：${response.data.success_count}/${response.data.total_count} 个平台连接正常`,
@@ -228,7 +273,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
   async function saveCrawlerConfig({ platformId, config }) {
     try {
       const response = await service.put(
-        `/api/data-collection/crawler/config/${platformId}`,
+        `/data-collection/crawler/config/${platformId}`,
         null,
         {
           params: {
@@ -250,6 +295,21 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
 
   // 批量操作
   async function handleBatchEnable(platformIds) {
+    // 未接入的平台不可能被启用，先剔除，避免出现「启用成功」的假象
+    const enableableIds = platformIds.filter((id) => {
+      const platform = crawlerPlatforms.value.find((p) => p.id === id);
+      return platform && platform.integrated !== false;
+    });
+    if (enableableIds.length === 0) {
+      // 全是未接入平台：提示并回滚其开关状态，避免页面上残留「已启用」
+      for (const id of platformIds) {
+        const platform = crawlerPlatforms.value.find((p) => p.id === id);
+        if (platform && platform.integrated === false) platform.enabled = false;
+      }
+      ElMessage.warning("选中的平台尚未接入，无法启用");
+      return;
+    }
+    platformIds = enableableIds;
     try {
       await ElMessageBox.confirm(
         `确定要启用选中的 ${platformIds.length} 个爬虫吗？`,
@@ -264,7 +324,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       for (const platformId of platformIds) {
         try {
           const response = await service.post(
-            `/api/data-collection/crawler/enable/${platformId}`,
+            `/data-collection/crawler/enable/${platformId}`,
           );
           if (response?.status === "success") {
             successCount++;
@@ -299,7 +359,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       for (const platformId of platformIds) {
         try {
           const response = await service.post(
-            `/api/data-collection/crawler/disable/${platformId}`,
+            `/data-collection/crawler/disable/${platformId}`,
           );
           if (response?.status === "success") {
             successCount++;
@@ -339,7 +399,9 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       for (const platformId of platformIds) {
         try {
           const response = await service.post(
-            `/api/data-collection/crawler/test/${platformId}?count=5`,
+            `/data-collection/crawler/test/${platformId}`,
+            null,
+            { params: { count: 5 } },
           );
           if (response?.status === "success") successCount++;
         } catch (e) {
@@ -362,6 +424,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     testingCrawlers,
     testingAllCrawlers,
     enabledCrawlersCount,
+    integratedCrawlersCount,
     crawlerConfigDialog,
     testResultDialog,
     loadCrawlerStats,

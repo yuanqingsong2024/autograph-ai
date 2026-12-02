@@ -45,7 +45,16 @@
               {{ row.icon }}
             </div>
             <div class="platform-info">
-              <div class="platform-name">{{ row.name }}</div>
+              <div class="platform-name">
+                {{ row.name }}
+                <el-tag
+                  v-if="row.integrated === false"
+                  size="small"
+                  type="info"
+                  class="platform-tag"
+                  >未接入</el-tag
+                >
+              </div>
               <div class="platform-desc">{{ row.description }}</div>
             </div>
           </div>
@@ -58,6 +67,7 @@
           <el-switch
             v-model="row.enabled"
             size="default"
+            :disabled="row.integrated === false"
             @change="handleToggle(row.id, row.enabled)"
           />
         </template>
@@ -99,7 +109,12 @@
               size="small"
               class="action-btn"
               :loading="testingStates[row.id]"
-              :disabled="!row.enabled"
+              :disabled="!row.enabled || row.integrated === false"
+              :title="
+                row.integrated === false
+                  ? '该平台尚未接入后端爬虫适配器'
+                  : '测试连通性'
+              "
               @click="handleTest(row.id)"
             >
               测试
@@ -107,7 +122,7 @@
             <el-button
               size="small"
               class="action-btn"
-              :disabled="!row.enabled"
+              :disabled="!row.enabled || row.integrated === false"
               @click="handleConfig(row.id)"
             >
               配置
@@ -393,6 +408,14 @@ const formatResponseTime = (time) => {
           color: var(--el-text-color-primary, #303133);
           margin-bottom: 3px;
           line-height: 1.4;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .platform-tag {
+          font-weight: 400;
+          flex-shrink: 0;
         }
 
         .platform-desc {
