@@ -80,6 +80,9 @@ const {
   trend,
   platformDistribution,
   loading,
+  // 周期也要解出：模板 :trend-period="trendPeriod" 绑定的是它，
+  // 漏解会让 prop 恒为 undefined → ChartsSection 落默认 "7d"，周期标签与数据窗口脱钩
+  trendPeriod,
   setPeriod,
   refreshActivities,
 } = useDashboardData();

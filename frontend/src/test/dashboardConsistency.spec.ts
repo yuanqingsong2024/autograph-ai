@@ -535,4 +535,38 @@ describe("W3 · 概览整页集成（同一次挂载里的卡片与图表）", (
     expect(store.trendPeriod.value).toBe("30d");
     // 变异防线：若概览恢复成本地 trendPeriod / 本地 handlePeriodChange，单例仍是 7d，这条转红
   });
+
+  it("概览周期下拉真正绑定单例：ChartsSection 收到的 trendPeriod prop == store.trendPeriod", async () => {
+    // 缺陷回归：OverviewTab 模板 :trend-period="trendPeriod" 曾绑定一个未在 script setup
+    // 解构的变量 ⇒ prop 恒为 undefined ⇒ ChartsSection 落默认 "7d"，周期标签与数据窗口脱钩。
+    // 本用例真正走 OverviewTab 的绑定路径（不 stub ChartsSection），
+    // 断言「传给 ChartsSection 的 prop」与「单例 store.trendPeriod」始终相等。
+    stubNewAccount();
+    const overview = mount(OverviewTab, {
+      global: { stubs: OVERVIEW_STUBS },
+    });
+    await flushPromises();
+
+    const charts = overview.findComponent(ChartsSection);
+    expect(charts.exists()).toBe(true);
+
+    const store = useDashboardData();
+    // 初始：两者一致（默认 7d）
+    expect(charts.props("trendPeriod")).toBe(store.trendPeriod.value);
+
+    // 从图表头部选择器 emit 一次 30 天（真实走 @update:trend-period → setPeriod 的路径）
+    charts.vm.$emit("update:trend-period", "30d");
+    await flushPromises();
+
+    // 单例已变 30d；若 OverviewTab 解构漏了 trendPeriod，prop 仍是 undefined/默认 7d ⇒ 这条转红
+    expect(store.trendPeriod.value).toBe("30d");
+    expect(charts.props("trendPeriod")).toBe(store.trendPeriod.value);
+    expect(charts.props("trendPeriod")).toBe("30d");
+
+    // 再切回 90d，双向都跟住，排除「只对 30d 生效」的巧合
+    charts.vm.$emit("update:trend-period", "90d");
+    await flushPromises();
+    expect(store.trendPeriod.value).toBe("90d");
+    expect(charts.props("trendPeriod")).toBe("90d");
+  });
 });
