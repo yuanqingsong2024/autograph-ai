@@ -13,19 +13,21 @@
         @navigate="handleNavigate"
       />
 
-      <!-- 数据图表区域 -->
+      <!-- 数据图表区域（趋势 / 平台分布：与概览卡片同一份快照） -->
       <ChartsSection
         :stats="stats"
+        :trend="trend"
+        :platform-distribution="platformDistribution"
         :trend-period="trendPeriod"
         class="stagger-enter"
         style="--stagger-index: 3"
-        @update:trend-period="trendPeriod = $event"
+        @update:trend-period="handlePeriodChange"
       />
 
       <!-- 最近活动和系统状态 -->
       <RecentActivity
         :activities="recentActivities"
-        :system-status="systemStatus"
+        :system-health="systemHealth"
         class="stagger-enter"
         style="--stagger-index: 4"
         @refresh="refreshActivities"
@@ -49,10 +51,8 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("OverviewTab");
-import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import NextActionsPanel from "@/components/NextActionsPanel.vue";
-import { formatDate } from "@/utils";
 import { defineLazyView } from "@/utils/lazy-view";
 import { useDashboardData } from "../composables/useDashboardData";
 import StatsCards from "../components/StatsCards.vue";
@@ -72,18 +72,17 @@ const CostMonitor = defineLazyView(
 
 const router = useRouter();
 
-// 使用Dashboard数据composable
+// 使用Dashboard数据composable（模块级单例：概览 / 深入分析 / 图表共用同一份快照）
 const {
   stats,
-  systemStatus,
+  systemHealth,
   recentActivities,
+  trend,
+  platformDistribution,
   loading,
-  loadStats,
+  setPeriod,
   refreshActivities,
 } = useDashboardData();
-
-// 趋势周期
-const trendPeriod = ref("7d");
 
 // PageHeader 统计数据已移到外部
 
@@ -93,6 +92,11 @@ const handleNavigate = (route) => {
   } catch (error) {
     log.error("导航失败:", error);
   }
+};
+
+// 周期切换：走 composable 的唯一周期源，保证与「深入分析」页签一致
+const handlePeriodChange = (period) => {
+  setPeriod(period);
 };
 </script>
 

@@ -59,92 +59,73 @@
         </div>
       </el-card>
 
-      <!-- 系统状态 -->
+      <!-- 系统健康：真实探针 /monitoring/health。不可用时显示「—」，绝不伪造「正常/45ms」 -->
       <el-card class="status-card" shadow="hover">
         <template #header>
           <div class="unified-card-header gradient-success compact">
             <h3 class="header-title">
               <el-icon><Monitor /></el-icon>
-              系统状态
+              系统健康
             </h3>
             <div class="header-actions">
               <div
                 class="status-indicator-horizontal"
-                :class="systemStatusClass"
+                :class="healthClass"
               >
                 <el-icon><TrendCharts /></el-icon>
-                <span>{{ systemStatusText }}</span>
+                <span>{{ healthLabel }}</span>
               </div>
             </div>
           </div>
         </template>
-        <div class="status-list">
+        <div class="status-list" data-testid="system-health-list">
           <div class="status-item">
             <div class="status-info">
-              <span class="status-label">API服务</span>
-              <div class="status-value online">
+              <span class="status-label">服务状态</span>
+              <div class="status-value" :class="healthClass">
                 <el-icon><TrendCharts /></el-icon>
-                正常
+                {{ healthLabel }}
               </div>
             </div>
             <div class="status-detail">
-              响应时间: {{ systemStatus.apiResponseTime || 45 }}ms
+              响应时间:
+              {{ unitValue(systemHealth.responseTime, "ms") }}
             </div>
           </div>
 
           <div class="status-item">
             <div class="status-info">
               <span class="status-label">数据库</span>
-              <div class="status-value online">
+              <div class="status-value" :class="serviceClass(systemHealth.database)">
                 <el-icon><TrendCharts /></el-icon>
-                正常
+                {{ serviceText(systemHealth.database) }}
               </div>
             </div>
             <div class="status-detail">
-              连接数: {{ systemStatus.dbConnections || 12 }}
+              对象存储: {{ serviceText(systemHealth.minio) }}
             </div>
           </div>
 
           <div class="status-item">
             <div class="status-info">
-              <span class="status-label">AI服务</span>
-              <div class="status-value online">
-                <el-icon><TrendCharts /></el-icon>
-                正常
-              </div>
-            </div>
-            <div class="status-detail">
-              队列任务: {{ systemStatus.aiQueueSize || 3 }}
-            </div>
-          </div>
-
-          <div class="status-item">
-            <div class="status-info">
-              <span class="status-label">存储空间</span>
+              <span class="status-label">CPU 使用率</span>
               <div class="status-value">
-                {{
-                  (
-                    ((systemStatus.storageUsed || 2.1) /
-                      (systemStatus.storageTotal || 10)) *
-                    100
-                  ).toFixed(1)
-                }}%
+                {{ percentText(systemHealth.cpuPercent) }}
               </div>
             </div>
             <div class="status-detail">
-              已用:
-              {{
-                formatFileSize(
-                  (systemStatus.storageUsed || 2.1) * 1024 * 1024 * 1024,
-                )
-              }}
-              /
-              {{
-                formatFileSize(
-                  (systemStatus.storageTotal || 10) * 1024 * 1024 * 1024,
-                )
-              }}
+              内存使用率: {{ percentText(systemHealth.memoryPercent) }}
             </div>
+          </div>
+
+          <div class="status-item">
+            <div class="status-info">
+              <span class="status-label">磁盘已用</span>
+              <div class="status-value">
+                {{ percentText(systemHealth.diskPercent) }}
+              </div>
+            </div>
+            <div class="status-detail">可用空间: {{ diskFreeText }}</div>
           </div>
         </div>
       </el-card>
@@ -164,7 +145,7 @@
  * @example
  * <RecentActivity
  *   :activities="recentActivities"
- *   :system-status="systemStatus"
+ *   :system-health="systemHealth"
  *   @refresh="handleRefresh"
  * />
  */
@@ -192,20 +173,11 @@ const props = defineProps({
     required: true,
     default: () => [],
   },
-  /** 系统状态 */
-  systemStatus: {
+  /** 系统健康（真实探针读数；字段缺失时组件一律显示「—」） */
+  systemHealth: {
     type: Object,
     required: true,
-    default: () => ({
-      api: true,
-      database: true,
-      aiService: true,
-      storageUsed: 2.1,
-      storageTotal: 10,
-      apiResponseTime: 45,
-      dbConnections: 12,
-      aiQueueSize: 3,
-    }),
+    default: () => ({}),
   },
 });
 
@@ -216,19 +188,6 @@ const emit = defineEmits({
   /** 刷新活动列表 */
   refresh: () => true,
 });
-
-/**
- * 格式化文件大小
- * @param {number} bytes - 字节数
- * @returns {string} 格式化后的文件大小
- */
-const formatFileSize = (bytes) => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
 
 /**
  * 格式化相对时间
@@ -270,33 +229,44 @@ const getStatusText = (status) => {
   }
 };
 
-/**
- * 获取系统状态样式类 - 使用computed优化性能
- * @returns {string} CSS类名
- */
-const systemStatusClass = computed(() => {
-  const allOnline =
-    props.systemStatus.api &&
-    props.systemStatus.database &&
-    props.systemStatus.aiService;
-  if (allOnline) return "status-normal";
-  if (props.systemStatus.api || props.systemStatus.database)
-    return "status-warning";
-  return "status-error";
-});
+/** 健康状态 → 样式类 */
+const healthClass = computed(() => serviceClass(props.systemHealth?.status));
 
-/**
- * 获取系统状态文本 - 使用computed优化性能
- * @returns {string} 状态文本
- */
-const systemStatusText = computed(() => {
-  const allOnline =
-    props.systemStatus.api &&
-    props.systemStatus.database &&
-    props.systemStatus.aiService;
-  if (allOnline) return "系统正常";
-  if (props.systemStatus.api || props.systemStatus.database) return "部分异常";
-  return "系统异常";
+/** 健康状态 → 中文文案：缺省「未知」，不用「正常」顶替 */
+const healthLabel = computed(() =>
+  serviceText(props.systemHealth?.status),
+);
+
+/** 单个服务状态 → 中文文案 */
+const serviceText = (status) =>
+  ({ healthy: "正常", degraded: "降级", unhealthy: "异常" })[status] || "未知";
+
+/** 单个服务状态 → 样式类 */
+const serviceClass = (status) => {
+  switch (status) {
+    case "healthy":
+      return "status-normal";
+    case "degraded":
+      return "status-warning";
+    case "unhealthy":
+      return "status-error";
+    default:
+      return "status-unknown";
+  }
+};
+
+/** 带单位的数值：接口缺失时显示「—」（不再伪造 45ms 之类的示例值） */
+const unitValue = (value, unit) =>
+  value === null || value === undefined ? "—" : `${value}${unit}`;
+
+/** 百分比：接口缺失时显示「—」 */
+const percentText = (value) =>
+  value === null || value === undefined ? "—" : `${Number(value).toFixed(1)}%`;
+
+/** 可用磁盘空间（GB） */
+const diskFreeText = computed(() => {
+  const free = props.systemHealth?.diskFreeGb;
+  return free === null || free === undefined ? "—" : `${Number(free).toFixed(1)} GB`;
 });
 
 /**
@@ -804,6 +774,35 @@ html.dark .header-action-button,
           color: #dc2626;
           .dark & {
             color: #f87171;
+          }
+        }
+
+        /* 真实探针状态：status-normal / warning / error / unknown（对应 serviceClass） */
+        &.status-normal {
+          color: #16a34a;
+          .dark & {
+            color: #34d399;
+          }
+        }
+
+        &.status-warning {
+          color: #d97706;
+          .dark & {
+            color: #fbbf24;
+          }
+        }
+
+        &.status-error {
+          color: #dc2626;
+          .dark & {
+            color: #f87171;
+          }
+        }
+
+        &.status-unknown {
+          color: #9ca3af;
+          .dark & {
+            color: #94a3b8;
           }
         }
       }

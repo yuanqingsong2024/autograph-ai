@@ -8,7 +8,7 @@ const log = createLogger("dashboard-stats-service");
  * 口径（改动前 vs 改动后）：
  * - 改动前：`getRealStats()` 发现三项计数全为 0 就返回 `getFallbackStats()` 的
  *   **模拟数字**（采集 800-1300 / 生成 300-500 / 发布 500-800），增长率与
- *   pendingPublish 还用 `Math.random()` 造；「最近活动」是 Dashboard 组合式函数里
+ *   pendingPublish 还用随机数造；「最近活动」是 Dashboard 组合式函数里
  *   硬编码的 3 条成功记录。于是新账号首屏出现「计数是几百上千、最近活动 3 条成功」，
  *   与真实 0 完全对不上。
  * - 改动后：每个计数都来自**同一个列表接口的 total**，最近活动来自**同一个接口的
@@ -19,6 +19,28 @@ const log = createLogger("dashboard-stats-service");
  *   `{"total": 0, "today": 0, "growth": 0}`），永远为 0，无法反映真实采集量；
  * - 列表接口的 `total` 是真实 SQL 计数，且与「最近活动」同源，一致性最强。
  */
+
+/** 时间周期 → 天数（仪表盘唯一周期口径；概览与深入分析共用同一个周期值） */
+const PERIOD_DAYS = { "7d": 7, "30d": 30, "90d": 90 };
+
+/** 默认周期（与改动前的 7d 默认值保持一致） */
+const DEFAULT_PERIOD = "7d";
+
+/**
+ * 趋势序列聚合参数。
+ *
+ * 为什么从列表接口聚合而不是读「假趋势接口」：
+ * - 改动前趋势由前端在每次渲染时随机造数，刷新两次数值必然不同（W3 现象 2）；
+ * - 后端 `/statistics/growth-stats` 是硬编码示例（12.5/8.3/15.7 + 2024-01 假日期序列），
+ *   同样不能作为图表数据；
+ * - 三个列表接口是真实 SQL 查询，且 `created_at` 可解析 ⇒ 按日聚合得到真实每日计数，
+ *   新账号无记录时天然为 0（图表走空态）。
+ *
+ * 上限存在的理由：列表接口分页上限 100 且返回完整正文，翻页过多会让首屏变重；
+ * 因此按「覆盖窗口所需的最少页数」翻页，命中上限时标记 `truncated`，由 UI 明示。
+ */
+const TREND_PAGE_SIZE = 50;
+const TREND_MAX_PAGES = 4;
 
 /** 最近活动类型（与 RecentActivity.vue 的图标/配色映射一致） */
 const ACTIVITY_TYPES = {
@@ -74,37 +96,49 @@ export class DashboardStatsService {
    */
   static async getSnapshot(options = {}) {
     const activityLimit = options.activityLimit || 5;
+    const period = PERIOD_DAYS[options.period] ? options.period : DEFAULT_PERIOD;
+    const days = PERIOD_DAYS[period];
+    // 第一页同时服务「最近活动」与「趋势序列」：一次请求两个用途，不重复拉取。
+    const pageSize = Math.max(TREND_PAGE_SIZE, activityLimit);
 
     const [collection, generation, publishing] = await Promise.allSettled([
       service.get("/data-collection/list", {
-        params: { page: 1, size: activityLimit },
+        params: { page: 1, size: pageSize },
       }),
       service.get("/ai-generation/list", {
-        params: { page: 1, page_size: activityLimit },
+        params: { page: 1, page_size: pageSize },
       }),
       service.get("/publishing/list", {
-        params: { page: 1, size: activityLimit },
+        params: { page: 1, size: pageSize },
       }),
     ]);
 
-    // 「今日新增采集」：/data-collection/list 支持 start_date 过滤，
-    // 用 **UTC 当日零点**作为起点（后端 created_at 为 UTC naive 串，按字符串比较）。
-    // 之前这里硬编码 0，导致「今天明明采集了 2 条，卡片却显示今日新增 0」——
-    // 同样是口径错误，只是方向相反。size=1 只为拿 total，不需要完整列表。
-    const [collectionToday] = await Promise.allSettled([
+    // 言行一致的「同一批真实接口」：
+    // - 今日新增采集：/data-collection/list + start_date（UTC 当日零点，后端 naive UTC 字符串比较）
+    // - 成功率 / 今日生成：/ai-generation/stats
+    // - 发布成功率 + **平台分布**：/publishing/stats（platforms 分组计数，真实 SQL GROUP BY）
+    // - 质量分布：/statistics/content（quality 分组计数）
+    // - 增长率：/statistics/growth（真实 SQL 计算，不用硬编码示例的 /statistics/growth-stats）
+    // - 系统健康：/monitoring/health（真实探针；响应时间由前端实测本次请求耗时）
+    const healthStartedAt = Date.now();
+    const [
+      collectionToday,
+      generationStats,
+      publishingStats,
+      contentStats,
+      growthStats,
+      health,
+    ] = await Promise.allSettled([
       service.get("/data-collection/list", {
         params: { page: 1, size: 1, start_date: this.utcDayStart() },
       }),
+      service.get("/ai-generation/stats"),
+      service.get("/publishing/stats"),
+      service.get("/statistics/content"),
+      service.get("/statistics/growth"),
+      service.get("/monitoring/health"),
     ]);
-
-    // 成功率 / 增长率 / 活跃平台不是「条数」，单独取真实来源（失败就留 0，不造数）
-    const [generationStats, publishingStats, platformStats, growthStats] =
-      await Promise.allSettled([
-        service.get("/ai-generation/stats"),
-        service.get("/publishing/stats"),
-        service.get("/configs/overview"),
-        service.get("/statistics/growth"),
-      ]);
+    const healthResponseTime = Date.now() - healthStartedAt;
 
     const collectionList = this.readList(collection, "data-collection/list");
     const generationList = this.readList(generation, "ai-generation/list");
@@ -113,8 +147,13 @@ export class DashboardStatsService {
 
     const generationData = this.readPayload(generationStats);
     const publishingData = this.readPayload(publishingStats);
-    const platformData = this.readPayload(platformStats);
+    const contentData = this.readPayload(contentStats);
     const growthData = this.readPayload(growthStats);
+
+    // 平台分布：与「N 个平台」文案、概览卡「活跃平台数」共用同一个数组 ⇒ 天然同源
+    const platformDistribution = this.readPlatformDistribution(publishingData);
+    const qualityDistribution = this.readQualityDistribution(contentData);
+    const systemHealth = this.readSystemHealth(health, healthResponseTime);
 
     const stats = {
       // 三个计数：与最近活动同一接口 —— 计数 0 ⇔ 无活动
@@ -130,8 +169,10 @@ export class DashboardStatsService {
       todayDataCollection: collectionTodayList.total,
       todayGeneratedContent: this.toNumber(generationData?.today),
 
-      // 真实活跃平台数（未配置即 0，不再用「兜底 3 个」把 0 显示成 3）
-      activePlatforms: this.toNumber(platformData?.platforms?.enabled),
+      // 活跃平台数 = **有发布记录的平台个数**（与平台分布饼图同一数组长度）。
+      // 改动前取自 /configs/overview 的「已启用配置数」，与饼图（另一套硬编码数据）
+      // 语义不同源：于是出现「0 个平台却有四段饼图」「概览 0 个 / 深入分析 4 个」。
+      activePlatforms: platformDistribution.length,
 
       // 周同比：仅在本周确实有新增时才有意义；新账号（week_count=0）显示 0，
       // 否则后端会给出 -100%（0/1-1），对「从没产生过数据」的账号是误导。
@@ -139,7 +180,10 @@ export class DashboardStatsService {
       contentGrowth: this.readGrowth(growthData?.content_generation),
       publishGrowth: this.readGrowth(growthData?.publishing),
 
-      // 待发布数：首屏卡片未展示该指标，保持 0（不再用 Math.random 造）
+      // 总字数：与「AI生成篇数 / 成功率」同一接口（/ai-generation/stats）
+      totalGeneratedWords: this.toNumber(generationData?.totalWords),
+
+      // 待发布数：首屏卡片未展示该指标，保持 0（不再用随机数造）
       pendingPublish: 0,
     };
 
@@ -153,11 +197,51 @@ export class DashboardStatsService {
       .slice(0, activityLimit)
       .map((activity, index) => ({ ...activity, id: index + 1 }));
 
+    // 趋势序列：与上面三个计数/活动**同一批列表接口**（同一批数据再按日聚合）
+    const trend = await this.buildTrend({
+      days,
+      sources: [
+        {
+          key: "collection",
+          total: collectionList.total,
+          items: collectionList.items,
+          url: "/data-collection/list",
+          sizeParam: "size",
+          dateFields: ["created_at", "collected_at"],
+        },
+        {
+          key: "generation",
+          total: generationList.total,
+          items: generationList.items,
+          url: "/ai-generation/list",
+          sizeParam: "page_size",
+          dateFields: ["created_at", "updated_at"],
+        },
+        {
+          key: "publishing",
+          total: publishingList.total,
+          items: publishingList.items,
+          url: "/publishing/list",
+          sizeParam: "size",
+          dateFields: ["publish_time", "published_time", "created_at"],
+        },
+      ],
+    });
+
     const degraded = [collection, generation, publishing].some(
       (result) => result.status === "rejected",
     );
 
-    return { stats, activities, degraded };
+    return {
+      stats,
+      activities,
+      trend,
+      platformDistribution,
+      qualityDistribution,
+      systemHealth,
+      period,
+      degraded,
+    };
   }
 
   /**
@@ -173,6 +257,187 @@ export class DashboardStatsService {
   static async getRecentActivities(limit = 5) {
     const { activities } = await this.getSnapshot({ activityLimit: limit });
     return activities;
+  }
+
+  /**
+   * 按日聚合真实趋势序列（无任何随机数/示例值）。
+   *
+   * 口径：一条记录只属于**一个** UTC 日期桶；桶口径与 `/data-collection/list` 的
+   * `start_date`（UTC naive 字符串比较）一致，因此「今日新增」卡片与趋势最后一个点
+   * 指的是同一个日界，不会互相打架。
+   *
+   * @param {{ days: number, sources: Array<object>, now?: Date }} options
+   * @returns {Promise<{ dates: string[], collection: number[], generation: number[], publishing: number[], totals: object, truncated: boolean }>}
+   */
+  static async buildTrend({ days, sources, now = new Date() }) {
+    const dates = this.utcDateKeys(days, now);
+    const windowStart = Date.parse(`${dates[0]}T00:00:00Z`);
+    const result = {
+      dates,
+      collection: [],
+      generation: [],
+      publishing: [],
+      totals: { collection: 0, generation: 0, publishing: 0 },
+      truncated: false,
+    };
+
+    const sum = (list) => list.reduce((total, value) => total + value, 0);
+
+    for (const source of sources) {
+      const rows = [];
+      let items = Array.isArray(source.items) ? source.items : [];
+      let total = this.toNumber(source.total);
+      let page = 1;
+
+      // 第一页来自 getSnapshot 的首批请求；只有当窗口还没覆盖完才继续翻页
+      for (;;) {
+        rows.push(...items);
+        if (rows.length >= total || items.length === 0) break;
+
+        const oldest = this.rowTime(items[items.length - 1], source.dateFields);
+        // 列表按创建时间倒序 ⇒ 最旧一条已早于窗口起点，再翻页也没有窗口内数据
+        if (oldest !== null && oldest < windowStart) break;
+        if (page >= TREND_MAX_PAGES) {
+          result.truncated = true;
+          break;
+        }
+
+        page += 1;
+        const next = await this.fetchListPage(source, page);
+        if (!next) break;
+        items = next.items;
+        total = next.total || total;
+        if (items.length === 0) break;
+      }
+
+      const counts = new Map(dates.map((date) => [date, 0]));
+      for (const item of rows) {
+        const time = this.rowTime(item, source.dateFields);
+        if (time === null || time < windowStart) continue;
+        const key = new Date(time).toISOString().slice(0, 10);
+        if (counts.has(key)) counts.set(key, (counts.get(key) || 0) + 1);
+      }
+
+      const series = dates.map((date) => counts.get(date) || 0);
+      result[source.key] = series;
+      result.totals[source.key] = sum(series);
+    }
+
+    return result;
+  }
+
+  /** 趋势翻页（失败只丢当前页，已聚合的数据仍是真实值，不造数补齐） */
+  static async fetchListPage(source, page) {
+    try {
+      const body = await service.get(source.url, {
+        params: { page, [source.sizeParam]: TREND_PAGE_SIZE },
+      });
+      const payload = this.readBodyObject(body);
+      return {
+        items: Array.isArray(payload?.items) ? payload.items : [],
+        total: this.toNumber(payload?.total),
+      };
+    } catch (error) {
+      log.warn(`趋势分页失败（${source.url} page=${page}），保留已聚合的真实部分`, error);
+      return null;
+    }
+  }
+
+  /** 最近的 N 个 UTC 日期键（升序，最后一个是今天），与趋势桶口径一致 */
+  static utcDateKeys(days, now = new Date()) {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const todayUtc = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+    const keys = [];
+    for (let i = days - 1; i >= 0; i -= 1) {
+      keys.push(new Date(todayUtc - i * dayMs).toISOString().slice(0, 10));
+    }
+    return keys;
+  }
+
+  /** 取记录时间戳（毫秒）；多个候选字段按顺序尝试 */
+  static rowTime(item, dateFields = ["created_at"]) {
+    if (!item || typeof item !== "object") return null;
+    for (const field of dateFields) {
+      const date = toDate(item[field]);
+      if (date) return date.getTime();
+    }
+    return null;
+  }
+
+  /** 原始响应体取 data 载荷（非 Promise.allSettled 包装版本） */
+  static readBodyObject(body) {
+    if (!body || typeof body !== "object") return null;
+    const inner = body.data ?? body;
+    return inner && typeof inner === "object" ? inner : null;
+  }
+
+  /** 平台分布：来自 /publishing/stats 的 platforms 分组计数（真实 SQL GROUP BY） */
+  static readPlatformDistribution(publishingData) {
+    const rows = Array.isArray(publishingData?.platforms) ? publishingData.platforms : [];
+    return rows
+      .map((row) => ({
+        name: String(row?.name ?? "").trim() || "未知平台",
+        value: this.toNumber(row?.published),
+      }))
+      .filter((row) => row.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }
+
+  /** 内容质量分布：来自 /statistics/content 的 quality 分组计数 */
+  static readQualityDistribution(contentData) {
+    const quality = contentData?.quality || {};
+    return {
+      high: this.toNumber(quality.high_quality),
+      medium: this.toNumber(quality.medium_quality),
+      low: this.toNumber(quality.low_quality),
+      average: this.toNumber(quality.avg_quality),
+    };
+  }
+
+  /** 系统健康：来自 /monitoring/health 的真实探针；不可用时全部置空（不伪造「正常/45ms」） */
+  static readSystemHealth(settled, responseTime) {
+    const payload = this.readPayload(settled);
+    const unavailable = {
+      available: false,
+      status: "unknown",
+      label: "未知",
+      responseTime: null,
+      database: "unknown",
+      minio: "unknown",
+      cpuPercent: null,
+      memoryPercent: null,
+      diskPercent: null,
+      diskFreeGb: null,
+      checkedAt: null,
+    };
+    if (!payload) return unavailable;
+
+    const status = String(payload.status || "").toLowerCase();
+    const rawMinio = payload.services?.minio;
+    return {
+      available: true,
+      status: ["healthy", "degraded", "unhealthy"].includes(status) ? status : "unknown",
+      label: { healthy: "正常", degraded: "部分异常", unhealthy: "异常" }[status] || "未知",
+      responseTime: Number.isFinite(responseTime) ? responseTime : null,
+      database: payload.services?.database?.status || "unknown",
+      minio:
+        typeof rawMinio === "string" ? rawMinio : rawMinio?.status || "unknown",
+      cpuPercent: this.optionalNumber(payload.system?.cpu_percent),
+      memoryPercent: this.optionalNumber(payload.system?.memory_percent),
+      diskPercent: this.optionalNumber(payload.system?.disk_percent),
+      diskFreeGb: this.optionalNumber(payload.system?.disk_free_gb),
+      checkedAt: payload.timestamp || null,
+    };
+  }
+
+  /** 可空数字：缺失时返回 null（UI 显示「—」），不用 0 冒充真实读数 */
+  static optionalNumber(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value === "string") {
+      const parsed = Number.parseFloat(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
   }
 
   /** 读取列表接口：`total` + `items`（兼容 success/data 与 status/data 两种外壳） */
