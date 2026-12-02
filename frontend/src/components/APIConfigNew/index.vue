@@ -5,7 +5,7 @@
       :configured-count="configuredCount"
       :total-count="services.length"
       :enabled-count="enabledCrawlersCount"
-      :crawler-count="crawlerPlatforms.length"
+      :crawler-count="integratedCrawlersCount"
     />
 
     <!-- 标签页导航 -->
@@ -14,7 +14,7 @@
       :configured-count="configuredCount"
       :total-count="services.length"
       :enabled-count="enabledCrawlersCount"
-      :crawler-count="crawlerPlatforms.length"
+      :crawler-count="integratedCrawlersCount"
     >
       <!-- API服务内容 -->
       <template #services>
@@ -84,6 +84,7 @@
       :response-time="testResultDialog.responseTime"
       :items-count="testResultDialog.itemsCount"
       :items="testResultDialog.items"
+      :is-fallback="testResultDialog.isFallback"
       :error="testResultDialog.error"
     />
   </div>
@@ -152,6 +153,7 @@ const {
   testingCrawlers,
   testingAllCrawlers,
   enabledCrawlersCount,
+  integratedCrawlersCount,
   crawlerConfigDialog,
   testResultDialog,
   loadCrawlerStats,

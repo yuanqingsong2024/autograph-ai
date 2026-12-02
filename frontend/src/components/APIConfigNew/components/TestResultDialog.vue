@@ -14,10 +14,22 @@
 
     <!-- 成功状态 -->
     <div v-else-if="success" class="test-success">
+      <!-- 降级数据提示：连接通路正常，但未采到真实热搜 -->
+      <div v-if="isFallback" class="fallback-alert">
+        <el-icon><WarningFilled /></el-icon>
+        <div class="fallback-text">
+          <strong>结果为降级数据</strong>
+          <span>
+            后端已连通，但目标站返回反爬拦截，返回的是通用占位话题，不是真实热搜内容。
+            下方统计中的「成功」仅代表接口通路正常。
+          </span>
+        </div>
+      </div>
+
       <div class="success-header">
-        <div class="success-icon">✅</div>
+        <div class="success-icon">{{ isFallback ? "⚠️" : "✅" }}</div>
         <div class="success-info">
-          <h3>测试成功</h3>
+          <h3>{{ isFallback ? "接口连通，但采集被拦截" : "测试成功" }}</h3>
           <div class="summary-stats">
             <div class="stat-item">
               <span class="stat-label">采集数量</span>
@@ -106,7 +118,12 @@
 
 <script setup>
 import { computed } from "vue";
-import { Loading, QuestionFilled, Tools } from "@element-plus/icons-vue";
+import {
+  Loading,
+  QuestionFilled,
+  Tools,
+  WarningFilled,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -116,6 +133,8 @@ const props = defineProps({
   responseTime: { type: Number, default: 0 },
   itemsCount: { type: Number, default: 0 },
   items: { type: Array, default: () => [] },
+  /** 后端返回的是降级占位数据（采集源被反爬拦截）时为 true */
+  isFallback: { type: Boolean, default: false },
   error: { type: String, default: "" },
 });
 
@@ -288,6 +307,36 @@ function getSuggestions() {
 }
 
 /* 成功状态 - Requirements 2.5 */
+.fallback-alert {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: linear-gradient(135deg, #fff7e6 0%, #ffecd2 100%);
+  border: 1px solid rgba(230, 162, 60, 0.35);
+  border-radius: 10px;
+  color: #b45309;
+}
+
+.fallback-alert .el-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.fallback-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.fallback-text strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .success-header {
   display: flex;
   align-items: flex-start;
