@@ -826,16 +826,31 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
             await self._rate_limiter.acquire()
         
         raw_data = []
-        
+
+        # 策略顺序依据 2026-12-03 容器内实测（见 R1-report.md）：
+        #   - hot_band (weibo.com/ajax/statuses/hot_band)：HTTP 200 ok=1，51 条真实热搜，无需登录
+        #   - 移动端 m.weibo.cn getIndex：HTTP 432 风控，len=0
+        #   - PC 页 s.weibo.com/top/summary：200 但返回 Sina Visitor System 访客页，td-02=0
+        # 故 hot_band 为主路径，其余两路仅在主路径失效时兜底。
+
+        # 策略1: PC 端 hot_band 接口（实测可用，返回真实热搜）
         try:
-            # 策略1: 尝试移动端API（最可靠）
-            raw_data = await self._fetch_from_mobile_api(count)
+            raw_data = await self._fetch_from_hot_band(count)
             if raw_data:
-                logger.info(f"移动端API获取成功: {len(raw_data)} 条")
+                logger.info(f"hot_band 接口获取成功: {len(raw_data)} 条")
         except Exception as e:
-            logger.warning(f"移动端API失败: {str(e)}")
-        
-        # 策略2: 如果移动端失败，尝试PC端页面
+            logger.warning(f"hot_band 接口失败: {str(e)}")
+
+        # 策略2: 尝试移动端API（实测 432 风控，作为备选）
+        if not raw_data:
+            try:
+                raw_data = await self._fetch_from_mobile_api(count)
+                if raw_data:
+                    logger.info(f"移动端API获取成功: {len(raw_data)} 条")
+            except Exception as e:
+                logger.warning(f"移动端API失败: {str(e)}")
+
+        # 策略3: 如果移动端失败，尝试PC端页面（实测返回访客墙，作为备选）
         if not raw_data:
             try:
                 raw_data = await self._fetch_from_pc_page(count)
@@ -843,8 +858,8 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
                     logger.info(f"PC端页面获取成功: {len(raw_data)} 条")
             except Exception as e:
                 logger.warning(f"PC端页面失败: {str(e)}")
-        
-        # 策略3: 如果都失败，使用降级数据
+
+        # 策略4: 如果都失败，使用降级数据（最后兜底）
         if not raw_data:
             logger.warning("所有数据源失败，使用降级策略")
             raw_data = self._get_fallback_data(count)
@@ -874,8 +889,66 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
         
         return validated_data
     
+    async def _fetch_from_hot_band(self, count: int) -> List[Dict[str, Any]]:
+        """从 PC 端 hot_band 接口获取热搜数据（2026-12-03 实测可用）
+
+        weibo.com/ajax/statuses/hot_band 在无需登录 Cookie 时即返回 ok=1 的
+        完整热搜列表（band_list），标题在 word 字段，分类在 category 字段。
+        """
+        headers = {
+            "User-Agent": self._get_random_user_agent(),
+            "Referer": "https://weibo.com",
+            "Accept": "application/json",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+            "X-Requested-With": "XMLHttpRequest",
+        }
+
+        response = await self._make_request(
+            self.backup_api_url,
+            headers=headers,
+            method="GET"
+        )
+
+        try:
+            data = json.loads(response)
+        except json.JSONDecodeError:
+            logger.warning("hot_band 返回非 JSON 数据")
+            return []
+
+        if data.get('ok') != 1:
+            logger.warning(f"hot_band 响应异常: ok={data.get('ok')}")
+            return []
+
+        band_list = (data.get('data') or {}).get('band_list') or []
+        items = []
+        for idx, entry in enumerate(band_list[:count], 1):
+            title = entry.get('word', '').strip()
+            if not title:
+                continue
+            items.append({
+                'id': idx,
+                'title': title,
+                'content': title,
+                'source': 'weibo',
+                'source_type': 'crawler',
+                'source_url': f"https://s.weibo.com/weibo?q={title}",
+                'rank': entry.get('rank') or idx,
+                'hot_value': entry.get('num') or entry.get('raw_hot'),
+                'author': None,
+                'keywords': self._extract_keywords(title),
+                'images': [],
+                'created_at': datetime.now().isoformat(),
+                'collected_at': datetime.now().isoformat(),
+                'metadata': {
+                    'platform': 'weibo',
+                    'source': 'hot_band',
+                    'category': entry.get('category'),
+                },
+            })
+        return items
+
     async def _fetch_from_mobile_api(self, count: int) -> List[Dict[str, Any]]:
-        """从移动端API获取热搜数据"""
+        """从移动端API获取热搜数据（2026-12-03 实测 432 风控，保留为备选）"""
         headers = {
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.0",
             "Accept": "application/json, text/plain, */*",

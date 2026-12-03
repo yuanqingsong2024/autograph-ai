@@ -33,9 +33,11 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
             config: 爬虫配置
         """
         super().__init__(config)
-        # 知乎热榜API（公开接口，返回JSON）
-        self.api_url = "https://www.zhihu.com/api/v3/feed/topstory/hot-lists/total"
-        # 知乎热榜网页版（备用）
+        # 知乎热榜API（2026-12-03 实测可用，返回 JSON）
+        self.api_url = "https://api.zhihu.com/topstory/hot-list"
+        # 旧版 v3 feed 接口（2026-12-03 实测 401，作为备选）
+        self.backup_api_url = "https://www.zhihu.com/api/v3/feed/topstory/hot-lists/total"
+        # 知乎热榜网页版（2026-12-03 实测 403 反爬，作为备选）
         self.web_url = "https://www.zhihu.com/hot"
         # 知乎问题基础URL
         self.question_base_url = "https://www.zhihu.com/question"
@@ -92,16 +94,32 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
             await self._rate_limiter.acquire()
         
         data = []
-        
-        # 策略1: 首先尝试API接口
+
+        # 策略顺序依据 2026-12-03 容器内实测（见 R1-report.md）：
+        #   - api.zhihu.com/topstory/hot-list：HTTP 200，30 条真实热榜
+        #   - www.zhihu.com/api/v3/feed/topstory/hot-lists/total：HTTP 401
+        #   - 网页版 www.zhihu.com/hot：HTTP 403 (zse-ck 反爬)
+        # 故 api.zhihu.com 为主路径，其余仅在主路径失效时兜底。
+
+        # 策略1: api.zhihu.com 热榜接口（实测可用）
         try:
             data = await self._fetch_from_api(count)
             if data:
-                logger.info(f"API接口获取成功: {len(data)} 条")
+                logger.info(f"api.zhihu.com 接口获取成功: {len(data)} 条")
         except Exception as e:
-            logger.warning(f"API接口失败: {str(e)}")
-        
-        # 策略2: 如果API失败，尝试网页版
+            logger.warning(f"api.zhihu.com 接口失败: {str(e)}")
+
+        # 策略2: 旧版 v3 feed 接口（实测 401，作为备选）
+        if not data:
+            try:
+                logger.warning("api.zhihu.com 失败，尝试 v3 feed 接口")
+                data = await self._fetch_from_v3_feed(count)
+                if data:
+                    logger.info(f"v3 feed 接口获取成功: {len(data)} 条")
+            except Exception as e:
+                logger.warning(f"v3 feed 接口失败: {str(e)}")
+
+        # 策略3: 如果API失败，尝试网页版（实测 403 反爬，作为备选）
         if not data:
             try:
                 logger.warning("API接口失败，尝试网页版")
@@ -110,8 +128,8 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                     logger.info(f"网页版获取成功: {len(data)} 条")
             except Exception as e:
                 logger.warning(f"网页版失败: {str(e)}")
-        
-        # 策略3: 如果都失败，使用降级数据
+
+        # 策略4: 如果都失败，使用降级数据（最后兜底）
         if not data:
             logger.warning("所有数据源失败，使用降级策略")
             data = self._get_fallback_data(count)
@@ -745,34 +763,58 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         logger.info(f"使用降级数据：返回 {len(items)} 条通用热门话题")
         return items
     
+    async def _fetch_from_v3_feed(self, count: int) -> List[Dict[str, Any]]:
+        """从旧版 v3 feed 接口获取数据（2026-12-03 实测 401，保留为备选）"""
+        try:
+            headers = {
+                "User-Agent": self._get_random_user_agent(),
+                "Referer": "https://www.zhihu.com/hot",
+                "Accept": "application/json, text/plain, */*",
+                "x-requested-with": "fetch",
+            }
+            params = {"limit": count, "desktop": "true"}
+            response_text = await self._make_request(
+                self.backup_api_url,  # v3 feed hot-lists/total
+                headers=headers,
+                params=params,
+                method="GET",
+            )
+            return self._parse_api_response(response_text, count)
+        except Exception as e:
+            logger.warning(f"v3 feed 接口请求失败: {str(e)}")
+            return []
+
     async def _fetch_from_api(self, count: int) -> List[Dict[str, Any]]:
         """
-        从API接口获取数据
-        
+        从 api.zhihu.com 热榜接口获取数据（2026-12-03 实测可用）
+
         Args:
             count: 获取数量
-            
+
         Returns:
             热榜数据列表
         """
         try:
             # 构建请求头
+            # 注意：_make_request 走 aiohttp，运行环境无 Brotli 解码库，
+            # 若声明 Accept-Encoding: br 会导致服务端返回 br 而无法解码 (400)。
+            # 故仅声明 gzip/deflate。
             headers = {
                 "User-Agent": self._get_random_user_agent(),
                 "Referer": "https://www.zhihu.com/hot",
                 "Accept": "application/json, text/plain, */*",
                 "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-                "Accept-Encoding": "gzip, deflate, br",
+                "Accept-Encoding": "gzip, deflate",
                 "Connection": "keep-alive",
                 "x-requested-with": "fetch",
             }
-            
+
             # 构建请求参数
             params = {
                 "limit": count,
                 "desktop": "true",
             }
-            
+
             # 发起请求
             logger.info(f"开始爬取知乎热榜API: {self.api_url}")
             response_text = await self._make_request(

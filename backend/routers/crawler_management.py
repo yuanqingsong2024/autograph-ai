@@ -548,19 +548,42 @@ async def test_crawler(
         try:
             # 执行测试采集
             items = await adapter.fetch_trending(count)
-            
+
             # 计算响应时间
             response_time = (datetime.now() - start_time).total_seconds()
-            
+
             # 获取统计信息
             stats = adapter.get_statistics()
-            
+
+            # 降级判定：依据 items 的 metadata.is_fallback 透出到响应顶层，
+            # 让前端直接消费，不必再从 items_preview 自行推断。
+            is_fallback = bool(items) and all(
+                (it.get('metadata') or {}).get('is_fallback') is True
+                for it in items
+            )
+            fallback_reason = None
+            if is_fallback:
+                fallback_reason = next(
+                    (
+                        (it.get('metadata') or {}).get('fallback_reason')
+                        for it in items
+                        if (it.get('metadata') or {}).get('fallback_reason')
+                    ),
+                    "所有数据源均不可用，已返回占位数据",
+                )
+
             return {
                 "status": "success",
-                "message": f"测试成功，采集到 {len(items)} 条数据",
+                "message": (
+                    f"测试完成，但采集源被反爬拦截，返回的是占位数据，不是真实热搜内容"
+                    if is_fallback
+                    else f"测试成功，采集到 {len(items)} 条数据"
+                ),
                 "data": {
                     "platform": platform,
                     "success": True,
+                    "is_fallback": is_fallback,
+                    "fallback_reason": fallback_reason,
                     "response_time": round(response_time, 2),
                     "items_count": len(items),
                     "items_preview": items[:count],  # 返回预览数据
