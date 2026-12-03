@@ -101,6 +101,24 @@ function stubNewAccount() {
   });
 }
 
+/** 按 UTC 取日历日（与服务的桶口径一致：utcDateKeys / utcDayStart 都按 UTC 切日） */
+function utcDate(offsetDays: number = 0) {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offsetDays));
+}
+
+/** 后端统一格式 `YYYY-MM-DD HH:mm:ss`（UTC naive），与服务 toDate 的解析口径一致 */
+function utcTimestamp(offsetDays: number, hhmmss: string) {
+  const y = utcDate(offsetDays).getUTCFullYear();
+  const m = String(utcDate(offsetDays).getUTCMonth() + 1).padStart(2, "0");
+  const d = String(utcDate(offsetDays).getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d} ${hhmmss}`;
+}
+
+/** 造数用的「今天 / 昨天」：随运行当天推导，不再写死绝对日期（修日期硬编码漂移） */
+const TODAY = utcTimestamp(0, "02:00:00");
+const YESTERDAY = utcTimestamp(-1, "02:00:00");
+
 /** 有数据的账号：三处计数 2/2/2、2 个平台、3 天各 1 次发布、质量分布 1/1/0 */
 function stubAccountWithData() {
   serviceGetMock.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
@@ -108,10 +126,10 @@ function stubAccountWithData() {
     if (url === "/data-collection/list") {
       const isToday = Boolean(params.start_date);
       const items = isToday
-        ? [{ id: 1, title: "今天采集", created_at: "2026-11-27 02:00:00" }]
+        ? [{ id: 1, title: "今天采集", created_at: TODAY }]
         : [
-            { id: 1, title: "今天采集", created_at: "2026-11-27 02:00:00" },
-            { id: 2, title: "昨天采集", created_at: "2026-11-26 02:00:00" },
+            { id: 1, title: "今天采集", created_at: TODAY },
+            { id: 2, title: "昨天采集", created_at: YESTERDAY },
           ];
       return Promise.resolve({ success: true, data: { items, total: isToday ? 1 : 2 } });
     }
@@ -120,8 +138,8 @@ function stubAccountWithData() {
         success: true,
         data: {
           items: [
-            { id: 1, title: "今天生成", created_at: "2026-11-27 03:00:00" },
-            { id: 2, title: "昨天生成", created_at: "2026-11-26 03:00:00" },
+            { id: 1, title: "今天生成", created_at: TODAY },
+            { id: 2, title: "昨天生成", created_at: YESTERDAY },
           ],
           total: 2,
         },
@@ -132,10 +150,10 @@ function stubAccountWithData() {
         success: true,
         data: {
           items: [
-            { id: 1, title: "今天发布1", platform: "微博", publish_time: "2026-11-27 04:00:00" },
-            { id: 2, title: "今天发布2", platform: "微博", publish_time: "2026-11-27 05:00:00" },
-            { id: 3, title: "今天发布3", platform: "微博", publish_time: "2026-11-27 06:00:00" },
-            { id: 4, title: "昨天发布", platform: "微信", publish_time: "2026-11-26 04:00:00" },
+            { id: 1, title: "今天发布1", platform: "微博", publish_time: utcTimestamp(0, "04:00:00") },
+            { id: 2, title: "今天发布2", platform: "微博", publish_time: utcTimestamp(0, "05:00:00") },
+            { id: 3, title: "今天发布3", platform: "微博", publish_time: utcTimestamp(0, "06:00:00") },
+            { id: 4, title: "昨天发布", platform: "微信", publish_time: utcTimestamp(-1, "04:00:00") },
           ],
           total: 4,
         },
@@ -324,13 +342,15 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
     expect(stats.totalGeneratedContent).toBe(2);
     expect(stats.totalPublishedContent).toBe(4);
 
-    // 发布 3 条（微博 3）落在 11-27、微信 1 条落在 11-26
-    expect(trend.dates).toContain("2026-11-27");
-    expect(trend.dates).toContain("2026-11-26");
-    const idx27 = trend.dates.indexOf("2026-11-27");
-    const idx26 = trend.dates.indexOf("2026-11-26");
-    expect(trend.publishing[idx27]).toBe(3);
-    expect(trend.publishing[idx26]).toBe(1);
+    // 发布 3 条（微博 3）落在今天、微信 1 条落在昨天（日期随运行当天推导，不写死）
+    const todayKey = trend.dates[trend.dates.length - 1];
+    const yesterdayKey = trend.dates[trend.dates.length - 2];
+    expect(todayKey).toBe(utcDate(0).toISOString().slice(0, 10));
+    expect(yesterdayKey).toBe(utcDate(-1).toISOString().slice(0, 10));
+    const idxToday = trend.dates.indexOf(todayKey);
+    const idxYesterday = trend.dates.indexOf(yesterdayKey);
+    expect(trend.publishing[idxToday]).toBe(3);
+    expect(trend.publishing[idxYesterday]).toBe(1);
     expect(trend.totals.publishing).toBe(4);
     // 变异防线：平台分布若仍读 /configs/overview 的 enabled，activePlatforms 会变 0，这条转红
     expect(stats.activePlatforms).toBe(2);
@@ -346,7 +366,7 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
       props: {
         stats: { activePlatforms: 2 },
         trend: {
-          dates: ["2026-11-27"],
+          dates: [utcDate(0).toISOString().slice(0, 10)],
           collection: [2],
           generation: [2],
           publishing: [4],
@@ -373,8 +393,15 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
   });
 
   it("趋势图画进 chart 的序列就是真实聚合结果（X 轴也来自同一序列的日期键）", () => {
+    // 日期由运行当天推导（不写死绝对日期）：昨天 → 今天
+    const yesterdayKey = utcDate(-1).toISOString().slice(0, 10);
+    const todayKey = utcDate(0).toISOString().slice(0, 10);
+    const mmdd = (key: string) => {
+      const [, month, day] = key.split("-");
+      return `${Number(month)}/${Number(day)}`;
+    };
     const trend = {
-      dates: ["2026-11-27", "2026-11-28"],
+      dates: [yesterdayKey, todayKey],
       collection: [2, 0],
       generation: [2, 0],
       publishing: [4, 0],
@@ -392,7 +419,7 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
     });
 
     const option = JSON.parse(wrapper.find('[data-testid="trend-chart-container"] .v-chart').attributes("data-option"));
-    expect(option.xAxis.data).toEqual(["11/27", "11/28"]);
+    expect(option.xAxis.data).toEqual([mmdd(yesterdayKey), mmdd(todayKey)]);
     expect(option.series[0].data).toEqual([2, 0]);
     expect(option.series[2].data).toEqual([4, 0]);
   });
