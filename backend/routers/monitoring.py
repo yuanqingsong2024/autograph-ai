@@ -19,15 +19,32 @@ router = APIRouter()
 
 
 def _check_minio_health() -> dict:
-    """检查 MinIO 存储连通性"""
+    """检查 MinIO 存储连通性。
+
+    三态口径（R3）：必须区分「未配置/禁用」与「故障」——
+    - disabled：部署未启用对象存储（MINIO_ENABLED=false），属环境未配置，
+      不是服务故障，不得报成 unhealthy（否则把「没接」伪装成「坏了」）；
+    - healthy：已启用且能列出桶；
+    - unhealthy：已启用但探测失败（连接/凭证/权限等真实故障）。
+    """
     try:
-        from backend.core.minio_client import get_minio_client
-        client = get_minio_client()
-        if client and client.client:
-            # 尝试列出桶（极轻量操作）
-            list(client.client.list_buckets())
-            return {"status": "healthy", "error": None}
-        return {"status": "disabled", "error": "MinIO 客户端未初始化"}
+        from backend.core.minio_client import minio_client
+    except Exception as e:  # 客户端模块本身加载失败 ⇒ 存储不可用
+        return {"status": "unhealthy", "error": str(e)}
+    # 未启用（环境未配置）⇒ disabled，前端显示「未配置」而非「异常」
+    if not getattr(minio_client, "enabled", False):
+        return {"status": "disabled", "error": "MinIO 未启用 (MINIO_ENABLED=false)"}
+    client = getattr(minio_client, "client", None)
+    if not client:
+        # 已声明启用但客户端未初始化成功 ⇒ 真实故障
+        return {
+            "status": "unhealthy",
+            "error": f"MinIO 客户端未初始化 endpoint={getattr(minio_client, 'endpoint', '')}",
+        }
+    try:
+        # 尝试列出桶（极轻量操作）
+        list(client.list_buckets())
+        return {"status": "healthy", "error": None}
     except Exception as e:
         return {"status": "unhealthy", "error": str(e)}
 
@@ -102,10 +119,12 @@ async def health_check(current_user: dict = Depends(get_current_user)) -> Dict[s
             }
         }
         
-        # 如果数据库不健康，标记为 degraded
-        if not db_healthy:
+        # 降级判定：数据库或对象存储**真实故障**才降级；对象存储「未启用/disabled」
+        # 属环境未配置，不算故障，不得把整体拖成 degraded（R3 口径）。
+        minio_status = health_status["services"]["minio"]["status"]
+        if not db_healthy or minio_status == "unhealthy":
             health_status["status"] = "degraded"
-        
+
         return health_status
     
     except Exception as e:

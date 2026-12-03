@@ -162,6 +162,7 @@ import {
 } from "@element-plus/icons-vue";
 import { applyStaggerAnimation } from '@/composables/useStaggerAnimation';
 import { useRipple } from '@/composables/useRipple';
+import { healthText, healthClass as healthClassOf } from '@/utils/healthStatus';
 
 /**
  * Props定义
@@ -237,23 +238,11 @@ const healthLabel = computed(() =>
   serviceText(props.systemHealth?.status),
 );
 
-/** 单个服务状态 → 中文文案 */
-const serviceText = (status) =>
-  ({ healthy: "正常", degraded: "降级", unhealthy: "异常" })[status] || "未知";
+/** 单个服务状态 → 中文文案：与顶部卡片同源（healthStatus.healthText），四态含「未配置」 */
+const serviceText = (status) => healthText(status);
 
-/** 单个服务状态 → 样式类 */
-const serviceClass = (status) => {
-  switch (status) {
-    case "healthy":
-      return "status-normal";
-    case "degraded":
-      return "status-warning";
-    case "unhealthy":
-      return "status-error";
-    default:
-      return "status-unknown";
-  }
-};
+/** 单个服务状态 → 样式类：与顶部卡片同源（healthStatus.healthClass，别名 healthClassOf） */
+const serviceClass = (status) => healthClassOf(status);
 
 /** 带单位的数值：接口缺失时显示「—」（不再伪造 45ms 之类的示例值） */
 const unitValue = (value, unit) =>

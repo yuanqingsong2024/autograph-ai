@@ -100,12 +100,15 @@
       </div>
     </div>
 
-    <!-- 系统状态卡片 -->
+    <!-- 系统状态卡片：徽章读真实探针 systemHealth.status，与底部「系统健康」同源判定 -->
     <div class="stats-card modern-card ripple-container" @click="$emit('navigate', 'settings')">
-      <div class="status-badge" :class="getStatusClass('normal')">
-        <el-icon><CircleCheck /></el-icon>
-        <span>正常</span>
-      </div>
+    <div class="status-badge" :class="systemHealthClass">
+      <el-icon>
+        <CircleCheck v-if="isHealthy" />
+        <Warning v-else />
+      </el-icon>
+      <span>{{ systemHealthLabel }}</span>
+    </div>
       <div class="card-body">
         <div class="icon-wrapper">
           <div class="stats-icon platform-config">
@@ -154,7 +157,9 @@ import {
   ArrowUp,
   Setting,
   CircleCheck,
+  Warning,
 } from "@element-plus/icons-vue";
+import { healthText, healthClass } from "@/utils/healthStatus";
 import { useNumberAnimation } from "@/composables/useNumberAnimation";
 // 导入优化组件和 Hooks
 import SkeletonCard from '@/components/SkeletonCard.vue';
@@ -189,6 +194,11 @@ const props = defineProps({
   loading: {
     type: Boolean,
     default: false,
+  },
+  /** 系统健康探针读数（顶部「系统状态」徽章的真实来源，与底部卡片同源） */
+  systemHealth: {
+    type: Object,
+    default: () => ({}),
   },
 });
 
@@ -275,6 +285,16 @@ const getStatusClass = (status) => {
       return "status-unknown";
   }
 };
+
+// ==================== 顶部「系统状态」徽章：与底部「系统健康」同源（R3） ====================
+// 改动前徽章硬编码 getStatusClass('normal') + <span>正常</span>，从不读探针，
+// 于是顶部恒「正常」、底部却「降级」。现在两处共用 healthStatus 的同一判定与文案。
+/** 顶部徽章文案：读真实探针 systemHealth.status，缺省「未知」（不用「正常」顶替） */
+const systemHealthLabel = computed(() => healthText(props.systemHealth?.status));
+/** 顶部徽章样式类：与底部卡片同一套 healthClass 映射 */
+const systemHealthClass = computed(() => healthClass(props.systemHealth?.status));
+/** 是否健康：只有探针明确 healthy 才打勾，降级/异常/未配置/未知都显示警示图标 */
+const isHealthy = computed(() => props.systemHealth?.status === "healthy");
 
 // ==================== 交互动效优化 ====================
 

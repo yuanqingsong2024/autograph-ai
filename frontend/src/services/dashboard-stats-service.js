@@ -1,5 +1,6 @@
 import { service } from "@/api/client";
 import { createLogger } from "@/utils/logger";
+import { healthText, deriveOverallStatus } from "@/utils/healthStatus";
 const log = createLogger("dashboard-stats-service");
 
 /**
@@ -412,16 +413,36 @@ export class DashboardStatsService {
     };
     if (!payload) return unavailable;
 
-    const status = String(payload.status || "").toLowerCase();
+    // 服务项状态四态归一：disabled（未配置）必须与 unhealthy（故障）分开，
+    // 否则「未启用 MinIO」会被前端显示成「异常」，把未配置伪装成故障（R3）。
+    const serviceStatus = (value) =>
+      ["healthy", "degraded", "unhealthy", "disabled"].includes(value)
+        ? value
+        : "unknown";
+    const rawDatabase = payload.services?.database;
     const rawMinio = payload.services?.minio;
+    const database = serviceStatus(
+      typeof rawDatabase === "string" ? rawDatabase : rawDatabase?.status,
+    );
+    const minio = serviceStatus(
+      typeof rawMinio === "string" ? rawMinio : rawMinio?.status,
+    );
+
+    // 整体结论：探针已给出 status 就用探针的；缺失时由各服务项统一推导
+    // （deriveOverallStatus：unhealthy⇒degraded，disabled 不降级）。顶/底共用同一判定。
+    const probeStatus = String(payload.status || "").toLowerCase();
+    const status = ["healthy", "degraded", "unhealthy"].includes(probeStatus)
+      ? probeStatus
+      : deriveOverallStatus({ database, minio });
+
     return {
       available: true,
-      status: ["healthy", "degraded", "unhealthy"].includes(status) ? status : "unknown",
-      label: { healthy: "正常", degraded: "部分异常", unhealthy: "异常" }[status] || "未知",
+      status,
+      // label 与底部卡片同源（healthText），杜绝一词两译
+      label: healthText(status),
       responseTime: Number.isFinite(responseTime) ? responseTime : null,
-      database: payload.services?.database?.status || "unknown",
-      minio:
-        typeof rawMinio === "string" ? rawMinio : rawMinio?.status || "unknown",
+      database,
+      minio,
       cpuPercent: this.optionalNumber(payload.system?.cpu_percent),
       memoryPercent: this.optionalNumber(payload.system?.memory_percent),
       diskPercent: this.optionalNumber(payload.system?.disk_percent),
