@@ -85,6 +85,7 @@
       :items-count="testResultDialog.itemsCount"
       :items="testResultDialog.items"
       :is-fallback="testResultDialog.isFallback"
+      :fallback-reason="testResultDialog.fallbackReason"
       :error="testResultDialog.error"
     />
   </div>

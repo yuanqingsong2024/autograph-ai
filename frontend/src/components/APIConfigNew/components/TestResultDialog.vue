@@ -18,10 +18,13 @@
       <div v-if="isFallback" class="fallback-alert">
         <el-icon><WarningFilled /></el-icon>
         <div class="fallback-text">
-          <strong>结果为降级数据</strong>
+          <strong>结果为占位数据，不是真实热搜内容</strong>
           <span>
-            后端已连通，但目标站返回反爬拦截，返回的是通用占位话题，不是真实热搜内容。
-            下方统计中的「成功」仅代表接口通路正常。
+            后端已连通，但目标站返回反爬拦截，当前返回的是通用占位话题，不是真实热搜内容。
+            下方统计中的「成功」仅代表接口通路正常，不代表采到了真实数据。
+          </span>
+          <span v-if="fallbackReason" class="fallback-reason">
+            降级原因：{{ fallbackReason }}
           </span>
         </div>
       </div>
@@ -29,7 +32,7 @@
       <div class="success-header">
         <div class="success-icon">{{ isFallback ? "⚠️" : "✅" }}</div>
         <div class="success-info">
-          <h3>{{ isFallback ? "接口连通，但采集被拦截" : "测试成功" }}</h3>
+          <h3>{{ isFallback ? "接口连通，但返回的是占位数据" : "测试成功" }}</h3>
           <div class="summary-stats">
             <div class="stat-item">
               <span class="stat-label">采集数量</span>
@@ -135,6 +138,8 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   /** 后端返回的是降级占位数据（采集源被反爬拦截）时为 true */
   isFallback: { type: Boolean, default: false },
+  /** 降级原因（后端透出），用于在弹窗显著说明占位性质 */
+  fallbackReason: { type: String, default: "" },
   error: { type: String, default: "" },
 });
 

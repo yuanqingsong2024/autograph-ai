@@ -93,6 +93,8 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     // 后端采集源被拦截时会静默走降级策略（metadata.is_fallback=true），
     // 这类「成功」不是真实连通结果，必须在弹窗里说清楚。
     isFallback: false,
+    // 降级原因（后端透出的 fallback_reason），用于弹窗显著说明
+    fallbackReason: "",
     error: "",
   });
 
@@ -187,6 +189,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     testResultDialog.success = false;
     testResultDialog.items = [];
     testResultDialog.isFallback = false;
+    testResultDialog.fallbackReason = "";
     testResultDialog.error = "";
     testResultDialog.visible = true;
     testingCrawlers[platformId] = true;
@@ -209,16 +212,19 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       );
       if (response?.status === "success" && response.data) {
         const previewItems = response.data.items_preview || [];
-        // 后端在采集源被反爬拦截时会返回降级占位数据，标 is_fallback=true
+        // 后端已在响应顶层透出 is_fallback / fallback_reason（R1），
+        // 优先直接消费；保留 items_preview 推断作为旧后端的兜底。
         const fallbackOnly =
-          previewItems.length > 0 &&
-          previewItems.every((it) => it?.metadata?.is_fallback === true);
+          response.data.is_fallback === true ||
+          (previewItems.length > 0 &&
+            previewItems.every((it) => it?.metadata?.is_fallback === true));
 
         testResultDialog.success = true;
         testResultDialog.responseTime = response.data.response_time;
         testResultDialog.itemsCount = response.data.items_count;
         testResultDialog.items = previewItems;
         testResultDialog.isFallback = fallbackOnly;
+        testResultDialog.fallbackReason = response.data.fallback_reason || "";
 
         await loadCrawlerStats();
       } else {

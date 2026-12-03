@@ -210,6 +210,29 @@ describe("SYS1 · 单平台爬虫测试请求", () => {
     expect(testResultDialog.isFallback).toBe(true);
   });
 
+  it("R1：后端顶层 is_fallback=true 时前端直接消费，不再依赖 items_preview 推断", async () => {
+    // 后端已在响应顶层透出 is_fallback / fallback_reason；即使 preview
+    // 缺 metadata，前端也必须据顶层标记判为占位。
+    servicePostMock.mockResolvedValue({
+      status: "success",
+      data: {
+        response_time: 4.9,
+        items_count: 3,
+        is_fallback: true,
+        fallback_reason: "所有数据源均不可用，已返回占位数据",
+        items_preview: [{ title: "#今日热点新闻#" }],
+      },
+    });
+
+    const { testCrawler, testResultDialog } = createCfg();
+    await testCrawler("weibo");
+
+    expect(testResultDialog.isFallback).toBe(true);
+    expect(testResultDialog.fallbackReason).toBe(
+      "所有数据源均不可用，已返回占位数据",
+    );
+  });
+
   it("真实采集到数据时不得误标为降级", async () => {
     servicePostMock.mockResolvedValue({
       status: "success",
