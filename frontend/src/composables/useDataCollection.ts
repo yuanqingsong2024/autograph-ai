@@ -988,19 +988,31 @@ export function useDataCollection(options: UseDataCollectionOptions = {}) {
       const cacheKey = `collection-list-${JSON.stringify(params)}`;
 
       // 使用缓存管理器获取数据（缓存优先，后台刷新）
+      // 注意：拦截器 createResponseInterceptor 只 return response.data，
+      // 并不解包业务信封，故调用方拿到的是完整信封
+      // `{status:"success", data:{items,total,page,size,pages}}`，
+      // 必须先读 `data` 再取列表，否则空列表也会被误判为「结构异常」。
       const response = await dataCollectionCache.get(cacheKey, () =>
         api.dataCollection.getList(params),
-      ) as { items?: CollectionData[]; total?: number } | null;
+      ) as Record<string, unknown> | null;
 
-      if (response && response.items) {
-        collectionData.value = response.items;
-        pagination.value.total = response.total || 0;
+      // 与 services/dashboard-stats-service.js 的 readList/readPayload 口径保持一致：
+      // 统一读信封 data，同时兼容去掉 data 包裹的裸 {items,total}（向后兼容）。
+      const payload =
+        response && typeof response === "object"
+          ? ((response.data as Record<string, unknown> | undefined) ?? response)
+          : null;
+
+      if (payload && Array.isArray(payload.items)) {
+        collectionData.value = payload.items as CollectionData[];
+        pagination.value.total =
+          typeof payload.total === "number" ? payload.total : 0;
 
         if (collectionData.value.length === 0) {
           ElMessage.info("暂无采集数据，请先进行数据采集");
         }
       } else {
-        console.warn("响应数据结构不符合预期:", response);
+        log.warn("响应数据结构不符合预期:", response);
         collectionData.value = [];
         pagination.value.total = 0;
         ElMessage.warning("数据格式异常，请联系管理员");
