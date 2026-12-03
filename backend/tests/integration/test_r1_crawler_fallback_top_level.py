@@ -21,15 +21,30 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.routers import crawler_management
+from backend.services.crawlers.base_crawler_adapter import (
+    BaseCrawlerAdapter,
+    CrawlerConfig,
+)
 
 
 def _make_adapter(items):
-    class FakeAdapter:
-        async def fetch_trending(self, count):
-            return items[:count]
+    """测试桩必须复用真实 BaseCrawlerAdapter 的归类/统计逻辑。
 
-        def get_statistics(self):
-            return {"success_rate": 100, "total_requests": 1}
+    端点在 R2 之后统一走 adapter.run_test()（计时 + 归类 + 记统计），
+    若桩只实现 fetch_trending 就会因缺少 run_test 而落入失败分支，
+    用例就测不到「降级标记透出」本身。故继承真实基类，只覆盖数据来源。
+    """
+
+    class FakeAdapter(BaseCrawlerAdapter):
+        def __init__(self):
+            super().__init__(CrawlerConfig())
+            self._items = items
+
+        async def fetch_trending(self, count):
+            return self._items[:count]
+
+        def get_platform_name(self):
+            return "weibo"
 
     return FakeAdapter()
 
