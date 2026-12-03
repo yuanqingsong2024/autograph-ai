@@ -4,10 +4,11 @@
       <!-- 建议下一步行动 -->
       <NextActionsPanel class="stagger-enter" style="--stagger-index: 1" />
 
-      <!-- 美化的统计卡片 -->
+      <!-- 美化的统计卡片（传入 systemHealth：顶部「系统状态」与底部同源判定） -->
       <StatsCards
         :stats="stats"
         :loading="loading"
+        :system-health="systemHealth"
         class="stagger-enter"
         style="--stagger-index: 2"
         @navigate="handleNavigate"
