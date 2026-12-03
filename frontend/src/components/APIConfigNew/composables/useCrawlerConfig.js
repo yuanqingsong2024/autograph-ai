@@ -130,6 +130,9 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
               today_count: stats.total_requests || 0,
               success_rate: stats.success_rate || 0,
               avg_response_time: stats.average_response_time || 0,
+              // R2：降级（占位）次数单列，用于在 UI 上区分「成功/降级/失败」。
+              // 降级不计入成功率分子/分母，只额外标注。
+              fallback_count: stats.fallback_count || 0,
             };
             platform.enabled =
               platform.integrated !== false && stats.enabled !== false;
@@ -212,12 +215,15 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       );
       if (response?.status === "success" && response.data) {
         const previewItems = response.data.items_preview || [];
-        // 后端已在响应顶层透出 is_fallback / fallback_reason（R1），
-        // 优先直接消费；保留 items_preview 推断作为旧后端的兜底。
+        // R1+R2：优先消费后端提到顶层的 is_fallback 标记（run_test 归类产物）；
+        // 该字段为显式 boolean 时以它为准，否则再用 items_preview 逐条推断，兼容旧后端。
         const fallbackOnly =
-          response.data.is_fallback === true ||
-          (previewItems.length > 0 &&
-            previewItems.every((it) => it?.metadata?.is_fallback === true));
+          typeof response.data.is_fallback === "boolean"
+            ? response.data.is_fallback
+            : previewItems.length > 0 &&
+              previewItems.every(
+                (it) => it?.metadata?.is_fallback === true,
+              );
 
         testResultDialog.success = true;
         testResultDialog.responseTime = response.data.response_time;

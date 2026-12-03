@@ -76,9 +76,21 @@
       <!-- 今日采集列 -->
       <el-table-column label="今日采集" width="100" align="center">
         <template #default="{ row }">
-          <span :style="statValueStyle">
-            {{ row.stats?.today_count || 0 }} 次
-          </span>
+          <div class="stat-cell">
+            <span :style="statValueStyle">
+              {{ row.stats?.today_count || 0 }} 次
+            </span>
+            <!-- R2：降级（占位）次数>0 时显式标注，让用户知道这些采集不是真实数据 -->
+            <el-tooltip
+              v-if="(row.stats?.fallback_count || 0) > 0"
+              content="其中含降级（占位）数据，降级不计入成功率"
+              placement="top"
+            >
+              <el-tag size="small" type="warning" class="fallback-tag">
+                降级 {{ row.stats.fallback_count }}
+              </el-tag>
+            </el-tooltip>
+          </div>
         </template>
       </el-table-column>
 
@@ -445,6 +457,18 @@ const formatResponseTime = (time) => {
 
       &.danger {
         color: #dc2626 !important;
+      }
+    }
+
+    // R2：今日采集单元格——主数值 + 降级标注上下排列
+    .stat-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+
+      .fallback-tag {
+        transform: scale(0.9); // 略微缩小，避免撑高行
       }
     }
 
