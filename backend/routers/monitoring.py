@@ -11,6 +11,8 @@ import logging
 import psutil
 import os
 
+from sqlalchemy import text
+
 from backend.core.monitoring import get_monitoring_service
 from backend.core.database import engine
 
@@ -57,8 +59,11 @@ def check_database_health() -> tuple[bool, Optional[str]]:
     """
     try:
         # 使用 SQLAlchemy 引擎执行简单查询
+        # 注意：SQLAlchemy 2.0 下 execute 必须接收可执行对象，
+        # 裸字符串会抛 "Not an executable object"（探测器自身错误，非数据库故障），
+        # 故用 text() 包装，与本仓其它位置（如 test_database.py）写法对齐。
         with engine.connect() as conn:
-            conn.execute("SELECT 1")
+            conn.execute(text("SELECT 1"))
         return True, None
     except Exception as e:
         return False, str(e)
