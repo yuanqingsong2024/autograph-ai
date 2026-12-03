@@ -10,21 +10,41 @@
           {{ store.currentBrand?.brand.canonical_name ?? "" }}
         </el-tag>
       </div>
-      <el-select
-        v-model="selectedCampaignId"
-        placeholder="选择 Campaign"
-        clearable
-        filterable
-        class="geo-promotion__campaign-select"
-        @change="onCampaignChange"
-      >
-        <el-option
-          v-for="brand in store.brands"
-          :key="brand.campaign.id"
-          :label="brand.campaign.name"
-          :value="brand.campaign.id"
-        />
-      </el-select>
+      <div class="geo-promotion__header-actions">
+        <el-select
+          v-model="selectedCampaignId"
+          placeholder="选择 Campaign"
+          clearable
+          filterable
+          class="geo-promotion__campaign-select"
+          data-testid="campaign-select"
+          @change="onCampaignChange"
+        >
+          <el-option
+            v-for="brand in store.brands"
+            :key="brand.campaign.id"
+            :label="brand.campaign.name"
+            :value="brand.campaign.id"
+          />
+          <template #empty>
+            <div class="geo-promotion__campaign-empty" data-testid="campaign-empty">
+              <span>暂无 Campaign</span>
+              <el-button
+                link
+                type="primary"
+                size="small"
+                data-testid="campaign-empty-create"
+                @click="brandDrawerOpen = true"
+              >新建品牌档案</el-button>
+            </div>
+          </template>
+        </el-select>
+        <el-button
+          type="primary"
+          data-testid="create-brand-btn"
+          @click="brandDrawerOpen = true"
+        >新建品牌档案</el-button>
+      </div>
     </div>
 
     <el-alert
@@ -53,7 +73,12 @@
         <MonitoringWorkspace v-if="activeTab === 'monitoring'" />
       </el-tab-pane>
     </el-tabs>
-  
+
+    <BrandDrawer
+      v-model:open="brandDrawerOpen"
+      :brand="editingBrand"
+      @saved="onBrandSaved"
+    />
     </div>
 </div>
 </template>
@@ -61,19 +86,31 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
 import { useGeoTrustedStore } from "@/stores/geo_trusted";
+import type { BrandDetail } from "@/api/modules/geo_trusted";
 import KnowledgeWorkspace from "./components/KnowledgeWorkspace.vue";
 import DiagnosisWorkspace from "./components/DiagnosisWorkspace.vue";
 import GenerationWorkspace from "./components/GenerationWorkspace.vue";
 import AssetWorkspace from "./components/AssetWorkspace.vue";
 import MonitoringWorkspace from "./components/MonitoringWorkspace.vue";
+import BrandDrawer from "./components/BrandDrawer.vue";
 
 const store = useGeoTrustedStore();
 const activeTab = ref("knowledge");
 const selectedCampaignId = ref<number | null>(null);
+const brandDrawerOpen = ref(false);
+const editingBrand = ref<BrandDetail | null>(null);
 
 async function onCampaignChange(campaignId: number | null): Promise<void> {
   if (campaignId === null) return;
   await store.setCampaign(campaignId);
+}
+
+async function onBrandSaved(detail: BrandDetail): Promise<void> {
+  editingBrand.value = null;
+  // 刷新顶部 Campaign 下拉与品牌列表，并选中新 Campaign
+  await store.fetchBrands();
+  selectedCampaignId.value = detail.campaign.id;
+  await store.setCampaign(detail.campaign.id);
 }
 
 async function onTabChange(): Promise<void> {
@@ -135,8 +172,23 @@ watch(
   font-size: 18px;
   font-weight: 600;
 }
+.geo-promotion__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .geo-promotion__campaign-select {
   width: 260px;
+}
+.geo-promotion__campaign-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 .geo-promotion__error {
   margin-bottom: 16px;
