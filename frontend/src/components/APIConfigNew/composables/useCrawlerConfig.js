@@ -128,6 +128,9 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
               today_count: stats.total_requests || 0,
               success_rate: stats.success_rate || 0,
               avg_response_time: stats.average_response_time || 0,
+              // R2：降级（占位）次数单列，用于在 UI 上区分「成功/降级/失败」。
+              // 降级不计入成功率分子/分母，只额外标注。
+              fallback_count: stats.fallback_count || 0,
             };
             platform.enabled =
               platform.integrated !== false && stats.enabled !== false;
@@ -209,10 +212,15 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       );
       if (response?.status === "success" && response.data) {
         const previewItems = response.data.items_preview || [];
-        // 后端在采集源被反爬拦截时会返回降级占位数据，标 is_fallback=true
+        // R2：优先消费后端提到顶层的 is_fallback 标记（run_test 归类产物）；
+        // 兜底再用 items_preview 逐条推断，兼容旧后端。
         const fallbackOnly =
-          previewItems.length > 0 &&
-          previewItems.every((it) => it?.metadata?.is_fallback === true);
+          typeof response.data.is_fallback === "boolean"
+            ? response.data.is_fallback
+            : previewItems.length > 0 &&
+              previewItems.every(
+                (it) => it?.metadata?.is_fallback === true,
+              );
 
         testResultDialog.success = true;
         testResultDialog.responseTime = response.data.response_time;

@@ -95,9 +95,126 @@ class BaseCrawlerAdapter(ABC):
         self._health_monitor = None  # 将在子类中注入
         self._request_count = 0
         self._success_count = 0
+        self._fallback_count = 0
         self._failure_count = 0
         self._total_response_time = 0.0
+        self._last_response_time = 0.0  # 最近一次尝试的耗时（供确定性测试）
         self._last_fetch_time: Optional[datetime] = None
+
+    # ========================================
+    # 统一统计口径（R2）
+    #
+    # 三个平台共用同一套计数规则，定义如下：
+    #   - 一次「逻辑采集/测试尝试」= 调用 fetch_trending / search_by_keywords
+    #     （或 run_test 包装）一次，无论内部发起多少次 HTTP 请求都只算一次。
+    #   - 每次尝试归入三类之一：
+    #       success  —— 返回真实数据（非降级占位）
+    #       fallback —— 采集源被拦截，返回了降级（占位）数据
+    #       failure  —— 抛异常或返回空
+    #   - total_requests（前端「今日采集」）= success + fallback + failure
+    #   - success_rate = success / (success + failure) * 100
+    #     降级**同时排除在分子和分母之外**，因此既不会抬高成功率，
+    #     也不会伪装成「真实尝试失败」。
+    #   - average_response_time = 累计耗时 / total_requests
+    #     降级尝试的真实耗时同样计入，不会停留在 0ms。
+    # ========================================
+
+    # 逻辑尝试的三种结果
+    OUTCOME_SUCCESS = "success"
+    OUTCOME_FALLBACK = "fallback"
+    OUTCOME_FAILURE = "failure"
+
+    @staticmethod
+    def classify_outcome(items: Optional[List[Dict[str, Any]]]) -> str:
+        """判定一次采集结果属于 success / fallback / failure。
+
+        降级数据由各 adapter 在 metadata.is_fallback=True 中标记；
+        本方法是**唯一**的降级识别入口，端点与统计都依赖它，避免各写一套。
+
+        Args:
+            items: fetch_trending / search_by_keywords 的返回结果
+
+        Returns:
+            OUTCOME_SUCCESS / OUTCOME_FALLBACK / OUTCOME_FAILURE
+        """
+        if not items:
+            # 空结果：既不是真实数据也不是占位，按失败处理
+            return BaseCrawlerAdapter.OUTCOME_FAILURE
+
+        def _is_fallback_item(it: Any) -> bool:
+            if not isinstance(it, dict):
+                return False
+            metadata = it.get("metadata") or {}
+            # 兼容个别 adapter 可能把标记写在顶层
+            return bool(metadata.get("is_fallback") or it.get("is_fallback"))
+
+        # 全部条目都是降级占位 → 本次尝试整体视为降级
+        if all(_is_fallback_item(it) for it in items):
+            return BaseCrawlerAdapter.OUTCOME_FALLBACK
+        return BaseCrawlerAdapter.OUTCOME_SUCCESS
+
+    def record_outcome(
+        self, outcome: str, response_time: float = 0.0
+    ) -> None:
+        """记录一次逻辑尝试的结果与耗时（三个平台共用，勿在子类重写计数）。
+
+        Args:
+            outcome: success / fallback / failure
+            response_time: 本次尝试的实际耗时（秒），降级也计入
+        """
+        response_time = max(float(response_time or 0.0), 0.0)
+        self._request_count += 1
+        if outcome == self.OUTCOME_SUCCESS:
+            self._success_count += 1
+        elif outcome == self.OUTCOME_FALLBACK:
+            self._fallback_count += 1
+        else:
+            self._failure_count += 1
+        self._total_response_time += response_time
+        self._last_response_time = response_time
+        self._last_fetch_time = datetime.now()
+
+    async def run_test(self, count: int = 5) -> Dict[str, Any]:
+        """统一的测试入口：计时 + 归类 + 记入统计。
+
+        供 POST /crawler/test/{platform} 调用，替代直接调 fetch_trending，
+        保证「测试」一定在统计里留下痕迹（即使降级也计数、耗时也更新）。
+
+        Args:
+            count: 测试采集数量
+
+        Returns:
+            {'items', 'outcome', 'is_fallback', 'fallback_reason', 'response_time'}
+        Raises:
+            透传 fetch_trending 的异常（由调用方决定如何响应）
+        """
+        start = time.perf_counter()
+        try:
+            items = await self.fetch_trending(count)
+        except Exception:
+            elapsed = time.perf_counter() - start
+            self.record_outcome(self.OUTCOME_FAILURE, elapsed)
+            raise
+
+        elapsed = time.perf_counter() - start
+        outcome = self.classify_outcome(items)
+        self.record_outcome(outcome, elapsed)
+
+        fallback_reason = None
+        if outcome == self.OUTCOME_FALLBACK:
+            for it in items:
+                metadata = (it.get("metadata") or {}) if isinstance(it, dict) else {}
+                if metadata.get("fallback_reason"):
+                    fallback_reason = metadata.get("fallback_reason")
+                    break
+
+        return {
+            "items": items,
+            "outcome": outcome,
+            "is_fallback": outcome == self.OUTCOME_FALLBACK,
+            "fallback_reason": fallback_reason,
+            "response_time": elapsed,
+        }
     
     async def __aenter__(self):
         """异步上下文管理器入口"""
@@ -460,21 +577,22 @@ class BaseCrawlerAdapter(ABC):
         for attempt in range(self.config.retry_times):
             try:
                 start_time = datetime.now()
-                self._request_count += 1
-                
+
                 async with self.session.request(
                     method,
                     url,
                     headers=headers,
                     params=params
                 ) as response:
-                    # 记录响应时间
+                    # 记录响应时间（仅用于健康监控，不计入统计计数器）
+                    # R2：统计计数统一由 record_outcome 在「逻辑尝试」层记录，
+                    # HTTP 传输层（含重试、反爬）不得再动 _request_count/
+                    # _success_count/_failure_count，否则一次逻辑采集会因多次
+                    # HTTP 请求被重复计数，且降级被误计为成功。
                     response_time = (datetime.now() - start_time).total_seconds()
-                    self._total_response_time += response_time
-                    
+
                     # 检查反爬虫
                     if response.status == 403:
-                        self._failure_count += 1
                         if self._crawler_logger:
                             self._crawler_logger.log_anti_crawler_detected(
                                 f"HTTP 403: {url}"
@@ -484,16 +602,14 @@ class BaseCrawlerAdapter(ABC):
                         raise AntiCrawlerError(f"访问被拒绝 (403): {url}")
                     
                     if response.status == 429:
-                        self._failure_count += 1
                         if self._crawler_logger:
                             self._crawler_logger.log_rate_limit(0)
                         if self._health_monitor:
                             self._health_monitor.record_failure(f"HTTP 429: {url}")
                         raise RateLimitError(f"请求过于频繁 (429): {url}")
-                    
+
                     # 微博特有的反爬虫状态码 432
                     if response.status == 432:
-                        self._failure_count += 1
                         if self._crawler_logger:
                             self._crawler_logger.log_anti_crawler_detected(
                                 f"HTTP 432 (微博反爬虫): {url}"
@@ -501,18 +617,15 @@ class BaseCrawlerAdapter(ABC):
                         if self._health_monitor:
                             self._health_monitor.record_failure(f"HTTP 432: {url}")
                         raise AntiCrawlerError(f"微博反爬虫检测 (432): {url}")
-                    
+
                     # 检查其他错误状态码
                     if response.status >= 400:
-                        self._failure_count += 1
                         if self._health_monitor:
                             self._health_monitor.record_failure(f"HTTP {response.status}: {url}")
                         raise NetworkError(
                             f"HTTP错误 ({response.status}): {url}"
                         )
-                    
-                    self._success_count += 1
-                    
+
                     # 记录成功到健康监控
                     if self._health_monitor:
                         self._health_monitor.record_success(response_time)
@@ -569,42 +682,49 @@ class BaseCrawlerAdapter(ABC):
                 raise e
         
         # 所有重试都失败
-        self._failure_count += 1
-        
+        # R2：不再在此累加 _failure_count（重试是 HTTP 传输层概念），
+        # 逻辑失败的计数统一在 record_outcome 里完成。
+
         # 记录失败到健康监控
         if self._health_monitor:
             error_msg = str(last_error) if last_error else "请求失败"
             self._health_monitor.record_failure(error_msg)
-        
+
         raise last_error or NetworkError("请求失败")
     
     def get_statistics(self) -> Dict[str, Any]:
+        """获取统计信息（三个平台同口径，勿在子类重写）。
+
+        口径见类内「统一统计口径（R2）」注释：降级不计入成功率分子/分母，
+        但计入 total_requests 与响应时间，避免停留在 0ms。
         """
-        获取统计信息
-        
-        Returns:
-            统计数据
-        """
+        # 降级**排除在成功率之外**：分母 = 真实成功 + 真实失败，不含降级
+        rated_attempts = self._success_count + self._failure_count
         success_rate = 0.0
-        if self._request_count > 0:
-            success_rate = (self._success_count / self._request_count) * 100
-        
+        if rated_attempts > 0:
+            success_rate = (self._success_count / rated_attempts) * 100
+
+        # 响应时间覆盖**所有**尝试（含降级），因此降级后不会停留在 0ms。
+        # 保留 4 位小数（秒）：真实网络采集在百毫秒~秒级，快速操作也不被
+        # 抹成 0，前端按 <1s 显示 ms。
         avg_response_time = 0.0
-        if self._success_count > 0:
-            avg_response_time = self._total_response_time / self._success_count
-        
+        if self._request_count > 0:
+            avg_response_time = self._total_response_time / self._request_count
+
         return {
             'platform': self.get_platform_name(),
             'total_requests': self._request_count,
             'success_count': self._success_count,
+            'fallback_count': self._fallback_count,
             'failure_count': self._failure_count,
             'success_rate': round(success_rate, 2),
-            'average_response_time': round(avg_response_time, 2),
+            'average_response_time': round(avg_response_time, 4),
         }
-    
+
     def reset_statistics(self):
         """重置统计信息"""
         self._request_count = 0
         self._success_count = 0
+        self._fallback_count = 0
         self._failure_count = 0
         self._total_response_time = 0.0

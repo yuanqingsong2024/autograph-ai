@@ -230,6 +230,71 @@ describe("SYS1 · 单平台爬虫测试请求", () => {
     expect(testResultDialog.isFallback).toBe(false);
     expect(testResultDialog.error).toBe("");
   });
+
+  // R2：后端把降级标记提到顶层 data.is_fallback，前端优先消费它，
+  // 不再仅靠 items_preview 逐条推断。
+  it("R2 · 优先消费顶层 data.is_fallback（即使 items_preview 为空也判定降级）", async () => {
+    servicePostMock.mockResolvedValue({
+      status: "success",
+      data: {
+        response_time: 0.8,
+        items_count: 3,
+        is_fallback: true, // 顶层标记
+        fallback_reason: "所有数据源（移动端API、PC端页面）均不可用",
+        items_preview: [],
+      },
+    });
+
+    const { testCrawler, testResultDialog } = createCfg();
+    await testCrawler("weibo");
+
+    expect(testResultDialog.success).toBe(true);
+    expect(testResultDialog.isFallback).toBe(true);
+  });
+
+  it("R2 · 顶层 is_fallback=false 时不得误判降级（即使有条目带 is_fallback 标记）", async () => {
+    servicePostMock.mockResolvedValue({
+      status: "success",
+      data: {
+        response_time: 1.0,
+        items_count: 2,
+        is_fallback: false, // 顶层权威标记：整体非降级
+        items_preview: [
+          { title: "真实A", metadata: { platform: "weibo" } },
+          { title: "真实B", metadata: { platform: "weibo" } },
+        ],
+      },
+    });
+
+    const { testCrawler, testResultDialog } = createCfg();
+    await testCrawler("weibo");
+
+    expect(testResultDialog.isFallback).toBe(false);
+  });
+
+  // R2：统计里 fallback_count 单列，用于在 UI 区分成功/降级/失败
+  it("R2 · 统计接口的 fallback_count 映射进 platform.stats", async () => {
+    serviceGetMock.mockResolvedValue({
+      status: "success",
+      data: {
+        weibo: {
+          enabled: true,
+          total_requests: 5,
+          success_rate: 100,
+          average_response_time: 0.75,
+          fallback_count: 2, // 降级单列
+        },
+      },
+    });
+
+    const { loadCrawlerStats, crawlerPlatforms } = createCfg();
+    await loadCrawlerStats(true);
+
+    const weibo = crawlerPlatforms.value.find((p) => p.id === "weibo");
+    expect(weibo?.stats?.fallback_count).toBe(2);
+    expect(weibo?.stats?.today_count).toBe(5);
+    expect(weibo?.stats?.avg_response_time).toBe(0.75);
+  });
 });
 
 describe("SYS1 · 页面统计与真实接入状态一致", () => {

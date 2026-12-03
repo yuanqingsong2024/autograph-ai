@@ -46,6 +46,17 @@ class FakeAdapter:
             for i in range(min(count, self._items_count))
         ]
 
+    async def run_test(self, count):
+        """R2：测试端点统一走 run_test（计时+归类+记入统计）"""
+        items = await self.fetch_trending(count)
+        return {
+            "items": items,
+            "outcome": "success",
+            "is_fallback": False,
+            "fallback_reason": None,
+            "response_time": 0.001,
+        }
+
     def get_statistics(self):
         return {
             "total_requests": 1,

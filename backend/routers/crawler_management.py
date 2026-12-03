@@ -541,47 +541,59 @@ async def test_crawler(
             )
         
         adapter = collector.crawler_adapters[platform]
-        
-        # 记录开始时间
+
+        # 记录开始时间（异常分支兜底计耗时；正常分支用 run_test 返回的耗时）
         start_time = datetime.now()
-        
+
         try:
-            # 执行测试采集
-            items = await adapter.fetch_trending(count)
-            
-            # 计算响应时间
-            response_time = (datetime.now() - start_time).total_seconds()
-            
-            # 获取统计信息
+            # 执行测试采集 —— 统一走 run_test：计时 + 归类（成功/降级/失败）
+            # + 记入统计。无论是否降级都会计数，且响应时间为实际耗时。
+            test_result = await adapter.run_test(count)
+            items = test_result["items"]
+            outcome = test_result["outcome"]
+            is_fallback = test_result["is_fallback"]
+            fallback_reason = test_result["fallback_reason"]
+            response_time = test_result["response_time"]
+
+            # 获取统计信息（已含本次测试的计数）
             stats = adapter.get_statistics()
-            
+
             return {
                 "status": "success",
                 "message": f"测试成功，采集到 {len(items)} 条数据",
                 "data": {
                     "platform": platform,
                     "success": True,
-                    "response_time": round(response_time, 2),
+                    "outcome": outcome,
+                    # 降级标记提到顶层，前端/测试弹窗直接消费，
+                    # 不再靠 items_preview 逐条推断（R1 也依赖此标记做文案）
+                    "is_fallback": is_fallback,
+                    "fallback_reason": fallback_reason,
+                    "response_time": round(response_time, 4),
                     "items_count": len(items),
                     "items_preview": items[:count],  # 返回预览数据
                     "statistics": stats,
                     "timestamp": datetime.now().isoformat()
                 }
             }
-            
+
         except Exception as e:
-            # 测试失败
+            # 测试失败（fetch_trending 抛异常已由 run_test 计为 failure）
             response_time = (datetime.now() - start_time).total_seconds()
-            
+
             return {
                 "status": "error",
                 "message": f"测试失败: {str(e)}",
                 "data": {
                     "platform": platform,
                     "success": False,
-                    "response_time": round(response_time, 2),
+                    "outcome": "failure",
+                    "is_fallback": False,
+                    "fallback_reason": None,
+                    "response_time": round(response_time, 4),
                     "error": str(e),
                     "error_type": type(e).__name__,
+                    "statistics": adapter.get_statistics(),
                     "timestamp": datetime.now().isoformat()
                 }
             }
