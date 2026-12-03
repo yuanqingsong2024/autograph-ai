@@ -161,6 +161,94 @@ describe("W4 · 生成阶段（真实 AIGenerationTab）", () => {
   });
 });
 
+describe("R4 · 生成阶段加载中间态（真实 AIGenerationTab）", () => {
+  // R4 根因回归：onMounted 里 loadHistory() 在首次渲染之后才同步执行，
+  // 若 loading 初始为 false，首渲染帧会先闪一帧空态文案「暂无生成记录」再跳骨架，
+  // 表现为加载完成前短暂「只有标题 + 错误空态」的空白期。必须首帧即加载态。
+  it("挂载瞬间（load pending）渲染骨架，不渲染空态文案；resolve 后才有空态", async () => {
+    let resolveList: (_v: unknown) => void = () => {};
+    getListMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+
+    const wrapper = mountTab(AIGenerationTab);
+
+    // 加载中（不 flush）：首渲染帧必须是骨架，绝不能是空态文案
+    expect(
+      wrapper.find(".generation-history-section").exists(),
+      "加载中列表区块必须存在",
+    ).toBe(true);
+    expect(
+      wrapper.findAll('[data-testid="skeleton"]').length,
+      "加载中必须渲染骨架占位",
+    ).toBeGreaterThan(0);
+    expect(
+      wrapper.find('[data-testid="history-empty"]').exists(),
+      "加载中不得提前渲染空态文案（否则闪现空白/错误空态）",
+    ).toBe(false);
+
+    // 加载完成（0 条）→ 空态文案
+    resolveList({ items: [], total: 0 });
+    await flushPromises();
+    const empty = wrapper.find('[data-testid="history-empty"]');
+    expect(empty.exists()).toBe(true);
+    expect(empty.text()).toContain("暂无生成记录");
+  });
+
+  it("挂载瞬间不出现「共 N 条」计数闪现", () => {
+    let resolveList: (_v: unknown) => void = () => {};
+    getListMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveList = resolve;
+        }),
+    );
+
+    const wrapper = mountTab(AIGenerationTab);
+    expect(wrapper.text()).not.toContain("共 12 条");
+
+    resolveList({ items: [], total: 0 });
+    return flushPromises();
+  });
+});
+
+describe("R4 · 发布阶段加载中间态（真实 PublishingTab）", () => {
+  it("挂载瞬间（load pending）渲染骨架，不渲染空态文案；resolve 后才有空态", async () => {
+    let resolvePublish: (_v: unknown) => void = () => {};
+    publishListMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePublish = resolve;
+        }),
+    );
+    getListMock.mockResolvedValue({ items: [], total: 0 });
+
+    const wrapper = mountTab(PublishingTab);
+
+    expect(
+      wrapper.find(".publishing-history-section").exists(),
+      "加载中列表区块必须存在",
+    ).toBe(true);
+    expect(
+      wrapper.findAll('[data-testid="skeleton"]').length,
+      "加载中必须渲染骨架占位",
+    ).toBeGreaterThan(0);
+    expect(
+      wrapper.find('[data-testid="history-empty"]').exists(),
+      "加载中不得提前渲染空态文案",
+    ).toBe(false);
+
+    resolvePublish({ items: [], total: 0 });
+    await flushPromises();
+    const empty = wrapper.find('[data-testid="history-empty"]');
+    expect(empty.exists()).toBe(true);
+    expect(empty.text()).toContain("暂无发布记录");
+  });
+});
+
 describe("W4 · 发布阶段（真实 PublishingTab）", () => {
   it("新账号（接口返回 0 条）时表单下方渲染空状态文案，不出现「共 8 条」", async () => {
     publishListMock.mockResolvedValue({ items: [], total: 0 });
