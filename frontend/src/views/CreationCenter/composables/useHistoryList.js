@@ -33,7 +33,9 @@ export function useHistoryList({
 }) {
   const items = ref([]);
   const total = ref(0);
-  const loading = ref(false);
+  // loading 初始即 true：首次渲染帧（onMounted 调 load() 之前）也必须是加载态，
+  // 否则新账号会先闪一帧空态文案「暂无生成记录」再跳骨架/列表 —— 即 R4 的短暂空白期。
+  const loading = ref(true);
   const loaded = ref(false);
   const loadError = ref(false);
 
