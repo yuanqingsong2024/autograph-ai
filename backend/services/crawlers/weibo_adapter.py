@@ -817,6 +817,15 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
             if cached:
                 self._crawler_logger.log_cache_hit(cache_key)
                 logger.info(f"使用缓存的微博热搜数据 (count={count})")
+                # 契约字段：缓存命中时 fetched_at = 缓存写入时刻（真实抓取时刻），
+                # 不能写当前时刻，否则会把陈旧数据伪装成实时抓取（R1-1）。
+                cached_at = self._cache.timestamps.get(cache_key)
+                fetched_at = (
+                    cached_at.isoformat() if cached_at else datetime.now().isoformat()
+                )
+                for it in cached:
+                    it.setdefault("source", "weibo/hot_band")
+                    it.setdefault("fetched_at", fetched_at)
                 return cached
             else:
                 self._crawler_logger.log_cache_miss(cache_key)
@@ -833,10 +842,14 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
         #   - PC 页 s.weibo.com/top/summary：200 但返回 Sina Visitor System 访客页，td-02=0
         # 故 hot_band 为主路径，其余两路仅在主路径失效时兜底。
 
+        # 记录实际命中的数据源标识（如 weibo/hot_band），用于逐条 stamp 契约字段
+        self._last_data_source = None
+
         # 策略1: PC 端 hot_band 接口（实测可用，返回真实热搜）
         try:
             raw_data = await self._fetch_from_hot_band(count)
             if raw_data:
+                self._last_data_source = "weibo/hot_band"
                 logger.info(f"hot_band 接口获取成功: {len(raw_data)} 条")
         except Exception as e:
             logger.warning(f"hot_band 接口失败: {str(e)}")
@@ -846,6 +859,7 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
             try:
                 raw_data = await self._fetch_from_mobile_api(count)
                 if raw_data:
+                    self._last_data_source = "weibo/mobile_api"
                     logger.info(f"移动端API获取成功: {len(raw_data)} 条")
             except Exception as e:
                 logger.warning(f"移动端API失败: {str(e)}")
@@ -855,6 +869,7 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
             try:
                 raw_data = await self._fetch_from_pc_page(count)
                 if raw_data:
+                    self._last_data_source = "weibo/pc_page"
                     logger.info(f"PC端页面获取成功: {len(raw_data)} 条")
             except Exception as e:
                 logger.warning(f"PC端页面失败: {str(e)}")
@@ -863,6 +878,7 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
         if not raw_data:
             logger.warning("所有数据源失败，使用降级策略")
             raw_data = self._get_fallback_data(count)
+            self._last_data_source = "weibo/fallback"
         
         if not raw_data:
             raise ParseError("未能从任何数据源获取热搜数据")
@@ -920,29 +936,37 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
             return []
 
         band_list = (data.get('data') or {}).get('band_list') or []
+        fetched_at = datetime.now().isoformat()
         items = []
         for idx, entry in enumerate(band_list[:count], 1):
             title = entry.get('word', '').strip()
             if not title:
                 continue
+            # R1-1: 平台 rank 是 0 基（0,1,2,...），若直接 entry.get('rank') or idx，
+            # rank=0 会短路成 idx=1，而 rank=1,2 又被原样采用 ⇒ 产出 1,1,2,2,3 重复排名。
+            # 正确做法：以返回顺序重新编号保证唯一单调，平台 rank 仅作参考字段保留。
+            platform_rank = entry.get('rank')
             items.append({
                 'id': idx,
                 'title': title,
                 'content': title,
-                'source': 'weibo',
+                'source': 'weibo/hot_band',
                 'source_type': 'crawler',
                 'source_url': f"https://s.weibo.com/weibo?q={title}",
-                'rank': entry.get('rank') or idx,
+                'rank': idx,
                 'hot_value': entry.get('num') or entry.get('raw_hot'),
                 'author': None,
                 'keywords': self._extract_keywords(title),
                 'images': [],
-                'created_at': datetime.now().isoformat(),
-                'collected_at': datetime.now().isoformat(),
+                'created_at': fetched_at,
+                'collected_at': fetched_at,
+                'fetched_at': fetched_at,
                 'metadata': {
                     'platform': 'weibo',
-                    'source': 'hot_band',
+                    'source': 'weibo/hot_band',
                     'category': entry.get('category'),
+                    'platform_rank': platform_rank,
+                    'hot_value_semantics': 'platform_raw',
                 },
             })
         return items
@@ -1075,7 +1099,7 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
                 'id': i,
                 'title': f"#{topic}#",
                 'content': f"#{topic}#",
-                'source': 'weibo',
+                'source': 'weibo/fallback',
                 'source_type': 'crawler',
                 'source_url': f"https://s.weibo.com/weibo?q={topic}",
                 'rank': i,
@@ -1085,9 +1109,10 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
                 'images': [],
                 'created_at': datetime.now().isoformat(),
                 'collected_at': datetime.now().isoformat(),
+                'fetched_at': datetime.now().isoformat(),
                 'metadata': {
-                    'platform': 'weibo', 
-                    'source': 'fallback', 
+                    'platform': 'weibo',
+                    'source': 'weibo/fallback',
                     'is_fallback': True,
                     'fallback_reason': fallback_reason
                 }
@@ -1380,6 +1405,30 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
                 f"发现 {len(invalid_reports)} 条低质量数据: "
                 f"{[r['issues'] for r in invalid_reports[:3]]}"
             )
-        
+
         # 转换回字典格式
-        return DataTransformer.to_dict_list(valid_items)
+        result = DataTransformer.to_dict_list(valid_items)
+
+        # R1-1 契约字段回注：CollectedItem 是固定字段 dataclass，其 to_dict()
+        # 不含 fetched_at，会把真实抓取时刻丢掉。故在此按条回注 source /
+        # fetched_at，保证每条返回都带数据来源与抓取时刻标识。
+        result = self._stamp_contract_fields(result)
+        return result
+
+    def _stamp_contract_fields(
+        self, items: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """给每条结果补 source / fetched_at 契约字段。
+
+        优先沿用 item 已带的 fetched_at（真实抓取时刻）；缺失时用当前时刻兜底。
+        source 优先沿用 item 自带值，缺失时回退本次命中的 self._last_data_source。
+        """
+        now = datetime.now().isoformat()
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            it.setdefault("fetched_at", now)
+            source = it.get("source")
+            if not source or source in ("weibo",):
+                it["source"] = self._last_data_source or "weibo/hot_band"
+        return items
