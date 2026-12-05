@@ -25,10 +25,16 @@
         @update:trend-period="handlePeriodChange"
       />
 
-      <!-- 最近活动和系统状态 -->
+      <!-- 最近活动和系统状态。
+           :loading 绑 !loaded（而非裸 loading）：loaded 只在某次快照成功返回后才为 true，
+           ⇒ 首帧/加载中/探针失败三种情况都先落骨架屏，成功后落真实读数。
+           ⚠️ 探针「失败」也走骨架而非「未知」故障态是**接受的取舍**：
+           单例加载失败即停（不自动重试），下次进入或点「刷新」重拉；若要区分失败态，
+           需给 useDashboardData 增设独立的 healthFailed 状态位（本次不动判定口径）。 -->
       <RecentActivity
         :activities="recentActivities"
         :system-health="systemHealth"
+        :loading="!loaded"
         class="stagger-enter"
         style="--stagger-index: 4"
         @refresh="refreshActivities"
@@ -83,6 +89,9 @@ const {
   trend,
   platformDistribution,
   loading,
+  // loaded：某次快照成功返回后才为 true。模板用它驱动底部加载态（:loading="!loaded"）：
+  // 首帧/加载中/探针失败 都先落骨架屏，成功后才落真实读数。
+  loaded,
   // 周期也要解出：模板 :trend-period="trendPeriod" 绑定的是它，
   // 漏解会让 prop 恒为 undefined → ChartsSection 落默认 "7d"，周期标签与数据窗口脱钩
   trendPeriod,

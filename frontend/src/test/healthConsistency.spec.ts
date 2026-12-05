@@ -181,6 +181,94 @@ describe("R3 端到端：OverviewTab 顶/底一次拉取、结论一致", () => 
   });
 });
 
+/* ----------------------------- OBS-3 加载中间态不闪现结论 ----------------------------- */
+
+describe("OBS-3 加载中间态：探针未就绪时显示骨架屏，不闪现「未知 / —」", () => {
+  it("loading=true：底部「系统健康」不出现「未知」「—」「正常」「异常」等结论字样，且渲染骨架占位", () => {
+    // 探针尚未返回：systemHealth 仍是空对象（status=undefined），
+    // 改动前这里会命中 healthText(undefined)→「未知」+ unitValue(null)→「—」闪现。
+    const bottom = mount(RecentActivity, {
+      props: { activities: [], systemHealth: {}, loading: true },
+    });
+    const text = bottom.text();
+
+    expect(text).not.toContain("未知"); // 中间态绝不闪「未知」
+    expect(text).not.toContain("—");    // 中间态绝不闪「—」占位符
+    expect(text).not.toContain("正常"); // 中间态绝不闪看似结论的字样
+    expect(text).not.toContain("异常");
+    expect(text).not.toContain("降级");
+
+    // 骨架占位已渲染（加载徽章 + 加载列表）
+    expect(bottom.find('[data-testid="health-loading-badge"]').exists()).toBe(true);
+    expect(bottom.find('[data-testid="system-health-loading"]').exists()).toBe(true);
+    // 真实读数列表此刻不渲染
+    expect(bottom.find('[data-testid="system-health-list"]').exists()).toBe(false);
+    bottom.unmount();
+  });
+
+  it("loading=false + 探针不可用：显示「未知」表示故障/不可用（加载态与故障态可分辨）", () => {
+    // 探针已返回但失败/不可用 ⇒ 明确渲染「未知」，不得把故障伪装成加载中
+    const health = { available: false, status: "unknown", database: "unknown", minio: "unknown" };
+    const bottom = mount(RecentActivity, {
+      props: { activities: [], systemHealth: health, loading: false },
+    });
+    const text = bottom.text();
+    expect(text).toContain("未知");      // 故障态明确报「未知」
+    expect(text).toContain("—");         // 数值缺失明确报「—」，不伪造
+    // 不再是骨架屏
+    expect(bottom.find('[data-testid="health-loading-badge"]').exists()).toBe(false);
+    expect(bottom.find('[data-testid="system-health-loading"]').exists()).toBe(false);
+    expect(bottom.find('[data-testid="system-health-list"]').exists()).toBe(true);
+    bottom.unmount();
+  });
+
+  it("loading=true 不影响顶/底结论一致性口径：探针就绪后结论照常渲染（R3 不回退）", () => {
+    // 加载结束（loading 翻 false）后，同一份探针读数的结论必须照常渲染
+    const health = { available: true, status: "healthy", database: "healthy", minio: "healthy" };
+    const bottom = mount(RecentActivity, {
+      props: { activities: [], systemHealth: health, loading: false },
+    });
+    const text = bottom.text();
+    expect(text).toContain("正常");       // 就绪后渲染真实结论
+    expect(text).not.toContain("未知");
+    expect(bottom.find('[data-testid="system-health-list"]').exists()).toBe(true);
+    bottom.unmount();
+  });
+});
+
+/* ----------------------------- OBS-3 端到端：OverviewTab 真实驱动加载态 ----------------------------- */
+
+describe("OBS-3 端到端：OverviewTab 把探针加载态传给底部卡片（变异防线）", () => {
+  it("首帧（探针在途）渲染骨架屏且不闪「未知/—」；快照落地后渲染真实读数", async () => {
+    // 探针在途：stubHealth 的 promise 尚未 resolve ⇒ loaded=false ⇒ 必须落骨架屏
+    stubHealth("degraded", { database: "unhealthy", minio: "healthy" });
+    const wrapper = mount(OverviewTab, {
+      global: { stubs: { "v-chart": true, "el-skeleton": true, NextActionsPanel: true, CostMonitor: true } },
+    });
+
+    // 挂载瞬间（onMounted 的 load 尚未 resolve）：底部「系统健康」卡片必须是骨架屏，
+    // 不得闪「未知/—」。⚠️ 只断言底部 .status-card 区域 —— 顶部「系统状态」徽章属 StatsCards/R3，
+    // 其加载态不在本卡范围。
+    const healthCard = wrapper.find(".status-card");
+    const beforeText = healthCard.text();
+    expect(wrapper.find('[data-testid="system-health-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="system-health-list"]').exists()).toBe(false);
+    expect(beforeText).not.toContain("未知");
+    expect(beforeText).not.toContain("—");
+
+    // 快照落地：loaded=true ⇒ 骨架屏退场，真实读数登场
+    await flushPromises();
+    await flushPromises();
+
+    const afterText = wrapper.find(".status-card").text();
+    expect(wrapper.find('[data-testid="system-health-loading"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="system-health-list"]').exists()).toBe(true);
+    expect(afterText).toContain("降级"); // 探针结论照常渲染（R3 不回退）
+    expect(afterText).toContain("异常"); // 底部数据库项
+    wrapper.unmount();
+  });
+});
+
 /* ----------------------------- 文案回归 ----------------------------- */
 
 describe("R3 文案：healthText 覆盖四态", () => {
