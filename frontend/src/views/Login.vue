@@ -438,6 +438,8 @@ const log = createLogger("Login");
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
+import axios from "axios";
+import { apiConfig } from "@/config/api";
 import { useUserStore } from "@/stores/user";
 import { resolveRedirectTarget } from "@/utils/navigation";
 import {
@@ -646,14 +648,34 @@ const handleLogin = async () => {
 };
 
 const showForgotPassword = () => (forgotPasswordVisible.value = true);
-const handleForgotPassword = () => {
+// OBS-1：真实调用后端 /auth/forgot-password。
+// 后端对「存在/不存在的邮箱」返回**相同的成功响应**（不泄露账号是否存在），
+// 因此前端 200 时统一提示「如已注册将收到邮件」；非 200（网络/限流）如实报错。
+// ⛔ 不再无脑 toast「重置链接已发送」——提示必须如实反映后端结果。
+const handleForgotPassword = async () => {
+  const email = (forgotForm.email || "").trim();
+  if (!email) {
+    ElMessage.closeAll();
+    ElMessage.error("请输入您的注册邮箱");
+    return;
+  }
   forgotLoading.value = true;
-  setTimeout(() => {
-    forgotLoading.value = false;
+  try {
+    const resp = await axios.post(apiConfig.auth.forgotPassword, { email });
     forgotPasswordVisible.value = false;
-    // B-4：走幂等出口，连点不会堆叠出多条「重置链接已发送」
-    notifyOnce("重置链接已发送");
-  }, 1000);
+    notifyOnce(resp?.data?.message || "如果该邮箱已注册，重置链接已发送，请查收邮件");
+  } catch (e) {
+    // 失败如实反映：网络异常 / 服务不可用 / 参数错误
+    const detail =
+      e?.response?.data?.detail ||
+      (e?.response?.status ? `请求失败（${e.response.status}）` : "") ||
+      e?.message ||
+      "发送失败，请稍后重试";
+    ElMessage.closeAll();
+    ElMessage.error(detail);
+  } finally {
+    forgotLoading.value = false;
+  }
 };
 
 const showRegister = () => {

@@ -95,6 +95,8 @@ const Workspace = defineLazyView(() => import("@/views/Workspace/index.vue"));
 // 登录页使用同步导入，避免刷新时的加载延迟
 import Login from "@/views/Login.vue";
 const AuthSuccess = defineLazyView(() => import("@/views/AuthSuccess.vue"));
+// OBS-1：密码重置页（邮件链接 /reset-password?token=xxx 的落地页）
+const ResetPassword = defineLazyView(() => import("@/views/ResetPassword.vue"));
 
 // 独立页面组件已整合到创作中心，这些路由现在作为重定向存在
 
@@ -115,6 +117,17 @@ const routes = [
     component: AuthSuccess,
     meta: {
       title: "登录成功",
+      requiresAuth: false,
+      hideInMenu: true,
+    },
+  },
+  {
+    // OBS-1：邮件里的重置链接落地页（/reset-password?token=xxx）
+    path: "/reset-password",
+    name: "ResetPassword",
+    component: ResetPassword,
+    meta: {
+      title: "重置密码",
       requiresAuth: false,
       hideInMenu: true,
     },

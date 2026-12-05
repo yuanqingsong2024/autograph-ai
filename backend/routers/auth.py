@@ -12,6 +12,7 @@ import jwt
 from jwt import PyJWTError as JWTError
 import hashlib
 import bcrypt
+import logging
 from fastapi import APIRouter, HTTPException, Header, Depends
 from pydantic import BaseModel
 import sys
@@ -25,6 +26,8 @@ from backend.core.settings import settings
 from backend.models.schemas import BaseResponse
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 # JWT 配置 — 统一从 settings 获取
 SECRET_KEY = settings.jwt_secret_key
@@ -477,3 +480,138 @@ async def get_user_info(current_user: dict = Depends(get_current_user)):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取用户信息失败: {str(e)}")
+
+
+# =============================================================================
+# 密码重置链路（OBS-1）
+#
+# 设计要点：
+# - 一次性 token：随机生成，**只存 sha256 哈希**（PasswordResetToken.token_hash），
+#   明文 token 仅出现在重置邮件链接里；带有效期，重置成功后立即作废。
+# - `/forgot-password` 对**存在/不存在的邮箱返回完全相同的成功响应**（不泄露账号存在性，
+#   与登录失败文案口径 A-3 一致）；只有邮箱真实存在才投递邮件。
+# - 邮件层经模块级 `send_password_reset_email`（backend/services/password_reset_mailer.py）
+#   发送，可注入（测试 monkeypatch 该引用）。SMTP 未配置时该层抛 EmailNotConfiguredError，
+#   ⛔ 不静默假成功：对外仍返回统一成功（不泄露存在性），但记录 error 日志说明未投递。
+# - ⛔ 密码存储复用既有 hash_password / verify_password（不改动其逻辑）。
+# =============================================================================
+
+import secrets
+
+from backend.services import password_reset_mailer
+from backend.services.password_reset_mailer import EmailNotConfiguredError
+
+
+def _hash_token(token: str) -> str:
+    """token 明文 → sha256 hex（库存哈希，不存明文）。"""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+    confirm_password: str
+
+
+@router.post("/forgot-password")
+async def forgot_password(req: ForgotPasswordRequest):
+    """申请密码重置：生成一次性 token、投递重置邮件。
+
+    对存在/不存在的邮箱返回**同样的成功响应**（不泄露账号是否存在）。
+    """
+    email = (req.email or "").strip()
+    if not email:
+        raise HTTPException(status_code=400, detail="请输入邮箱")
+
+    # 统一成功响应（无论账号是否存在）
+    success = BaseResponse(message="如果该邮箱已注册，重置链接已发送，请查收邮件", data=None)
+
+    user_rows = db_manager.execute_query(
+        "SELECT id, email FROM users WHERE email = ?", [email]
+    )
+    if not user_rows:
+        # 账号不存在：不投递、不泄露存在性，返回与存在时一致的成功响应
+        return success
+
+    user = user_rows[0]
+    plain_token = secrets.token_urlsafe(32)
+    token_hash = _hash_token(plain_token)
+    expire_minutes = settings.password_reset_token_expire_minutes
+    expires_at = (datetime.utcnow() + timedelta(minutes=expire_minutes)).strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+
+    db_manager.execute_insert(
+        "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
+        [user["id"], token_hash, expires_at],
+        id_column="id",
+    )
+
+    reset_link = password_reset_mailer.build_reset_link(plain_token)
+    try:
+        await password_reset_mailer.send_password_reset_email(email, reset_link, expire_minutes)
+    except EmailNotConfiguredError as e:
+        # ⛔ 未配置不得静默假成功：对外统一成功（不泄露存在性），日志明确记录未投递
+        logger.error(f"密码重置邮件未投递（邮件服务未配置）: {e}; 重置链接={reset_link}")
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"密码重置邮件投递失败: {e}; 重置链接={reset_link}")
+
+    return success
+
+
+@router.post("/reset-password")
+async def reset_password(req: ResetPasswordRequest):
+    """用一次性 token 设置新密码：校验有效性/未使用/未过期 → 改密 → token 立即作废。"""
+    token = (req.token or "").strip()
+    if not token:
+        raise HTTPException(status_code=400, detail="重置链接无效")
+    if req.new_password != req.confirm_password:
+        raise HTTPException(status_code=400, detail="两次输入的密码不一致")
+    if len(req.new_password) < 8:
+        raise HTTPException(status_code=400, detail="密码长度至少 8 位")
+
+    token_hash = _hash_token(token)
+    rows = db_manager.execute_query(
+        "SELECT id, user_id, expires_at, used_at FROM password_reset_tokens WHERE token_hash = ?",
+        [token_hash],
+    )
+    if not rows:
+        raise HTTPException(status_code=400, detail="重置链接无效或已过期，请重新申请")
+
+    row = rows[0]
+    if row.get("used_at"):
+        raise HTTPException(status_code=400, detail="重置链接已使用，请重新申请")
+
+    expires_at = row.get("expires_at")
+    if expires_at:
+        exp_dt = expires_at if isinstance(expires_at, datetime) else _parse_dt(str(expires_at))
+        if exp_dt and datetime.utcnow() > exp_dt:
+            raise HTTPException(status_code=400, detail="重置链接已过期，请重新申请")
+
+    # 设新密码（复用既有 hash_password）+ token 立即作废
+    new_hash = hash_password(req.new_password)
+    db_manager.execute_update(
+        "UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [new_hash, row["user_id"]],
+    )
+    db_manager.execute_update(
+        "UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = ?",
+        [row["id"]],
+    )
+
+    return BaseResponse(message="密码重置成功，请使用新密码登录", data=None)
+
+
+def _parse_dt(value: str) -> Optional[datetime]:
+    """把 DB 取出的时间字符串解析为 datetime（兼容 SQLite/PG 常见格式）。"""
+    value = value.strip().replace("T", " ").split(".")[0].split("+")[0]
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(value, fmt)
+        except ValueError:
+            continue
+    return None

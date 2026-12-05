@@ -172,6 +172,23 @@ class Settings(BaseSettings):
     # =========================================================================
     
     encryption_key: str = Field(default="", description="数据加密密钥")
+
+    # =========================================================================
+    # 密码重置邮件配置（OBS-1）
+    # ⚠️ 必须显式声明：model_config 中 extra="ignore"，未声明的 env 会被静默丢弃。
+    # 未配置（SMTP_HOST 为空）时邮件层必须明确报错/降级，⛔ 不得静默假成功。
+    # =========================================================================
+    smtp_host: str = Field(default="", description="SMTP 主机（空=邮件服务未配置）")
+    smtp_port: int = Field(default=587, description="SMTP 端口")
+    smtp_username: str = Field(default="", description="SMTP 用户名")
+    smtp_password: str = Field(default="", description="SMTP 密码/授权码")
+    smtp_from: str = Field(default="", description="发件人地址（重置邮件 From）")
+    smtp_use_tls: bool = Field(default=True, description="是否使用 STARTTLS")
+    # 重置链接前端基址（拼接 /reset-password?token=...）。空则回退 api_base_url。
+    password_reset_frontend_base: str = Field(default="", description="密码重置链接的前端基址")
+    password_reset_token_expire_minutes: int = Field(
+        default=60, description="重置 token 有效期（分钟）"
+    )
     
     # =========================================================================
     # 引用观察 / 数据采集服务配置

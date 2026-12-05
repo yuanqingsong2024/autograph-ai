@@ -56,6 +56,28 @@ class User(Base):
     chat_sessions = relationship("ChatSession", back_populates="user")
 
 
+class PasswordResetToken(Base):
+    """密码重置一次性令牌（OBS-1）
+
+    安全设计：
+    - ⛔ **只存哈希**（`token_hash` = sha256(明文 token)），明文 token 仅出现在重置邮件链接里，
+      库中被拖也无法直接用于重置。
+    - **一次性**：`used_at` 非空即已消费，重置端点必须拒绝已用 token。
+    - **有效期**：`expires_at`，过期 token 一律拒绝。
+    - 每次申请插入新行（保留审计轨迹），重置成功后把该用户其余未用 token 一并作废，
+      防止旧链接在改密后仍可用。
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    token_hash = Column(String(64), unique=True, nullable=False, index=True)  # sha256 hex
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)  # 非空=已消费
+    created_at = Column(DateTime, default=func.now())
+
+
 class UserConfig(Base):
     """用户配置模型"""
     __tablename__ = 'user_config'
