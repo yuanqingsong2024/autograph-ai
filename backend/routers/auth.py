@@ -8,6 +8,7 @@
 
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
+import logging
 import jwt
 from jwt import PyJWTError as JWTError
 import hashlib
@@ -25,6 +26,8 @@ from backend.core.settings import settings
 from backend.models.schemas import BaseResponse
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 # JWT 配置 — 统一从 settings 获取
 SECRET_KEY = settings.jwt_secret_key
@@ -171,7 +174,19 @@ async def login(user_login: UserLogin):
         # 验证账号启用态（AUTH-DEFECTS-01 / D-1）
         # 放在密码校验之后、last_login 更新之前：禁用账号不得留下登录副作用。
         # ⛔ 文案与「账号不存在 / 密码错误」完全一致，不泄露账号是否存在（A-3）。
-        if not is_active_flag(user.get("is_active")):
+        raw_is_active = user.get("is_active")
+        if not is_active_flag(raw_is_active):
+            # 可观测性（OBS-2 根因）：对外仍返回与「密码错误」一致的同一句（A-3），
+            # 但服务端必须留下可定位日志——否则「禁用/数据异常」表现得和「密码错误」
+            # 一模一样，事后无法区分（12-04 两次拒登即为该盲区）。
+            # ⛔ 只记 username 与原始取值，绝不记口令或 password_hash。
+            logger.warning(
+                "登录被拒：账号存在且口令正确，但 is_active 处于禁用态"
+                "（username=%s, is_active=%r, is_admin=%r）",
+                user.get("username"),
+                raw_is_active,
+                user.get("is_admin"),
+            )
             raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
         
         # 更新最后登录时间
