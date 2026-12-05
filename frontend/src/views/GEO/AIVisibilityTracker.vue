@@ -235,6 +235,7 @@
       :campaigns="campaigns"
       :brands="brands"
       :question-sets="questionSets"
+      :question-sets-loading="questionSetsLoading"
       :provider-configured="providerConfigured"
       @update:open="drawerOpen = $event"
       @created="onCreated"
@@ -398,11 +399,25 @@ async function loadBrands(): Promise<void> {
   }
 }
 
+/**
+ * 按 Campaign 拉取问题集（供新建追踪器下拉 + 缺失提示用）。
+ *
+ * Why：不能在请求前先清空 questionSets——二次打开抽屉时会把上一轮已加载的
+ * 已冻结项清掉，drawer 在 awaiting 期间命中「暂无已冻结问题集」误报（R5-1）。
+ * 改为 await 到结果后再整体替换；并用 questionSetsLoading 让 drawer 在
+ * 加载期不判缺失。
+ */
+const questionSetsLoading = ref(false);
+
 async function loadQuestionSets(campaignId: number): Promise<void> {
-  questionSets.value = [];
-  const brand = brands.value.find((b) => b.campaignId === campaignId);
-  if (!brand) return;
+  questionSetsLoading.value = true;
   try {
+    const brand = brands.value.find((b) => b.campaignId === campaignId);
+    if (!brand) {
+      // 该 Campaign 无品牌档案：无法按 brand 拉问题集，置空但不闪烁
+      questionSets.value = [];
+      return;
+    }
     const paginated = await listQuestionSets(brand.id, {
       limit: 100,
       offset: 0,
@@ -417,6 +432,8 @@ async function loadQuestionSets(campaignId: number): Promise<void> {
     }));
   } catch (err) {
     ElMessage.error(parseApiError(err).message || "问题集加载失败");
+  } finally {
+    questionSetsLoading.value = false;
   }
 }
 

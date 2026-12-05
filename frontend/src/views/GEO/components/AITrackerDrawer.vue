@@ -131,12 +131,9 @@
             <div
               v-if="!isEdit && questionSetMissing"
               class="ai-tracker-drawer__asset-missing"
-              data-testid="no-question-set"
+              :data-testid="props.questionSets.length === 0 ? 'no-question-set' : 'question-set-none-frozen'"
             >
-              <span
-                >当前 Campaign
-                下暂无已冻结的问题集。请先创建问题集并添加问题。</span
-              >
+              <span>{{ questionSetMissingText }}</span>
               <router-link
                 to="/geo/promotion"
                 class="ai-tracker-drawer__action-link"
@@ -329,6 +326,8 @@ const props = defineProps<{
   campaigns: Array<{ id: number; name: string }>;
   brands: Array<{ id: number; label: string; campaignId: number }>;
   questionSets: Array<{ id: number; label: string; frozen: boolean }>;
+  /** 问题集是否正在加载（加载期不判缺失，避免误报「暂无」） */
+  questionSetsLoading?: boolean;
   /** 模型供应商是否已配置（契约暂无检测接口 ⇒ 默认 true，见交接文档降级项） */
   providerConfigured?: boolean;
 }>();
@@ -410,7 +409,8 @@ watch(
         applyDetail();
       } else {
         resetForm();
-        // 默认带出第一个 campaign 的建议品牌
+        // 默认带出第一个 campaign 的建议品牌（仅单 campaign 时自动选中；
+        // 多 campaign 保持让用户手动选，避免改变既有交互）
         if (props.campaigns.length === 1) {
           const autoCampaignId = props.campaigns[0].id;
           form.campaign_id = autoCampaignId;
@@ -419,7 +419,9 @@ watch(
           );
           form.brand_profile_id = firstBrand?.id ?? null;
           // BUG-AIVIS-02：程序化自动选中不会触发 el-select change，
-          // 必须补发 campaign-change，父组件才能 loadQuestionSets
+          // 必须补发 campaign-change，父组件才能 loadQuestionSets。
+          // 二次打开抽屉时父组件据此重新拉取问题集（且父组件改为原子替换
+          // 不清空 + loading 保护），保证下拉与「暂无已冻结」提示口径一致（R5-1）。
           emit("campaign-change", autoCampaignId);
         }
       }
@@ -437,11 +439,31 @@ const questionSetOptions = computed(() =>
     label: q.frozen ? `${q.label}（已冻结）` : `${q.label}（未冻结）`,
   })),
 );
+/** 下拉里是否存在「已冻结」的问题集（判缺失的核心判据，非条数） */
+const frozenQuestionSetExists = computed(() =>
+  props.questionSets.some((q) => q.frozen),
+);
+/**
+ * 是否应提示「问题集缺失」。
+ *
+ * Why：原判据只看 `questionSetOptions.length === 0`，会误报——
+ * 下拉里明明有「已冻结」项（length>0）时不提示是对的，但若只有「未冻结」项
+ * （length>0）它也不提示，可一旦下拉为空（含二次打开清空列表的瞬间）就报
+ * 「暂无已冻结的问题集」，与下拉内容矛盾。现改为：**按是否存在已冻结项**判定，
+ * 且加载期（questionSetsLoading）不判，彻底消除时序误报。
+ */
 const questionSetMissing = computed(
   () =>
     !isEdit.value &&
     form.campaign_id !== null &&
-    questionSetOptions.value.length === 0,
+    !props.questionSetsLoading &&
+    !frozenQuestionSetExists.value,
+);
+/** 缺失提示文案：区分「完全没有问题集」与「有问题集但都未冻结」，避免误导重复建集 */
+const questionSetMissingText = computed(() =>
+  props.questionSets.length === 0
+    ? "当前 Campaign 下暂无问题集。请先创建问题集并添加问题。"
+    : "当前 Campaign 下的问题集均未冻结。追踪器需要已冻结的问题集，请先完成问题集冻结。",
 );
 
 const prompts = computed<TrackerPrompt[]>(() => props.detail?.prompts ?? []);

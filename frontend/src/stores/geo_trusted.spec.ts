@@ -147,4 +147,87 @@ describe("GeoTrustedStore", () => {
       );
     });
   });
+
+  describe("N5 · fetchQuestionSets 按 Campaign 解析真实 brandId", () => {
+    it("把 campaignId 解析成 brandId 再请求（不把 campaignId 当 brand_id 传）", async () => {
+      const { res } = makeBrandList(); // campaign.id=10, brand.id=1
+      mockGet.mockImplementation((url: string) => {
+        if (url.includes("/question-sets")) {
+          return Promise.resolve({
+            success: true, message: "ok",
+            data: {
+              items: [
+                { id: 3, campaign_id: 10, brand_profile_id: 1, name: "QA复验-问题集", locale: "zh-CN", version: 1, status: "draft", set_hash: null, created_at: "2026-01-01T00:00:00Z" },
+              ] as never[],
+              total: 1, limit: 20, offset: 0,
+            },
+          });
+        }
+        if (url.includes("/brands")) return Promise.resolve(res);
+        return Promise.resolve({
+          success: true, message: "ok",
+          data: { items: [], total: 0, limit: 20, offset: 0 },
+        });
+      });
+
+      const store = useGeoTrustedStore();
+      await store.fetchBrands(); // 先让 store.brands 有 campaign→brand 映射
+      await store.fetchQuestionSets(10); // 传 campaignId=10
+
+      // 关键断言：list 接口形参是 brand_id，应请求 /brands/1/question-sets
+      const qsCalls = mockGet.mock.calls.filter(
+        (c) => String(c[0]).endsWith("/question-sets"),
+      );
+      expect(qsCalls.length).toBe(1);
+      const qsUrl = String(qsCalls[0]?.[0]);
+      expect(qsUrl).toContain("/brands/1/question-sets"); // brand.id=1
+      expect(qsUrl).not.toContain("/brands/10/question-sets"); // 不得误用 campaign.id=10
+      // 表格数据源被正确填充（冻结后能刷新出真实状态）
+      expect(store.questionSets.length).toBe(1);
+      expect(store.questionSets[0]?.name).toBe("QA复验-问题集");
+    });
+
+    it("Campaign 无品牌档案时不发请求并清空问题集", async () => {
+      const { res } = makeBrandList(); // 只有 campaign.id=10
+      mockGet.mockResolvedValue(res);
+      const store = useGeoTrustedStore();
+      await store.fetchBrands();
+      // 传入一个没有任何品牌档案对应的 campaign
+      await store.fetchQuestionSets(9999);
+      const qsCalls = mockGet.mock.calls.filter((c) => String(c[0]).endsWith("/question-sets"));
+      expect(qsCalls.length).toBe(0); // 不应用错误的 brand_id 打接口
+      expect(store.questionSets).toEqual([]);
+    });
+
+    it("setCampaign 首次选择（brands 为空）串行拉品牌后再按 brandId 拉问题集", async () => {
+      const { res } = makeBrandList(); // campaign.id=10, brand.id=1
+      mockGet.mockImplementation((url: string) => {
+        if (String(url).endsWith("/question-sets")) {
+          return Promise.resolve({
+            success: true, message: "ok",
+            data: {
+              items: [
+                { id: 3, campaign_id: 10, brand_profile_id: 1, name: "QA复验-问题集", locale: "zh-CN", version: 1, status: "frozen", set_hash: "abc123", created_at: "2026-01-01T00:00:00Z" },
+              ] as never[],
+              total: 1, limit: 20, offset: 0,
+            },
+          });
+        }
+        if (url.includes("/brands")) return Promise.resolve(res);
+        return Promise.resolve({
+          success: true, message: "ok",
+          data: { items: [], total: 0, limit: 20, offset: 0 },
+        });
+      });
+
+      const store = useGeoTrustedStore();
+      // 首次选择：brands 为空，setCampaign 内部须先 fetchBrands 再 fetchQuestionSets
+      await store.setCampaign(10);
+      const qsCalls = mockGet.mock.calls.filter((c) => String(c[0]).endsWith("/question-sets"));
+      expect(qsCalls.length).toBe(1);
+      expect(String(qsCalls[0]?.[0])).toContain("/brands/1/question-sets"); // 解析出真实 brand.id
+      expect(store.questionSets.length).toBe(1);
+      expect(store.questionSets[0]?.status).toBe("frozen"); // 冻结态可正确回填表格
+    });
+  });
 });
