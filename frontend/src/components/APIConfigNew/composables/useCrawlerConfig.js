@@ -232,7 +232,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         testResultDialog.isFallback = fallbackOnly;
         testResultDialog.fallbackReason = response.data.fallback_reason || "";
 
-        await loadCrawlerStats();
+        await loadCrawlerStats(true);
       } else {
         testResultDialog.success = false;
         testResultDialog.error = response.message || "测试失败";
@@ -256,13 +256,13 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
           message: `测试完成：${response.data.success_count}/${response.data.total_count} 个平台连接正常`,
           duration: 3000,
         });
-        await loadCrawlerStats();
+        await loadCrawlerStats(true);
       } else if (response?.status === "warning") {
         ElMessage.warning({
           message: `测试完成：${response.data.success_count}/${response.data.total_count} 个平台连接正常`,
           duration: 3000,
         });
-        await loadCrawlerStats();
+        await loadCrawlerStats(true);
       } else {
         ElMessage.error(response.message || "测试失败");
       }
@@ -296,7 +296,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       );
       if (response?.status === "success") {
         ElMessage.success(response.message || "配置保存成功");
-        await loadCrawlerStats();
+        await loadCrawlerStats(true);
       } else {
         ElMessage.error(response.message || "配置保存失败");
       }
@@ -350,7 +350,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         }
       }
       ElMessage.success(`成功启用 ${successCount} 个爬虫`);
-      await loadCrawlerStats();
+      await loadCrawlerStats(true);
     } catch {
       /* 用户取消 */
     }
@@ -385,7 +385,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         }
       }
       ElMessage.success(`成功禁用 ${successCount} 个爬虫`);
-      await loadCrawlerStats();
+      await loadCrawlerStats(true);
     } catch {
       /* 用户取消 */
     }
@@ -425,7 +425,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         message: `批量测试完成：${successCount}/${platformIds.length} 个爬虫连接正常`,
         duration: 3000,
       });
-      await loadCrawlerStats();
+      await loadCrawlerStats(true);
     } catch {
       /* 用户取消 */
     }

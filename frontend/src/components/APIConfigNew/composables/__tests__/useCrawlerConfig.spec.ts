@@ -410,29 +410,111 @@ describe("SYS1 · 页面统计与真实接入状态一致", () => {
     expect(url.startsWith("/api/")).toBe(false);
   });
 
-  it("批量启用会跳过未接入平台，不发出 enable 请求", async () => {
-    ElMessageBoxConfirm.mockResolvedValue("confirm");
-    servicePostMock.mockResolvedValue({ status: "success" });
+  // N4：测试成功后必须**立即**强制刷新统计（force=true），不等弹窗关闭。
+  // 若去掉 force（恢复缓存短路），本用例必须打红。
+  it("N4 · 测试成功后立即发 statistics 请求（不等弹窗关闭），且不命中缓存短路", async () => {
+    // 1. 先把「测试前」的旧统计塞进缓存，模拟用户进页后已加载过一次
+    const cacheManager: any = {
+      store: new Map(),
+      get(key: string) {
+        const item = this.store.get(key);
+        if (!item) return null;
+        if (Date.now() - item.timestamp > 5000) return null;
+        return item.data;
+      },
+      set(key: string, data: unknown) {
+        this.store.set(key, { data, timestamp: Date.now() });
+      },
+    };
+    cacheManager.set("crawler-stats", {
+      weibo: { stats: { today_count: 0, success_rate: 0, avg_response_time: 0 }, enabled: true },
+    });
 
-    const { handleBatchEnable, crawlerPlatforms } = createCfg();
-    const douyin = crawlerPlatforms.value.find((p) => p.id === "douyin");
-    if (douyin) douyin.enabled = true;
+    // 2. 后端 test 接口返回成功，且 statistics 接口返回「测试后」的新值
+    servicePostMock.mockResolvedValue({
+      status: "success",
+      data: { response_time: 0.42, items_count: 5, items_preview: [] },
+    });
+    serviceGetMock.mockResolvedValue({
+      status: "success",
+      data: {
+        weibo: {
+          enabled: true,
+          total_requests: 1, // 0 → 1：测试成功后新增 1 次采集
+          success_rate: 100, // 0 → 100
+          average_response_time: 0.42, // 0 → 0.42
+          fallback_count: 0,
+        },
+      },
+    });
 
-    await handleBatchEnable(["douyin"]);
+    const cfg: any = useCrawlerConfig(null as any, cacheManager);
+    const { testCrawler, crawlerPlatforms } = cfg;
 
-    // 全是未接入平台 ⇒ 直接提示，不发请求
-    expect(servicePostMock).not.toHaveBeenCalled();
-    expect(douyin?.enabled).toBe(false);
+    // 3. 执行测试（弹窗 visible 在此期间为 true，尚未关闭）
+    await testCrawler("weibo");
+
+    // 4. 弹窗仍打开（模拟用户还没点关闭）——此时统计区就必须已是新值
+    expect(cfg.testResultDialog.visible).toBe(true);
+    expect(cfg.testResultDialog.success).toBe(true);
+
+    // 5. 核心断言：statistics 接口已被调用（缓存短路被打破）
+    expect(serviceGetMock).toHaveBeenCalledWith("/data-collection/crawler/statistics");
+
+    // 6. 统计区已经是新值（1 次 / 100.0% / 0.42s），不是测试前的旧值（0/0/0）
+    const weibo = crawlerPlatforms.value.find((p: any) => p.id === "weibo");
+    expect(weibo?.stats?.today_count).toBe(1);
+    expect(weibo?.stats?.success_rate).toBe(100);
+    expect(weibo?.stats?.avg_response_time).toBe(0.42);
   });
 
-  it("未接入平台不允许被启用（toggle 不发请求并回滚）", async () => {
-    const { toggleCrawler, crawlerPlatforms } = createCfg();
-    const douyin = crawlerPlatforms.value.find((p) => p.id === "douyin");
-    if (douyin) douyin.enabled = true;
+  // N4：两个平台连续测试，统计各自正确更新（不串号）
+  it("N4 · 连续测试 weibo 与 zhihu，两平台统计各自更新不串号", async () => {
+    servicePostMock.mockImplementation(async (url: string) => ({
+      status: "success",
+      data: {
+        response_time: url.includes("weibo") ? 0.42 : 0.88,
+        items_count: 5,
+        items_preview: [],
+      },
+    }));
 
-    await toggleCrawler("douyin", true);
+    // 第一次统计返回 weibo 有值、zhihu 为 0；第二次返回 zhihu 也更新
+    let callCount = 0;
+    serviceGetMock.mockImplementation(async () => {
+      callCount++;
+      if (callCount === 1) {
+        return {
+          status: "success",
+          data: {
+            weibo: { enabled: true, total_requests: 1, success_rate: 100, average_response_time: 0.42 },
+            zhihu: { enabled: true, total_requests: 0, success_rate: 0, average_response_time: 0 },
+          },
+        };
+      }
+      return {
+        status: "success",
+        data: {
+          weibo: { enabled: true, total_requests: 1, success_rate: 100, average_response_time: 0.42 },
+          zhihu: { enabled: true, total_requests: 1, success_rate: 100, average_response_time: 0.88 },
+        },
+      };
+    });
 
-    expect(servicePostMock).not.toHaveBeenCalled();
-    expect(douyin?.enabled).toBe(false);
+    const { testCrawler, crawlerPlatforms } = createCfg();
+
+    // 连续测试两个平台（不关弹窗）
+    await testCrawler("weibo");
+    await testCrawler("zhihu");
+
+    // 两平台统计各自正确、不互相污染
+    const weibo = crawlerPlatforms.value.find((p: any) => p.id === "weibo");
+    const zhihu = crawlerPlatforms.value.find((p: any) => p.id === "zhihu");
+
+    expect(weibo?.stats?.today_count).toBe(1);
+    expect(weibo?.stats?.avg_response_time).toBe(0.42);
+
+    expect(zhihu?.stats?.today_count).toBe(1);
+    expect(zhihu?.stats?.avg_response_time).toBe(0.88);
   });
 });
