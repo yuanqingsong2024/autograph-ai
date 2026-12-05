@@ -556,6 +556,17 @@ async def test_crawler(
             fallback_reason = test_result["fallback_reason"]
             response_time = test_result["response_time"]
 
+            # R1-1 契约：顶层透出本次实际数据源与真实抓取时刻。
+            # data_source 取自逐条 item 的 source（缓存命中时 fetched_at 已是真实抓取时刻）。
+            data_source = next(
+                (it.get("source") for it in items if isinstance(it, dict) and it.get("source")),
+                None,
+            )
+            fetched_at = next(
+                (it.get("fetched_at") for it in items if isinstance(it, dict) and it.get("fetched_at")),
+                datetime.now().isoformat(),
+            )
+
             # 获取统计信息（已含本次测试的计数）
             stats = adapter.get_statistics()
 
@@ -578,6 +589,9 @@ async def test_crawler(
                     "items_count": len(items),
                     "items_preview": items[:count],  # 返回预览数据
                     "statistics": stats,
+                    # R1-1：本次实际数据源标识 + 真实抓取时刻
+                    "data_source": data_source,
+                    "fetched_at": fetched_at,
                     "timestamp": datetime.now().isoformat()
                 }
             }
