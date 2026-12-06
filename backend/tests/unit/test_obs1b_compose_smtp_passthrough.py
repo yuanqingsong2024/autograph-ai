@@ -44,6 +44,7 @@ if __name__ == "__main__" and len(sys.argv) >= 2:
         "SMTP_PASSWORD",
         "SMTP_FROM",
         "SMTP_USE_TLS",
+        "SMTP_USE_SSL",
         "PASSWORD_RESET_FRONTEND_BASE",
     ]
     data = _yaml.safe_load(target.read_text(encoding="utf-8"))
@@ -74,6 +75,7 @@ REQUIRED_SMTP_KEYS = [
     "SMTP_PASSWORD",
     "SMTP_FROM",
     "SMTP_USE_TLS",
+    "SMTP_USE_SSL",
     "PASSWORD_RESET_FRONTEND_BASE",
 ]
 
@@ -133,6 +135,8 @@ class TestComposeSmtpPassthrough:
         # PORT 默认 587、USE_TLS 默认 true（与 settings.py 默认一致）
         assert env["SMTP_PORT"] == "${SMTP_PORT:-587}", env["SMTP_PORT"]
         assert env["SMTP_USE_TLS"] == "${SMTP_USE_TLS:-true}", env["SMTP_USE_TLS"]
+        # SMTP_USE_SSL 默认 false ⇒ 走原有 STARTTLS 路径，行为不变（OBS-1c）
+        assert env["SMTP_USE_SSL"] == "${SMTP_USE_SSL:-false}", env["SMTP_USE_SSL"]
 
     def test_smtp_lines_are_active_not_commented(self):
         """回归保护：SMTP 透传行未被注释掉（防止「看起来在、实际被注释」的假绿）。"""
