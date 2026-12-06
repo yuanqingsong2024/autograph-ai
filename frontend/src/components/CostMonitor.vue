@@ -141,8 +141,13 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("CostMonitor");
-import { ref, reactive, onMounted, watch, computed } from "vue";
+import { ref, reactive, onMounted, watch, computed, onScopeDispose } from "vue";
 import { ElMessage } from "element-plus";
+import {
+  isUnauthenticatedError,
+  isSessionExpiredError,
+  markSessionExpired,
+} from "@/utils/auth-expiry";
 import {
   Money,
   Refresh,
@@ -187,6 +192,13 @@ const props = defineProps({
 // 响应式数据
 const loading = ref(false);
 const timeRange = ref("today");
+
+// N6 卸载守卫：组件卸载（effect scope 销毁）后返回的请求不再弹 toast，
+// 避免用户快速切页时的竞态误报。必须在 setup 同步阶段注册。
+let isDisposed = false;
+onScopeDispose(() => {
+  isDisposed = true;
+});
 
 // 成本数据
 const costData = reactive({
@@ -387,10 +399,27 @@ const loadCostData = async () => {
       }
     }
   } catch (error) {
-    log.error("加载成本数据失败:", error);
-    ElMessage.error("加载成本数据失败");
+    // N6：区分「认证未就绪/会话过期」与「真故障」，且卸载后不弹。
+    // - 已卸载 ⇒ 竞态误报，仅记日志，不弹 toast。
+    // - 401 且请求没带 token ⇒ 进入首帘认证态尚未就绪，静默（不弹「加载成本数据失败」）。
+    // - 401 但带了 token ⇒ token 确实失效，由 client.ts 拦截器走登录页常驻横幅，此处不重复弹。
+    // - 其余（500/网络断开）⇒ 真故障，仍弹错误提示，不静默吞掉。
+    if (isUnauthenticatedError(error) || isSessionExpiredError(error)) {
+      if (isSessionExpiredError(error)) {
+        // 兜底：拦截器已 markSessionExpired，这里幂等再标一次确保横幅出现
+        markSessionExpired();
+      }
+      log.error("加载成本数据：认证未就绪/会话过期（401）", error);
+    } else if (!isDisposed) {
+      log.error("加载成本数据失败:", error);
+      ElMessage.error("加载成本数据失败");
+    } else {
+      log.error("加载成本数据失败（组件已卸载，静默）", error);
+    }
   } finally {
-    loading.value = false;
+    if (!isDisposed) {
+      loading.value = false;
+    }
   }
 };
 

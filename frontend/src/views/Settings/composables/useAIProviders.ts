@@ -4,8 +4,15 @@
  * 供应商+模型分层配置的状态管理和 API 调用 composable。
  * 对应后端 /api/v1/ai/providers 接口体系。
  */
-import { ref, computed } from 'vue'
+import { ref, computed, getCurrentScope, onScopeDispose } from 'vue'
 import { ElMessage } from 'element-plus'
+import {
+    decideUnauthorized401,
+    markSessionExpired,
+} from '@/utils/auth-expiry'
+import { createLogger } from '@/utils/logger'
+
+const log = createLogger('useAIProviders')
 
 // ─── 类型定义 ────────────────────────────────────────────────────────────────
 
@@ -58,6 +65,14 @@ export function useAIProviders() {
     const loading = ref(false)
     const testingProviderId = ref<number | null>(null)
 
+    // 卸载守卫：组件卸载（effect scope 销毁）后返回的请求不再弹 toast，
+    // 避免用户快速切页时的竞态误报（N3 验收项）。
+    // 必须在 setup 同步阶段注册，故放在函数体顶层而非 fetch 内部。
+    let isDisposed = false
+    if (getCurrentScope()) {
+        onScopeDispose(() => { isDisposed = true })
+    }
+
     const selectedProvider = computed(
         () => providers.value.find(p => p.id === selectedProviderId.value) ?? null
     )
@@ -78,7 +93,11 @@ export function useAIProviders() {
         })
         const json = await resp.json()
         if (!resp.ok || json.status === 'error') {
-            throw new Error(json.message ?? json.detail ?? '请求失败')
+            // N3：把 HTTP 状态码挂到 error 上，下游才能区分
+            // 401（认证未就绪/会话过期）与 500（真故障）——此前只 throw message 丢失了状态码。
+            const err = new Error(json.message ?? json.detail ?? '请求失败') as Error & { status?: number }
+            err.status = resp.status
+            throw err
         }
         return json.data ?? json
     }
@@ -138,7 +157,26 @@ export function useAIProviders() {
                 selectedProviderId.value = providers.value[0].id
             }
         } catch (e: any) {
-            ElMessage.error(`加载供应商失败: ${e.message}`)
+            // N3：区分「认证未就绪/会话过期」与「真故障」，且卸载后不弹。
+            // - 已卸载 ⇒ 竞态误报，仅记日志，不弹 toast。
+            // - 401 且请求没带 token ⇒ 路由进入首帘认证态尚未就绪，静默（不弹「加载供应商失败」）。
+            // - 401 但带了 token ⇒ token 确实失效，走登录页常驻横幅提示重新登录（不重复弹 toast）。
+            // - 其余（500/网络断开）⇒ 真故障，仍弹错误提示，不静默吞掉。
+            const status = e?.status
+            if (status === 401) {
+                const decision = decideUnauthorized401({
+                    requestHadToken: Boolean(localStorage.getItem('token')),
+                })
+                if (decision === 'session_expired') {
+                    markSessionExpired()
+                }
+                log.error('加载供应商：认证未就绪/会话过期（401）', e)
+            } else if (!isDisposed) {
+                ElMessage.error(`加载供应商失败: ${e?.message ?? '请求失败'}`)
+                log.error('加载供应商失败', e)
+            } else {
+                log.error('加载供应商失败（组件已卸载，静默）', e)
+            }
         } finally {
             loading.value = false
         }
