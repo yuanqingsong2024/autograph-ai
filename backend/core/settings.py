@@ -184,6 +184,10 @@ class Settings(BaseSettings):
     smtp_password: str = Field(default="", description="SMTP 密码/授权码")
     smtp_from: str = Field(default="", description="发件人地址（重置邮件 From）")
     smtp_use_tls: bool = Field(default=True, description="是否使用 STARTTLS")
+    # 是否使用隐式 SSL（465 端口，smtplib.SMTP_SSL）。默认 False ⇒ 行为与改动前完全一致
+    # （SMTP() + 可选 STARTTLS）。设为 True 时走 SMTP_SSL，适用于 163 / 腾讯企业邮 / 阿里云 /
+    # SendCloud / Resend / Brevo 等的 465 默认端口。SSL 路径下 smtp_use_tls 被忽略（已加密）。
+    smtp_use_ssl: bool = Field(default=False, description="是否使用隐式 SSL（465 端口，SMTP_SSL）")
     # 重置链接前端基址（拼接 /reset-password?token=...）。空则回退 api_base_url。
     password_reset_frontend_base: str = Field(default="", description="密码重置链接的前端基址")
     password_reset_token_expire_minutes: int = Field(

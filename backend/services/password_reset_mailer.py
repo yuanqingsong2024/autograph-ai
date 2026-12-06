@@ -79,8 +79,19 @@ async def send_password_reset_email(
     msg = build_reset_email(to_email, reset_link, expire_minutes)
 
     def _smtp_send() -> None:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=30) as server:
-            if settings.smtp_use_tls:
+        # ── 连接建立：两条路径二选一 ──────────────────────────────────────
+        # - smtp_use_ssl=True  ⇒ SMTP_SSL（465 隐式 SSL，连接即 TLS 握手）；
+        #   此路径**不得**再调 starttls()（对 SMTP_SSL 调 starttls 会报错）。
+        #   ⚠️ SSL 路径下 smtp_use_tls 被忽略（SSL 本身已加密，TLS 开关无意义），不报错阻断。
+        # - smtp_use_ssl=False ⇒ 保持原有行为：SMTP() + 可选 starttls()（默认路径，回归红线）。
+        if settings.smtp_use_ssl:
+            server_obj = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=30)
+        else:
+            server_obj = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=30)
+        # ⛔ 非 SSL 路径（SMTP + 可选 STARTTLS）的既有行为一行不改（回归红线）；
+        #   两条路径共用下方同一套 login() / send_message() 逻辑。
+        with server_obj as server:
+            if not settings.smtp_use_ssl and settings.smtp_use_tls:
                 try:
                     server.starttls()
                 except smtplib.SMTPNotSupportedError:
