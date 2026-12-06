@@ -59,7 +59,7 @@
         </div>
       </el-card>
 
-      <!-- 系统健康：真实探针 /monitoring/health。不可用时显示「—」，绝不伪造「正常/45ms」 -->
+      <!-- 系统健康：真实探针 /monitoring/health。加载中显示骨架屏，绝不闪现「未知/—」 -->
       <el-card class="status-card" shadow="hover">
         <template #header>
           <div class="unified-card-header gradient-success compact">
@@ -68,7 +68,17 @@
               系统健康
             </h3>
             <div class="header-actions">
+              <!-- 加载中间态：骨架徽章占位，不渲染任何结论字样 -->
               <div
+                v-if="loading"
+                class="status-indicator-horizontal status-loading"
+                data-testid="health-loading-badge"
+              >
+                <el-skeleton-item variant="text" style="width: 48px; height: 14px" />
+              </div>
+              <!-- 探针就绪/失败：渲染真实结论（含「未知」表示探针不可用） -->
+              <div
+                v-else
                 class="status-indicator-horizontal"
                 :class="healthClass"
               >
@@ -78,7 +88,20 @@
             </div>
           </div>
         </template>
-        <div class="status-list" data-testid="system-health-list">
+        <!-- 加载中间态：整块骨架屏占位 -->
+        <div v-if="loading" class="status-list" data-testid="system-health-loading">
+          <div v-for="row in 4" :key="row" class="status-item">
+            <div class="status-info">
+              <el-skeleton-item variant="text" style="width: 64px; height: 14px" />
+              <el-skeleton-item variant="text" style="width: 56px; height: 14px" />
+            </div>
+            <div class="status-detail">
+              <el-skeleton-item variant="text" style="width: 96px; height: 12px" />
+            </div>
+          </div>
+        </div>
+        <!-- 探针已返回（成功或失败）：渲染真实读数 -->
+        <div v-else class="status-list" data-testid="system-health-list">
           <div class="status-item">
             <div class="status-info">
               <span class="status-label">服务状态</span>
@@ -179,6 +202,16 @@ const props = defineProps({
     type: Object,
     required: true,
     default: () => ({}),
+  },
+  /**
+   * 探针是否仍在加载（OBS-3）。
+   * true ⇒ 渲染骨架屏占位，绝不闪现「未知 / —」等看似结论的字样；
+   * false ⇒ 探针已返回（成功或失败），渲染真实结论。
+   * 仅控制呈现，不影响健康判定口径（顶/底一致性 R3）。
+   */
+  loading: {
+    type: Boolean,
+    default: false,
   },
 });
 
@@ -452,6 +485,11 @@ html.dark .header-action-button,
 
   .dark & {
     background: rgba(30, 41, 59, 0.5);
+  }
+
+  /* 加载中间态：骨架徽章，保持与结论徽章同尺寸，不闪结论字样 */
+  &.status-loading {
+    cursor: default;
   }
 
   &.status-normal {
