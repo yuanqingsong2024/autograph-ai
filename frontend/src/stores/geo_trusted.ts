@@ -68,8 +68,11 @@ export const useGeoTrustedStore = defineStore("geoTrusted", () => {
       return;
     }
     currentCampaignId.value = campaignId;
+    // Why：fetchQuestionSets 需先由 fetchBrands 建立 campaign→brand 映射才能解析
+    // brand_id，二者有依赖，必须串行；不能塞进同一个 Promise.all（首次选择时
+    // brands 仍为空 ⇒ fetchQuestionSets 解析不到品牌档案而空转）。
+    await fetchBrands();
     await Promise.all([
-      fetchBrands(),
       fetchKnowledgeBases(campaignId),
       fetchQuestionSets(campaignId),
     ]);
@@ -132,9 +135,32 @@ export const useGeoTrustedStore = defineStore("geoTrusted", () => {
     return snapshots.value;
   }
 
+  /**
+   * 按 Campaign 拉取问题集。
+   *
+   * Why：后端 list 接口是 /geo-promotion/brands/{brand_id}/question-sets，
+   * 形参是 **brand_id**；而所有调用方（setCampaign / DiagnosisWorkspace 冻结后刷新）
+   * 手上只有 campaignId。此前直接把 campaignId 当 brand_id 传入，
+   * 导致请求打到 /brands/{campaignId}/question-sets——
+   * campaignId 恰好不等于 brandId 时命中「品牌不存在」(404)，
+   * catch 静默吞掉，questionSets 被清空或保持旧值 ⇒ 冻结后表格不刷新（N5）。
+   * 这里统一按 campaignId 解析出真实 brandId 再请求。
+   */
   async function fetchQuestionSets(campaignId: number): Promise<void> {
+    // 先解析该 Campaign 下的品牌档案 id（list 接口形参是 brand_id）
+    const matchedBrand = brands.value.find(
+      (b: BrandDetail) => b.campaign.id === campaignId
+    );
+    if (!matchedBrand) {
+      log.warn(
+        "[GeoTrustedStore] 未找到 Campaign 对应的品牌档案，跳过问题集拉取:",
+        campaignId
+      );
+      questionSets.value = [];
+      return;
+    }
     try {
-      const res = await geoTrustedApi.listQuestionSets(campaignId);
+      const res = await geoTrustedApi.listQuestionSets(matchedBrand.brand.id);
       questionSets.value = res.items;
     } catch (err) {
       log.error("[GeoTrustedStore] 获取问题集失败:", err);

@@ -123,3 +123,132 @@ describe("AITrackerDrawer 必填项判定与提交链路", () => {
     expect(html).toContain("R5测试问题集"); // questionSetOptions 渲染问题集名
   });
 });
+
+/**
+ * R5-1 · 问题集缺失提示按「是否存在已冻结项」动态判定
+ *
+ * 原缺陷：判据只看 questionSetOptions.length === 0，二次打开抽屉时
+ * 父组件先清空 questionSets → 抽屉在 awaiting 期间命中空态误报
+ * 「暂无已冻结的问题集」，与下拉里实际存在的「QA复验-问题集（已冻结）」矛盾。
+ */
+describe("R5-1 问题集缺失提示动态判定", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setActivePinia(createPinia());
+  });
+
+  it("有已冻结问题集时：不显示缺失提示，下拉正常回显已冻结项", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [{ id: 1, label: "QA复验-问题集", frozen: true }],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    // 选定 Campaign（触发缺失判定的前置条件 campaign_id !== null）
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    // 不应出现任何缺失提示
+    expect(html).not.toContain("no-question-set");
+    expect(html).not.toContain("question-set-none-frozen");
+    expect(html).not.toContain("暂无问题集");
+    expect(html).not.toContain("均未冻结");
+    // 下拉正常回显已冻结项
+    expect(html).toContain("QA复验-问题集（已冻结）");
+  });
+
+  it("有问题集但均未冻结时：显示「均未冻结」提示，不误导重复建集", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [{ id: 1, label: "草稿集", frozen: false }],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    // 选定 Campaign（触发缺失判定的前置条件 campaign_id !== null）
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    // 命中「均未冻结」态，使用专用 testid
+    expect(html).toContain("question-set-none-frozen");
+    expect(html).toContain("均未冻结");
+    expect(html).toContain("草稿集（未冻结）");
+    // 不应暗示需要重复创建问题集
+    expect(html).not.toContain("no-question-set");
+    expect(html).not.toContain("请先创建问题集并添加问题");
+  });
+
+  it("完全没有问题集时：显示「暂无问题集」提示", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    expect(html).toContain("no-question-set");
+    expect(html).toContain("当前 Campaign 下暂无问题集");
+  });
+
+  it("加载期（questionSetsLoading=true）不判缺失，避免时序误报", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [],
+        questionSetsLoading: true,
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    // 加载中不应闪出缺失提示
+    expect(html).not.toContain("no-question-set");
+    expect(html).not.toContain("question-set-none-frozen");
+  });
+
+  it("二次打开抽屉：提示与下拉保持一致（open→close→open）", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [{ id: 1, label: "QA复验-问题集", frozen: true }],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    await flushPromises();
+    // 第一次打开：有已冻结项，无提示
+    expect(wrapper.html()).not.toContain("no-question-set");
+    expect(wrapper.html()).toContain("QA复验-问题集（已冻结）");
+
+    // 关闭再打开（模拟连续打开两次），questionSets 保持已加载状态
+    await wrapper.setProps({ open: false });
+    await flushPromises();
+    await wrapper.setProps({ open: true });
+    await flushPromises();
+
+    const html = wrapper.html();
+    expect(html).not.toContain("no-question-set");
+    expect(html).not.toContain("暂无问题集");
+    // 下拉仍回显已冻结项，与提示口径一致
+    expect(html).toContain("QA复验-问题集（已冻结）");
+  });
+});
