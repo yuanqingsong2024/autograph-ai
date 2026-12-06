@@ -81,12 +81,24 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
             logger.warning("知乎爬虫已禁用")
             return []
         
+        # 记录实际命中的数据源标识（如 zhihu/topstory_hot_list）
+        self._last_data_source = None
+
         # 检查缓存
         if self._cache:
             cache_key = f"zhihu_trending_{count}"
             cached = await self._cache.get(cache_key)
             if cached:
                 logger.info(f"使用缓存的知乎热榜数据 (count={count})")
+                # 契约字段：缓存命中时 fetched_at = 缓存写入时刻（真实抓取时刻），
+                # 不能写当前时刻，否则把陈旧数据伪装成实时抓取（R1-1）。
+                cached_at = self._cache.timestamps.get(cache_key)
+                fetched_at = (
+                    cached_at.isoformat() if cached_at else datetime.now().isoformat()
+                )
+                for it in cached:
+                    it.setdefault("source", "zhihu/topstory_hot_list")
+                    it.setdefault("fetched_at", fetched_at)
                 return cached
         
         # 频率限制
@@ -105,6 +117,7 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         try:
             data = await self._fetch_from_api(count)
             if data:
+                self._last_data_source = "zhihu/topstory_hot_list"
                 logger.info(f"api.zhihu.com 接口获取成功: {len(data)} 条")
         except Exception as e:
             logger.warning(f"api.zhihu.com 接口失败: {str(e)}")
@@ -115,6 +128,7 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                 logger.warning("api.zhihu.com 失败，尝试 v3 feed 接口")
                 data = await self._fetch_from_v3_feed(count)
                 if data:
+                    self._last_data_source = "zhihu/v3_feed"
                     logger.info(f"v3 feed 接口获取成功: {len(data)} 条")
             except Exception as e:
                 logger.warning(f"v3 feed 接口失败: {str(e)}")
@@ -125,6 +139,7 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                 logger.warning("API接口失败，尝试网页版")
                 data = await self._fetch_from_web(count)
                 if data:
+                    self._last_data_source = "zhihu/web"
                     logger.info(f"网页版获取成功: {len(data)} 条")
             except Exception as e:
                 logger.warning(f"网页版失败: {str(e)}")
@@ -133,6 +148,7 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         if not data:
             logger.warning("所有数据源失败，使用降级策略")
             data = self._get_fallback_data(count)
+            self._last_data_source = "zhihu/fallback"
         
         if not data:
             raise ParseError("未能从知乎获取任何热榜数据")
@@ -737,12 +753,13 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         fallback_reason = "所有数据源（API接口、网页版）均不可用"
         
         items = []
+        fetched_at = datetime.now().isoformat()
         for i, topic in enumerate(fallback_topics[:count], 1):
             items.append({
                 'id': i,
                 'title': topic,
                 'content': topic,
-                'source': 'zhihu',
+                'source': 'zhihu/fallback',
                 'source_type': 'crawler',
                 'source_url': f"https://www.zhihu.com/search?type=content&q={topic}",
                 'rank': i,
@@ -750,11 +767,12 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                 'author': None,
                 'keywords': self._extract_keywords(topic),
                 'images': [],
-                'created_at': datetime.now().isoformat(),
-                'collected_at': datetime.now().isoformat(),
+                'created_at': fetched_at,
+                'collected_at': fetched_at,
+                'fetched_at': fetched_at,
                 'metadata': {
-                    'platform': 'zhihu', 
-                    'source': 'fallback', 
+                    'platform': 'zhihu',
+                    'source': 'zhihu/fallback',
                     'is_fallback': True,
                     'fallback_reason': fallback_reason
                 }
@@ -988,12 +1006,13 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
             # 提取图片 - Requirements: 2.1, 2.2
             images = self._extract_images_from_api_item(target, item_data)
             
+            fetched_at = datetime.now().isoformat()
             # 构建数据项
             item = {
                 'id': rank,
                 'title': title,
                 'content': excerpt or title,  # 使用摘要作为内容，如果没有则使用标题
-                'source': 'zhihu',
+                'source': 'zhihu/topstory_hot_list',
                 'source_type': 'crawler',
                 'source_url': url,
                 'rank': rank,
@@ -1001,8 +1020,9 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                 'author': author,
                 'keywords': self._extract_keywords(title),
                 'images': images,
-                'created_at': datetime.now().isoformat(),
-                'collected_at': datetime.now().isoformat(),
+                'created_at': fetched_at,
+                'collected_at': fetched_at,
+                'fetched_at': fetched_at,
                 'metadata': {
                     'question_id': question_id,
                     'question_type': question_type,
@@ -1010,6 +1030,12 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                     'excerpt': excerpt,
                     'detail_text': detail_text,
                     'platform': 'zhihu',
+                    'source': 'zhihu/topstory_hot_list',
+                    # 热度口径：api.zhihu.com 的 detail_text 形如「542 万热度」，
+                    # hot_value = 万数 * 10000，是**平台热度原值**（一位小数精度，
+                    # 恒为 10000 的整数倍），不是本系统换算或硬凑。
+                    'hot_value_semantics': 'platform_raw_wan',
+                    'hot_value_display': detail_text,
                 }
             }
             
@@ -1448,6 +1474,25 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
                 f"发现 {len(invalid_reports)} 条低质量数据: "
                 f"{[r['issues'] for r in invalid_reports[:3]]}"
             )
-        
+
         # 转换回字典格式
-        return DataTransformer.to_dict_list(valid_items)
+        result = DataTransformer.to_dict_list(valid_items)
+
+        # R1-1 契约字段回注：CollectedItem.to_dict() 不含 fetched_at，
+        # 故在此按条回注 source / fetched_at，保证每条返回带来源与抓取时刻。
+        result = self._stamp_contract_fields(result)
+        return result
+
+    def _stamp_contract_fields(
+        self, items: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """给每条结果补 source / fetched_at 契约字段。"""
+        now = datetime.now().isoformat()
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            it.setdefault("fetched_at", now)
+            source = it.get("source")
+            if not source or source == "zhihu":
+                it["source"] = self._last_data_source or "zhihu/topstory_hot_list"
+        return items
