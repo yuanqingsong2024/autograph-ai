@@ -156,3 +156,6 @@ deploy/docker/.env.test
 # ⛔ 同类备份文件也含真实密钥，必须一并忽略（.env.test.bak.20261130 这类）
 deploy/docker/.env.test.bak*
 deploy/docker/.env.test.*
+# QA 测试账号登录凭据（明文口令，禁止入库；2026-12-06 落档，
+# 起因是 QA 用了 demo2026 的密码去登 autograph-qa-20261129 导致连续 401）
+deploy/docker/.env.qa-credentials
