@@ -21,6 +21,9 @@ export const apiConfig = {
     logout: buildApiPath("/auth/logout"),
     verifyToken: buildApiPath("/auth/verify-token"),
     refreshToken: buildApiPath("/auth/refresh-token"),
+    // 密码重置（OBS-1）
+    forgotPassword: buildApiPath("/auth/forgot-password"),
+    resetPassword: buildApiPath("/auth/reset-password"),
 
     // OAuth相关
     github: {
