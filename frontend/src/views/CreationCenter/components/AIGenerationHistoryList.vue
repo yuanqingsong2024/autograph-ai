@@ -28,6 +28,12 @@
     <!-- 列表区必须始终存在：加载中骨架 / 有数据列表 / 空状态文案，三者之一 -->
     <div class="history-list-compact">
       <template v-if="loading && items.length === 0">
+        <!-- 加载态文案：不依赖骨架灰底（.shimmer 来自全局 animations.css），
+             保证任何时刻列表区都有可访问的可见内容，杜绝「只有标题、下方空白」（R4-1） -->
+        <div class="history-loading" data-testid="history-loading">
+          <el-icon class="is-loading"><Loading /></el-icon>
+          <span class="history-loading__text">{{ loadingText }}</span>
+        </div>
         <SkeletonCard
           v-for="index in maxDisplay"
           :key="`history-skeleton-${index}`"
@@ -65,7 +71,7 @@
 </template>
 
 <script setup>
-import { ArrowRight, Clock } from "@element-plus/icons-vue";
+import { ArrowRight, Clock, Loading } from "@element-plus/icons-vue";
 import SkeletonCard from "@/components/SkeletonCard.vue";
 
 defineProps({
@@ -75,6 +81,7 @@ defineProps({
   loading: { type: Boolean, default: false },
   emptyText: { type: String, default: "暂无生成记录" },
   ariaLabel: { type: String, default: "最近生成记录" },
+  loadingText: { type: String, default: "正在加载生成记录..." },
   // 兼容保留：空状态不再隐藏整个区块，此 prop 仅作占位以避免调用方破坏性变更
   hasCurrentResult: { type: Boolean, default: false },
   contentTypeLabel: { type: Function, required: true },
@@ -111,6 +118,23 @@ defineEmits(["select", "view-all"]);
   flex-direction: column;
   gap: 6px;
   margin-top: 8px;
+}
+
+/* 加载态：文案 + 骨架并存，文案不依赖骨架灰底即可见（R4-1） */
+.history-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.history-loading__text {
+  line-height: 1.5;
 }
 
 /* 空状态：明确文案，替代原来的隐藏留白 */
