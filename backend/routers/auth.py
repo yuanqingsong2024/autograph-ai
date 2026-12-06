@@ -565,13 +565,31 @@ async def forgot_password(req: ForgotPasswordRequest):
     )
 
     reset_link = password_reset_mailer.build_reset_link(plain_token)
+
+    # ⛔ SEC-1：reset_link 内含明文 token（唯一凭证，持有即可接管账号），
+    #   绝不允许进日志/上报通道。日志只记 token 哈希前若干位用于关联排障。
+    token_hash_prefix = token_hash[:12]
+    if settings.password_reset_debug_log_token:
+        # 仅在显式 DEBUG 开关（PASSWORD_RESET_DEBUG_LOG_TOKEN）开启时才输出明文链接，
+        # 默认关闭（settings 中 default=False）；生产环境禁止开启。
+        print(f"[DEBUG] 密码重置链接（含明文 token，仅排障）: {reset_link}")
+
     try:
         await password_reset_mailer.send_password_reset_email(email, reset_link, expire_minutes)
     except EmailNotConfiguredError as e:
-        # ⛔ 未配置不得静默假成功：对外统一成功（不泄露存在性），日志明确记录未投递
-        logger.error(f"密码重置邮件未投递（邮件服务未配置）: {e}; 重置链接={reset_link}")
+        # ⛔ 未配置不得静默假成功：对外统一成功（不泄露存在性），日志记录未投递原因，
+        #   但绝不记录 reset_link / 明文 token（SEC-1）
+        logger.error(
+            f"密码重置邮件未投递（邮件服务未配置）: {e}; "
+            f"to={email}; token_hash_prefix={token_hash_prefix}; "
+            f"有效期={expire_minutes} 分钟（链接已生成但未投递，明文 token 不落日志）"
+        )
     except Exception as e:  # noqa: BLE001
-        logger.error(f"密码重置邮件投递失败: {e}; 重置链接={reset_link}")
+        logger.error(
+            f"密码重置邮件投递失败: {type(e).__name__}: {e}; "
+            f"to={email}; token_hash_prefix={token_hash_prefix}; "
+            f"有效期={expire_minutes} 分钟（明文 token 不落日志）"
+        )
 
     return success
 

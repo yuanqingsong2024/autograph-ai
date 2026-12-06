@@ -21,6 +21,7 @@ from fastapi import FastAPI
 import httpx
 
 from backend.routers import auth
+from backend.core.settings import settings
 from backend.services import password_reset_mailer
 from backend.services.password_reset_mailer import EmailNotConfiguredError
 
@@ -205,6 +206,131 @@ class TestResetPassword:
         })
         assert resp.status_code == 400
         assert "8 位" in resp.json()["detail"]
+
+
+class TestSEC1TokenLogLeak:
+    """SEC-1：密码重置明文 token 绝不允许泄进日志/上报通道。
+
+    明文 token 是唯一凭证（持有即可调 /reset-password 接管账号），
+    只应出现在发给用户的邮件正文里。这里用 caplog 捕获端点日志，
+    断言 reset_link 与明文 token 均不出现（token 哈希前缀可用于关联，不算凭证）。
+    """
+
+    @staticmethod
+    def _stub_db(monkeypatch):
+        monkeypatch.setattr(
+            auth.db_manager,
+            "execute_query",
+            lambda q, p: [{"id": 42, "email": p[0]}] if "FROM users WHERE email" in q else [],
+        )
+        monkeypatch.setattr(auth.db_manager, "execute_insert", lambda q, p, id_column="id": 1)
+
+    @pytest.mark.asyncio
+    async def test_unconfigured_error_log_has_no_token(self, client, monkeypatch, caplog):
+        """EmailNotConfiguredError 分支：日志不含 reset_link / 明文 token，但含排障关联信息。"""
+        import logging
+
+        captured = {}
+
+        async def unconfigured(to_email, reset_link, expire_minutes=None):
+            captured["reset_link"] = reset_link
+            captured["plain_token"] = reset_link.split("token=")[1]
+            raise EmailNotConfiguredError("邮件服务未配置（SMTP_HOST/SMTP_FROM 为空）")
+
+        monkeypatch.setattr(password_reset_mailer, "send_password_reset_email", unconfigured)
+        self._stub_db(monkeypatch)
+
+        with caplog.at_level(logging.ERROR, logger="backend.routers.auth"):
+            resp = await client.post("/api/auth/forgot-password", json={"email": "user@example.com"})
+        assert resp.status_code == 200
+
+        plain_token = captured["plain_token"]
+        reset_link = captured["reset_link"]
+        assert plain_token and reset_link  # 前置：确实生成过明文 token
+
+        logs = "\n".join(r.getMessage() for r in caplog.records)
+        # ⛔ 核心断言：明文 token 与 reset_link 均不得泄进日志
+        assert plain_token not in logs, f"明文 token 泄进日志: {logs}"
+        assert reset_link not in logs, f"reset_link 泄进日志: {logs}"
+        assert "token=" not in logs
+        # 排障信息仍可用：含邮箱、未投递原因、哈希前缀、有效期
+        assert "user@example.com" in logs
+        assert "未投递" in logs
+        assert "token_hash_prefix=" in logs
+        assert "有效期" in logs
+
+    @pytest.mark.asyncio
+    async def test_send_failure_log_has_no_token(self, client, monkeypatch, caplog):
+        """通用 Exception 分支：日志不含 reset_link / 明文 token，但含哈希前缀与异常类型。"""
+        import logging
+
+        # 用真实 token：捕获端点生成的 reset_link 以取得明文，再断言其不泄进日志
+        captured = {}
+
+        async def failing_send(to_email, reset_link, expire_minutes=None):
+            captured["reset_link"] = reset_link
+            captured["plain_token"] = reset_link.split("token=")[1]
+            raise RuntimeError("SMTP 连接超时")
+
+        monkeypatch.setattr(password_reset_mailer, "send_password_reset_email", failing_send)
+        self._stub_db(monkeypatch)
+
+        with caplog.at_level(logging.ERROR, logger="backend.routers.auth"):
+            resp = await client.post("/api/auth/forgot-password", json={"email": "user@example.com"})
+        assert resp.status_code == 200
+
+        plain_token = captured["plain_token"]
+        reset_link = captured["reset_link"]
+        assert plain_token and reset_link  # 前置：确实生成过明文 token
+
+        logs = "\n".join(r.getMessage() for r in caplog.records)
+        assert plain_token not in logs, f"明文 token 泄进日志: {logs}"
+        assert reset_link not in logs, f"reset_link 泄进日志: {logs}"
+        assert "token=" not in logs  # 不含任何 token= 形态
+        # 排障信息仍可用
+        assert "投递失败" in logs
+        assert "RuntimeError" in logs  # 异常类型
+        assert "user@example.com" in logs  # 邮箱
+        assert "token_hash_prefix=" in logs  # 哈希前缀可关联
+        assert "有效期" in logs  # 过期时间
+        # 哈希前缀不是明文 token，不能用于接管
+        prefix = logs.split("token_hash_prefix=")[1].split(";")[0]
+        assert plain_token not in prefix
+
+    @pytest.mark.asyncio
+    async def test_debug_switch_default_off_no_stdout_token(self, client, monkeypatch, capsys):
+        """DEBUG 开关默认关闭：即使成功投递也不打印明文链接到 stdout。"""
+        assert settings.password_reset_debug_log_token is False  # 默认关闭
+
+        async def ok_send(*a, **k):
+            return None
+
+        monkeypatch.setattr(password_reset_mailer, "send_password_reset_email", ok_send)
+        self._stub_db(monkeypatch)
+
+        await client.post("/api/auth/forgot-password", json={"email": "user@example.com"})
+        out = capsys.readouterr().out
+        assert "reset-password?token=" not in out
+
+    @pytest.mark.asyncio
+    async def test_debug_switch_on_prints_to_stdout(self, client, monkeypatch, capsys):
+        """显式开启 DEBUG 开关时才把链接打印到 stdout（受控排障路径，默认关闭）。"""
+        # 注意：Pydantic 模型字段不是普通类属性，monkeypatch 必须作用在实例上；
+        # 路由读取的正是 backend.core.settings.settings 这个单例。
+        monkeypatch.setattr(settings, "password_reset_debug_log_token", True)
+        captured = {}
+
+        async def ok_send(to_email, reset_link, expire_minutes=None):
+            captured["reset_link"] = reset_link
+            return None
+
+        monkeypatch.setattr(password_reset_mailer, "send_password_reset_email", ok_send)
+        self._stub_db(monkeypatch)
+
+        await client.post("/api/auth/forgot-password", json={"email": "user@example.com"})
+        out = capsys.readouterr().out
+        assert captured["reset_link"] in out  # 受控路径打印
+        assert "[DEBUG]" in out
 
 
 class TestRegression:

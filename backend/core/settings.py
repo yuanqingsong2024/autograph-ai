@@ -189,6 +189,12 @@ class Settings(BaseSettings):
     password_reset_token_expire_minutes: int = Field(
         default=60, description="重置 token 有效期（分钟）"
     )
+    # ⛔ 安全开关（默认关闭）：是否把重置链接（内含明文 token）打印到 stdout 供排障。
+    # 仅在显式 DEBUG 排障时临时开启，生产环境必须保持 False —— 明文 token 是唯一凭证，
+    # 持有即可接管账号，绝不允许进日志/上报通道。SEC-1。
+    password_reset_debug_log_token: bool = Field(
+        default=False, description="SEC-1 排障开关：把重置链接（明文 token）打印到 stdout。默认关闭。"
+    )
     
     # =========================================================================
     # 引用观察 / 数据采集服务配置
