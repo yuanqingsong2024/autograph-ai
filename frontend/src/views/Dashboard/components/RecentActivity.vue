@@ -271,7 +271,7 @@ const healthLabel = computed(() =>
   serviceText(props.systemHealth?.status),
 );
 
-/** 单个服务状态 → 中文文案：与顶部卡片同源（healthStatus.healthText），四态含「未配置」 */
+/** 单个服务状态 → 中文文案：与顶部卡片同源（healthStatus.healthText），四态含「未启用」 */
 const serviceText = (status) => healthText(status);
 
 /** 单个服务状态 → 样式类：与顶部卡片同源（healthStatus.healthClass，别名 healthClassOf） */

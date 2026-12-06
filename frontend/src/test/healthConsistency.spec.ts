@@ -9,8 +9,9 @@
  *
  * 修复口径：
  *  - 顶/底共用 src/utils/healthStatus 的同一套 status→文案/样式 映射与整体判定；
- *  - 四态口径：healthy/degraded/unhealthy/**disabled(未配置)**，disabled≠unhealthy；
+ *  - 四态口径：healthy/degraded/unhealthy/**disabled(未启用)**，disabled≠unhealthy；
  *  - 顶部徽章读真实探针，缺省「未知」（绝不伪造「正常」）。
+ *  - OBS-3b：disabled 文案由「未配置」改为「未启用」（可选组件的预期状态，非漏配）。
  *
  * 每条用例都标注「变异防线」：把对应修复点改坏，用例必须转红。
  */
@@ -106,19 +107,46 @@ describe("R3-① 顶部系统状态 与 底部系统健康 同真同假", () => 
   });
 });
 
-/* ----------------------------- ② 未配置 ⇒「未配置」而非「异常」 ----------------------------- */
+/* ----------------------------- ② 未启用 ⇒「未启用」而非「异常」（OBS-3b 措辞） ----------------------------- */
 
-describe("R3-② 未配置项判定为「未配置」而非「异常」", () => {
-  it("探针 disabled 的对象存储 ⇒ 显示「未配置」，不显示「异常」", () => {
+describe("R3-② 未启用项判定为「未启用」而非「异常」，且顶底同源", () => {
+  it("探针 disabled 的对象存储 ⇒ 显示「未启用」，不显示「异常」也不显示旧措辞「未配置」", () => {
     const health = { available: true, status: "healthy", database: "healthy", minio: "disabled" };
     const bottom = mount(RecentActivity, { props: { activities: [], systemHealth: health } });
     const text = bottom.text();
-    expect(text).toContain("未配置"); // disabled 的真实文案
-    expect(text).not.toContain("异常"); // 不得把未配置报成故障
+    expect(text).toContain("未启用");      // OBS-3b：disabled 的真实文案
+    expect(text).not.toContain("异常");    // 不得把未启用报成故障
+    expect(text).not.toContain("未配置");  // ⛔ 旧措辞必须彻底下线
     bottom.unmount();
   });
 
-  it("未配置(disabled)不把整体拖成降级：deriveOverallStatus({db:healthy,minio:disabled})=healthy", () => {
+  it("顶底同源：disabled 文案来自同一张表，顶部徽章(总体)与底部逐项互不污染", () => {
+    // 顶部徽章渲染的是**总体** status（healthy/degraded/unknown，绝无 disabled）；
+    // 底部逐项才可能有 disabled。改共享表 disabled 文案 ⇒ 只影响底部逐项，顶部总体结论不受污染。
+    const health = { available: true, status: "healthy", database: "healthy", minio: "disabled" };
+    const top = mount(StatsCards, { props: { stats: {}, systemHealth: health } });
+    const bottom = mount(RecentActivity, { props: { activities: [], systemHealth: health } });
+    // 底部对象存储行显示「未启用」
+    expect(bottom.text()).toContain("未启用");
+    // 顶部总体徽章仍为「正常」——不被单个可选组件的未启用污染（R3 红线）
+    expect(top.find(".status-badge").text()).toBe("正常");
+    // 顶部总体徽章**不出现**「未启用」后缀（PM Q2 裁决）
+    expect(top.find(".status-badge").text()).not.toContain("未启用");
+    top.unmount();
+    bottom.unmount();
+  });
+
+  it("底部总体结论在 minio=disabled 下仍为「正常」，不带「未启用」后缀（PM Q2）", () => {
+    const health = { available: true, status: "healthy", database: "healthy", minio: "disabled" };
+    const bottom = mount(RecentActivity, { props: { activities: [], systemHealth: health } });
+    // 「服务状态」行的总体结论仍是「正常」
+    expect(bottom.findAll(".status-item")[0].text()).toContain("正常");
+    // ⛔ 不允许出现「正常（对象存储未启用）」这类带后缀的总体结论
+    expect(bottom.text()).not.toContain("正常（");
+    bottom.unmount();
+  });
+
+  it("未启用(disabled)不把整体拖成降级：deriveOverallStatus({db:healthy,minio:disabled})=healthy", () => {
     expect(deriveOverallStatus({ database: "healthy", minio: "disabled" })).toBe("healthy");
     expect(deriveOverallStatus({ database: "healthy", minio: "unknown" })).toBe("healthy");
   });
@@ -128,7 +156,7 @@ describe("R3-② 未配置项判定为「未配置」而非「异常」", () => 
     const { DashboardStatsService } = await import("@/services/dashboard-stats-service");
     const snap = await DashboardStatsService.getSnapshot({ activityLimit: 1, period: "7d" });
     expect(snap.systemHealth.minio).toBe("disabled");
-    expect(snap.systemHealth.status).toBe("healthy"); // 未配置不算故障
+    expect(snap.systemHealth.status).toBe("healthy"); // 未启用不算故障
   });
 });
 
@@ -272,8 +300,8 @@ describe("OBS-3 端到端：OverviewTab 把探针加载态传给底部卡片（�
 /* ----------------------------- 文案回归 ----------------------------- */
 
 describe("R3 文案：healthText 覆盖四态", () => {
-  it("disabled→未配置, degraded→降级, unhealthy→异常, 缺省→未知", () => {
-    expect(healthText("disabled")).toBe("未配置");
+  it("disabled→未启用, degraded→降级, unhealthy→异常, 缺省→未知", () => {
+    expect(healthText("disabled")).toBe("未启用");
     expect(healthText("degraded")).toBe("降级");
     expect(healthText("unhealthy")).toBe("异常");
     expect(healthText("healthy")).toBe("正常");

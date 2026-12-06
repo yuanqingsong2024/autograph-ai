@@ -8,12 +8,15 @@
  * 现在两处都从这里取：同一个 status→文案 映射、同一个 style 类、同一个
  * 「由各服务项推导整体结论」的函数，保证同一 fixture 下顶/底必然同真同假。
  *
- * 四态口径（必须区分「未配置」与「故障」）：
+ * 四态口径（必须区分「未启用」与「故障」）：
  * - healthy  正常    —— 探测通过
  * - degraded 降级    —— 有服务项真实故障（unhealthy），整体仍可用
  * - unhealthy 异常   —— 整体不可用
- * - disabled 未配置  —— 该服务项未启用（环境未配置），不是故障，不伪装成正常，
- *                       也不报成异常；不计入降级判定
+ * - disabled 未启用  —— 该服务项为可选组件、当前未启用（环境未配置），不是故障，
+ *                       不伪装成正常，也不报成异常；不计入降级判定。
+ *                       措辞用「未启用」而非「未配置」（OBS-3b，PM 裁决 P3）：
+ *                       「未配置」易被误读成「漏配了必须项」，而对象存储是可选组件，
+ *                       未启用是预期状态。
  * - unknown  未知    —— 探针不可用 / 字段缺失（绝不伪造「正常」顶替）
  */
 
@@ -22,7 +25,7 @@ export const HEALTH_LABELS = {
   healthy: "正常",
   degraded: "降级",
   unhealthy: "异常",
-  disabled: "未配置",
+  disabled: "未启用",
   unknown: "未知",
 };
 
@@ -51,10 +54,10 @@ export function healthClass(status) {
  * 这是顶部与底部**共用的唯一判定**：传入 { database, minio }（值取自探针的
  * services.*.status），返回整体 status。规则：
  * - 任一服务项 unhealthy ⇒ degraded（有真实故障，整体降级但不至于全挂）；
- * - 否则 disabled / healthy 混合 ⇒ healthy（未配置不算故障）；
+ * - 否则 disabled / healthy 混合 ⇒ healthy（未启用不算故障）；
  * - 无任何已知状态（全 unknown）⇒ unknown。
  *
- * 关键不变量：`disabled`（未配置）**不参与**降级判定 —— 只有真实故障才降级。
+ * 关键不变量：`disabled`（未启用）**不参与**降级判定 —— 只有真实故障才降级。
  */
 export function deriveOverallStatus(services = {}) {
   const values = Object.values(services || {}).map((s) =>

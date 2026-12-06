@@ -293,7 +293,7 @@ const getStatusClass = (status) => {
 const systemHealthLabel = computed(() => healthText(props.systemHealth?.status));
 /** 顶部徽章样式类：与底部卡片同一套 healthClass 映射 */
 const systemHealthClass = computed(() => healthClass(props.systemHealth?.status));
-/** 是否健康：只有探针明确 healthy 才打勾，降级/异常/未配置/未知都显示警示图标 */
+/** 是否健康：只有探针明确 healthy 才打勾，降级/异常/未启用/未知都显示警示图标 */
 const isHealthy = computed(() => props.systemHealth?.status === "healthy");
 
 // ==================== 交互动效优化 ====================
