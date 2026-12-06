@@ -227,16 +227,31 @@ case "$*" in
 esac
 exit 0
 EOF
-  # launchctl list 必须吐出本机真实存在的两个隧道的 label（含邻居项目的），
-  # 这样「bring-up 指向了哪个服务」才由 bring-up 自己的变量决定，而非 stub 决定。
+  # launchctl stub 必须同时仿真两个子命令的真实语义（TUNNEL-1 根因就在这里）：
+  #   print gui/<uid>/<label>  服务存在 ⇒ exit 0；不存在 ⇒ exit 非 0（本机实测 113）
+  #   list                     吐出本机真实存在的两个隧道 label（含邻居项目的），
+  #                            这样「bring-up 指向了哪个服务」才由 bring-up 自己的变量决定。
+  # ⛔ stub 自己不判断 bring-up 该走哪个分支；它只忠实回放 launchd 表。
   cat > "$stubs/launchctl" <<EOF
 #!/usr/bin/env bash
 echo "launchctl \$*" >> "\$STUB_LOG_DIR/launchctl.log"
-if [ "\$1" = "list" ]; then
-  printf 'PID\tStatus\tLabel\n'
-  printf '95035\t0\t$EXPECT_LAUNCHD_SERVICE\n'
-  printf '3733\t0\t$FORBIDDEN_SERVICE\n'
-fi
+case "\$1" in
+  list)
+    printf 'PID\\tStatus\\tLabel\\n'
+    printf '95035\\t0\\t$EXPECT_LAUNCHD_SERVICE\\n'
+    printf '3733\\t0\\t$FORBIDDEN_SERVICE\\n'
+    exit 0
+    ;;
+  print)
+    # 第 2 个参数形如 gui/<uid>/<label>；label 是否存在由 LAUNCHCTL_PRINT_RC 决定。
+    # 默认：本项目服务与邻居服务均视为存在（exit 0），其余不存在（exit 113）。
+    svc="\${2##*/}"
+    case "\$svc" in
+      "$EXPECT_LAUNCHD_SERVICE"|"$FORBIDDEN_SERVICE") exit "\${LAUNCHCTL_PRINT_RC_EXIST:-0}" ;;
+      *) exit "\${LAUNCHCTL_PRINT_RC_MISSING:-113}" ;;
+    esac
+    ;;
+esac
 exit 0
 EOF
   cat > "$stubs/cloudflared" <<'EOF'
@@ -410,6 +425,130 @@ assert_gate "场景⑮ 只有邻居隧道在跑 ⇒ 本项目数量 0，fail-clo
 
 # ⑯ ⭐ AC-7：门禁通过时，bring-up 必须操作本项目自己的服务与隧道
 assert_bringup "场景⑯ 接入点：门禁通过后 kickstart 本项目服务 + 查本项目隧道" gate_pass full
+
+# ---------- TUNNEL-1：launchd 存在性判断的直接断言 ----------
+# 场景⑯只断言「最终 kickstart 了本项目服务」，但它的 launchctl stub 的 `list`
+# 输出只有 2 行 ⇒ 不足以触发 SIGPIPE ⇒ 即使 bring-up 退回旧写法 `list|grep -q`
+# 也能侥幸通过（假绿）。这两个场景**直接**断言 bring-up 里那个判断函数本身：
+#   • 判据 = launchd 表里服务条目的真实存在性（launchctl print 的真实退出码）
+#   • 变体验证：把判断函数换回旧写法 ⇒ 服务存在却判不存在 ⇒ 必须打红
+assert_launchd_iff() {
+  local name="$1" fn_src="$2" stubdir="$3" want="$4"
+  # ⛔ 不能用 bash -c "$fn_src; if ..."：多行函数定义拼接进 -c 会让解析器把
+  #    后面的 `if` 当成函数体残留 ⇒ syntax error。必须落成临时脚本再执行。
+  local probe rc out ok
+  probe="$WORKDIR/probe.$(printf '%s' "$name" | cksum | cut -d' ' -f1).sh"
+  {
+    printf '%s\n' "$fn_src"
+    printf 'if launchd_service_exists "%s"; then echo KICKSTART; else echo WARN; fi\n' \
+      "$EXPECT_LAUNCHD_SERVICE"
+  } > "$probe"
+  out="$(PATH="$stubdir:$PATH" bash "$probe")"
+  rc=$?
+  ok=1
+  if [ "$out" != "$want" ]; then
+    ok=0
+    printf '      ⛔ 期望判定 %s，实际 %s（rc=%s）\n' "$want" "${out:-（无输出）}" "$rc"
+  fi
+  printf '%s  期望 %s / 实际 %s\n' \
+    "$( [ "$ok" -eq 1 ] && printf 'PASS' || printf 'FAIL' )" "$want" "${out:-（无输出）}"
+  printf '      name=%s stub=%s\n' "$name" "$(basename "$stubdir")"
+  if [ "$ok" -eq 1 ]; then pass_cnt=$((pass_cnt + 1)); else fail_cnt=$((fail_cnt + 1)); fi
+}
+
+# stub：`print` 严格仿真真实 launchctl（存在 exit 0 / 不存在 exit 113）。
+#   mode=normal      list 与 print 一致（服务存在）
+#   mode=diverge     ⭐ 决定性分离：list 里查不到本项目服务（如 launchctl 被裁剪 / 只返回
+#                    部分域），但 print 报「存在」。真实世界等价于「状态源不同步」。
+#                    专用于分离新旧两种判据：旧写法（list|grep -q）看 list ⇒ WARN；
+#                    新写法（print）看 print ⇒ KICKSTART。结论相反 ⇒ 变异被确定性杀死。
+#   mode=svc-missing list 与 print 一致（服务不存在，label 改为 NOSUCH）
+make_launchctl_stub() {
+  local dir="$1" mode="${2:-normal}"
+  mkdir -p "$dir"
+  local exist_label="$EXPECT_LAUNCHD_SERVICE"
+  local list_has="yes"
+  local print_exist_rc="0"
+  case "$mode" in
+    diverge)
+      # list 查不到该项目服务（模拟 launchctl list 输出不含本项目 label）
+      list_has="no"
+      print_exist_rc="0"
+      ;;
+    svc-missing)
+      exist_label="com.autograph.NOSUCH-XYZ"
+      list_has="no"
+      print_exist_rc="113"
+      ;;
+  esac
+  {
+    echo '#!/usr/bin/env bash'
+    echo "SVC_EXIST='$exist_label'"
+    echo "LIST_HAS='$list_has'"
+    echo "PRINT_EXIST_RC='$print_exist_rc'"
+    echo 'case "$1" in'
+    echo '  list)'
+    echo "    printf 'PID\\tStatus\\tLabel\\n'"
+    echo '    if [ "$LIST_HAS" = "yes" ]; then'
+    echo '      printf "94706\\t1\\t%s\\n" "$SVC_EXIST"'
+    echo '    fi'
+    echo '    exit 0 ;;'
+    echo '  print)'
+    echo '    svc="${2##*/}"'
+    echo '    case "$svc" in'
+    echo '      "$SVC_EXIST") exit "$PRINT_EXIST_RC" ;;'
+    echo '      *) exit 113 ;;'
+    echo '    esac ;;'
+    echo 'esac'
+    echo 'exit 0'
+  } > "$dir/launchctl"
+  chmod +x "$dir/launchctl"
+}
+
+# 从 bring-up 抽取真实的 launchd_service_exists 定义（判据与生产代码同源）
+FN_SRC="$(awk '/^launchd_service_exists\(\)/,/^}/' "$BRINGUP")"
+if [ -z "$FN_SRC" ]; then
+  report 0 "TUNNEL-1 前置：bring-up 含 launchd_service_exists 定义" "未抽取到函数定义"
+else
+  make_launchctl_stub "$WORKDIR/stub.svc-exist"
+  # 「服务不存在」情形：list 与 print 都报不存在（mode=svc-missing 在 stub 内处理 label）
+  make_launchctl_stub "$WORKDIR/stub.svc-missing" svc-missing
+
+  # ⑲ 服务存在 ⇒ 判定存在
+  assert_launchd_iff "场景⑲ TUNNEL-1：launchd 服务存在 ⇒ 判定存在（会 kickstart）" \
+    "$FN_SRC" "$WORKDIR/stub.svc-exist" KICKSTART
+  # ⑳ 服务不存在 ⇒ 判定不存在
+  assert_launchd_iff "场景⑳ TUNNEL-1：launchd 服务不存在 ⇒ 判定不存在（不 kickstart）" \
+    "$FN_SRC" "$WORKDIR/stub.svc-missing" WARN
+
+  # ㉑ ⭐⭐ 变体验证（确定性，不依赖 SIGPIPE 时序）：
+  #    SIGPIPE(141) 是真实竞态——只有真实 launchctl（启动慢、写到已关闭的管道）
+  #    才稳定触发；纯 bash stub 无论输出多大都会在 grep 退出前写完 ⇒ rc=0，不可靠。
+  #    因此用「list 与 print 结论分离」这一确定性变异来杀旧写法（见㉑b）。
+  #    ㉑ 先单独确认旧写法在「list 正常含本项目服务」时判存在（保证变异体的前提成立，
+  #       不是因为 stub 太小而侥幸通过）。
+  MUTANT_SRC='launchd_service_exists() { launchctl list | grep -q "$1"; }'
+  assert_launchd_iff "场景㉑ TUNNEL-1 变异前提：旧写法在 list 含该项目服务时判存在" \
+    "$MUTANT_SRC" "$WORKDIR/stub.svc-exist" KICKSTART
+  # ㉑b ⭐ 决定性分离：list 报「不存在」但 print 报「存在」的 stub。
+  #    这是「生产代码到底信任哪个状态源」的决定性检验：
+  #    ⇒ 旧写法（list|grep -q）判 WARN（被 list 误导）
+  #    ⇒ 新写法（print）判 KICKSTART（信任真实状态源）
+  #    结论相反 ⇒ 把生产代码退回旧写法必然打红（变异被确定性杀死）。
+  make_launchctl_stub "$WORKDIR/stub.diverge" diverge
+  assert_launchd_iff "场景㉑b TUNNEL-1 变异：旧写法被 list 误导 ⇒ 判不存在（打红）" \
+    "$MUTANT_SRC" "$WORKDIR/stub.diverge" WARN
+  assert_launchd_iff "场景㉑c TUNNEL-1 反向：同一 stub 下新写法（print）判存在" \
+    "$FN_SRC" "$WORKDIR/stub.diverge" KICKSTART
+fi
+
+# ㉒ 静态守卫：生产脚本不得用 list 子串匹配判 launchd 存在性（TUNNEL-1 根因写法）
+assert_static "场景㉒ TUNNEL-1 静态守卫：接入点不用 list 子串匹配判 launchd 存在性" \
+  "$BRINGUP" 'launchctl list[[:space:]]*\|[[:space:]]*grep' mustnot \
+  "（pipefail 下 grep -q 早退可致上游 SIGPIPE(141) ⇒ 条件被判假）"
+assert_static "场景㉒b TUNNEL-1 静态守卫：接入点用 launchctl print 判存在性" \
+  "$BRINGUP" 'launchctl print "gui/\$\(id -u\)/\$1" >/dev/null 2>&1' must \
+  "（不经过管道 ⇒ 无 SIGPIPE；判据是 launchd 表里的真实服务条目）"
 
 # ⑰ ⭐ 静态守卫：生产脚本不得再指向 StoryFactory 的服务 / 隧道 / 日志
 assert_static "场景⑰a 接入点不含邻居项目的 launchd 服务名" "$BRINGUP" "$FORBIDDEN_SERVICE" mustnot "（kickstart 它 = 重启别人的隧道）"
