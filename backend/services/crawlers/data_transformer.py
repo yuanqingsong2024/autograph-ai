@@ -244,6 +244,31 @@ class DataTransformer:
         return item
     
     @staticmethod
+    def renumber_trending_ranks(
+        items: List[Dict[str, Any]]
+    ) -> List[Dict[str, Any]]:
+        """权威榜单路径：按返回顺序重编号，保证对外 rank 为 1..N 连续唯一单调。
+
+        R1-2: 质量校验可能剔除条目，而上游 _fetch_from_hot_band 已按 idx 预分配
+        rank，剔除后会出现「首位缺失 + 中途跳号」（2,3,...12,14,...）。榜单对外
+        rank 必须严格 1..N；平台原始 rank 降为参考字段 metadata.platform_rank
+        保留（与对外 rank 区分，不得混淆），且平台自身 rank 重复也不影响对外唯一性。
+
+        仅在条目自带 platform_rank（或原 rank 与重排后不一致）时回填 platform_rank，
+        避免把降级/占位条目误标成「平台原始排名」。
+        """
+        for new_rank, it in enumerate(items, 1):
+            if not isinstance(it, dict):
+                continue
+            original_rank = it.get("rank")
+            it["rank"] = new_rank
+            metadata = it.get("metadata")
+            if isinstance(metadata, dict) and metadata.get("platform_rank") is None:
+                if original_rank is not None:
+                    metadata["platform_rank"] = original_rank
+        return items
+
+    @staticmethod
     def to_dict_list(items: List[CollectedItem]) -> List[Dict[str, Any]]:
         """
         将 CollectedItem 列表转换为字典列表
@@ -290,23 +315,27 @@ class DataValidator:
     @staticmethod
     def validate_batch(
         items: List[CollectedItem],
-        min_quality_score: float = 0.7
+        min_quality_score: float = 0.7,
+        is_trending_list: bool = False
     ) -> tuple[List[CollectedItem], List[Dict[str, Any]]]:
         """
         批量验证数据质量
-        
+
         Args:
             items: CollectedItem 列表
             min_quality_score: 最低质量分数 (0-1)
-            
+            is_trending_list: 是否为权威榜单路径（热搜榜/热榜）。
+
         Returns:
             (有效数据列表, 无效数据报告列表)
         """
         valid_items = []
         invalid_reports = []
-        
+
         for item in items:
-            score, issues = DataValidator._calculate_quality_score(item)
+            score, issues = DataValidator._calculate_quality_score(
+                item, is_trending_list=is_trending_list
+            )
             
             if score >= min_quality_score:
                 valid_items.append(item)
@@ -325,28 +354,36 @@ class DataValidator:
         return valid_items, invalid_reports
     
     @staticmethod
-    def _calculate_quality_score(item: CollectedItem) -> tuple[float, List[str]]:
+    def _calculate_quality_score(
+        item: CollectedItem,
+        is_trending_list: bool = False
+    ) -> tuple[float, List[str]]:
         """
         计算数据质量分数
-        
+
         Args:
             item: CollectedItem 实例
-            
+            is_trending_list: 是否为权威榜单路径（热搜榜/热榜）
+
         Returns:
             (质量分数, 问题列表)
         """
         score = 1.0
         issues = []
-        
+
         # 检查标题质量
-        if not item.title or len(item.title) < 5:
-            score -= 0.3
-            issues.append("标题过短")
-        
-        # 检查内容质量
-        if not item.content or len(item.content) < 5:
-            score -= 0.2
-            issues.append("内容过短")
+        # R1-2: 权威榜单语义下，短标题是常态（「北京下雪」4字、「故宫」2字），
+        # 热度排序即权威性，不得因标题短而丢条（曾致官方榜第 1 名被误杀）。
+        # 故榜单路径跳过「标题/内容过短」扣分；通用内容采集路径仍保留该规则。
+        if not is_trending_list:
+            if not item.title or len(item.title) < 5:
+                score -= 0.3
+                issues.append("标题过短")
+
+            # 检查内容质量
+            if not item.content or len(item.content) < 5:
+                score -= 0.2
+                issues.append("内容过短")
         
         # 检查URL有效性
         if not item.source_url or not item.source_url.startswith('http'):
