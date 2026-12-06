@@ -1,0 +1,22 @@
+===== 1. 基线：真实 compose ⇒ 门禁应 PASS（exit 0）=====
+[gate] compose=/Volumes/software/new-code/autograph.ai/.worktrees/t_2e4c4e9a/deploy/docker/docker-compose.test.yml
+[gate] backend.environment 含 SMTP 相关键: ['PASSWORD_RESET_FRONTEND_BASE', 'SMTP_FROM', 'SMTP_HOST', 'SMTP_PASSWORD', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_USE_TLS']
+[gate] 结果: PASS —— 7 个透传键全部存在
+基线 exit=0 （0=PASS，符合预期）
+
+===== 2. 变异：删掉 SMTP_HOST 行 ⇒ 门禁应 FAIL（exit 1）=====
+确认变异生效（真实 compose 里 SMTP_HOST 行数 / 变异后）：
+  变异前: 1
+  变异后: 0
+[gate] compose=/private/var/folders/gc/_7p7q3810hs24w_m6b0pz9000000gn/T/tmp.SZpGaf13FQ/compose.mutated.yml
+[gate] backend.environment 含 SMTP 相关键: ['PASSWORD_RESET_FRONTEND_BASE', 'SMTP_FROM', 'SMTP_PASSWORD', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_USE_TLS']
+[gate] 结果: FAIL —— 缺失透传键: ['SMTP_HOST']
+变异后（期望 pass 模式）exit=1 （非 0=门禁变红，符合预期）
+--- 用 --expect-fail 模式复核（门禁应自我判定抓到）---
+[gate] compose=/private/var/folders/gc/_7p7q3810hs24w_m6b0pz9000000gn/T/tmp.SZpGaf13FQ/compose.mutated.yml
+[gate] backend.environment 含 SMTP 相关键: ['PASSWORD_RESET_FRONTEND_BASE', 'SMTP_FROM', 'SMTP_PASSWORD', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_USE_TLS']
+[gate] 结果: FAIL —— 缺失透传键: ['SMTP_HOST']
+expect-fail 模式 exit=0 （0=门禁确实抓到变异）
+
+===== 3. 变异：注释掉 SMTP_FROM 行 ⇒ 门禁应 FAIL =====
+注释 SMTP_FROM 后（期望 pass 模式）exit=1 （非 0=门禁变红，符合预期）
