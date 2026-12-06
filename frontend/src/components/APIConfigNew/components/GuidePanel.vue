@@ -213,7 +213,7 @@ const guideData = [
       {
         icon: "⚡",
         title: "实时数据",
-        description: "直接从平台网站采集最新数据",
+        description: "直接采集平台数据 · 5 分钟内复用缓存",
       },
       {
         icon: "🛡️",

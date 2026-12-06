@@ -86,6 +86,8 @@
       :items="testResultDialog.items"
       :is-fallback="testResultDialog.isFallback"
       :fallback-reason="testResultDialog.fallbackReason"
+      :data-source="testResultDialog.dataSource"
+      :fetched-at="testResultDialog.fetchedAt"
       :error="testResultDialog.error"
     />
   </div>

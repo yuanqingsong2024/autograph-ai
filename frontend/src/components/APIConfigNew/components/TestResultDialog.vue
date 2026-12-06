@@ -42,6 +42,22 @@
               <span class="stat-label">响应时间</span>
               <span class="stat-value">{{ responseTime }}秒</span>
             </div>
+            <div class="stat-item stat-item--wide">
+              <span class="stat-label">数据来源</span>
+              <span class="stat-value stat-value--text">{{
+                dataSource || "—"
+              }}</span>
+            </div>
+            <div class="stat-item stat-item--wide">
+              <span class="stat-label">抓取时间</span>
+              <span class="stat-value stat-value--text">{{
+                formatFetchedAt(fetchedAt)
+              }}</span>
+            </div>
+          </div>
+          <!-- 降级数据必须显式区分，不得让占位数据看起来像真实榜单 -->
+          <div v-if="isFallback" class="fallback-badge">
+            降级数据（非平台实时榜单）
           </div>
         </div>
       </div>
@@ -64,6 +80,15 @@
                   target="_blank"
                   class="item-link"
                   >查看详情</a
+                >
+              </div>
+              <!-- 每条结果都标明数据来源与真实抓取时刻，缺失时显示明确占位 -->
+              <div class="item-source-line">
+                <span class="item-source"
+                  >来源：{{ item.source || "—" }}</span
+                >
+                <span class="item-fetched-at"
+                  >抓取时间：{{ formatFetchedAt(item.fetched_at) }}</span
                 >
               </div>
             </div>
@@ -140,6 +165,10 @@ const props = defineProps({
   isFallback: { type: Boolean, default: false },
   /** 降级原因（后端透出），用于在弹窗显著说明占位性质 */
   fallbackReason: { type: String, default: "" },
+  /** 本次整体数据来源标识（顶层 data_source，如 weibo/hot_band） */
+  dataSource: { type: String, default: "" },
+  /** 本次真实抓取时刻（顶层 fetched_at，ISO 字符串；缓存命中时为缓存写入时刻） */
+  fetchedAt: { type: String, default: "" },
   error: { type: String, default: "" },
 });
 
@@ -149,6 +178,44 @@ const visible = computed({
   get: () => props.modelValue,
   set: (val) => emit("update:modelValue", val),
 });
+
+/**
+ * 把 ISO 时刻格式化为可读的「YYYY-MM-DD HH:mm 时区」。
+ *
+ * 时区安全：后端返回的是绝对时刻（ISO，带 Z 或 +08:00 偏移），
+ * 用 Date 解析后按浏览器本地时区展示，并显式带上时区名，
+ * 避免把「平台时刻」和「本地时刻」混淆。解析失败或缺失时统一返回
+ * 明确占位「—」，绝不出现 undefined / Invalid Date / NaN。
+ */
+function formatFetchedAt(iso) {
+  if (!iso || typeof iso !== "string") return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  const pad = (n) => String(n).padStart(2, "0");
+  const y = date.getFullYear();
+  const mo = pad(date.getMonth() + 1);
+  const d = pad(date.getDate());
+  const h = pad(date.getHours());
+  const mi = pad(date.getMinutes());
+  // 时区名可能为空（个别环境），兜底用 UTC 偏移量，保证始终可读
+  let tz = "";
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZoneName: "short",
+    }).formatToParts(date);
+    tz = parts.find((p) => p.type === "timeZoneName")?.value || "";
+  } catch {
+    tz = "";
+  }
+  if (!tz) {
+    const offset = -date.getTimezoneOffset();
+    const sign = offset >= 0 ? "+" : "-";
+    const oh = pad(Math.floor(Math.abs(offset) / 60));
+    const om = pad(Math.abs(offset) % 60);
+    tz = `UTC${sign}${oh}:${om}`;
+  }
+  return `${y}-${mo}-${d} ${h}:${mi} ${tz}`;
+}
 
 // 详细错误信息展示 - Requirements 2.5, 7.1
 function getPossibleReasons() {
@@ -402,6 +469,35 @@ function getSuggestions() {
   min-width: 120px;
 }
 
+/* 来源/时间这类文本值需要更宽，且值用纯色而非渐变，保证可读 */
+.stat-item--wide {
+  min-width: 180px;
+}
+
+.stat-value--text {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary, #303133);
+  background: none;
+  -webkit-background-clip: initial;
+  -webkit-text-fill-color: initial;
+  background-clip: initial;
+  word-break: break-all;
+}
+
+/* 降级数据显式徽标：让占位数据一眼可辨，不像真实榜单 */
+.fallback-badge {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 4px 12px;
+  background: rgba(230, 162, 60, 0.15);
+  border: 1px solid rgba(230, 162, 60, 0.5);
+  border-radius: 999px;
+  color: #b45309;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .stat-label {
   font-size: 13px;
   color: var(--text-secondary, #909399);
@@ -487,6 +583,24 @@ function getSuggestions() {
 .hot-value {
   color: #ef4444;
   font-weight: 500;
+}
+
+/* 每条结果的来源与抓取时间行 */
+.item-source-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-secondary, #909399);
+}
+
+.item-source {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.item-fetched-at {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .item-link {
@@ -670,6 +784,27 @@ html.dark .stat-value,
 [data-theme="dark"] .stat-value {
   color: #86efac;
   -webkit-text-fill-color: #86efac;
+}
+
+html.dark .stat-value--text,
+.dark .stat-value--text,
+[data-theme="dark"] .stat-value--text {
+  color: #f3f4f6;
+  -webkit-text-fill-color: #f3f4f6;
+}
+
+html.dark .fallback-badge,
+.dark .fallback-badge,
+[data-theme="dark"] .fallback-badge {
+  background: rgba(230, 162, 60, 0.15);
+  border-color: rgba(230, 162, 60, 0.5);
+  color: #fbbf24;
+}
+
+html.dark .item-source-line,
+.dark .item-source-line,
+[data-theme="dark"] .item-source-line {
+  color: #9ca3af;
 }
 
 html.dark .preview-title,

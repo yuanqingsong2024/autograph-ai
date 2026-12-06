@@ -95,6 +95,10 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     isFallback: false,
     // 降级原因（后端透出的 fallback_reason），用于弹窗显著说明
     fallbackReason: "",
+    // 本次整体数据来源标识（顶层 data_source，如 weibo/hot_band）
+    dataSource: "",
+    // 本次真实抓取时刻（顶层 fetched_at；缓存命中时为缓存写入时刻=真实抓取时刻）
+    fetchedAt: "",
     error: "",
   });
 
@@ -193,6 +197,8 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     testResultDialog.items = [];
     testResultDialog.isFallback = false;
     testResultDialog.fallbackReason = "";
+    testResultDialog.dataSource = "";
+    testResultDialog.fetchedAt = "";
     testResultDialog.error = "";
     testResultDialog.visible = true;
     testingCrawlers[platformId] = true;
@@ -231,6 +237,9 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         testResultDialog.items = previewItems;
         testResultDialog.isFallback = fallbackOnly;
         testResultDialog.fallbackReason = response.data.fallback_reason || "";
+        // R1-1b：透传本次整体数据来源与真实抓取时刻，供弹窗顶部/汇总区展示
+        testResultDialog.dataSource = response.data.data_source || "";
+        testResultDialog.fetchedAt = response.data.fetched_at || "";
 
         await loadCrawlerStats(true);
       } else {
