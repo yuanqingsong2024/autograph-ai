@@ -413,8 +413,8 @@ export class DashboardStatsService {
     };
     if (!payload) return unavailable;
 
-    // 服务项状态四态归一：disabled（未配置）必须与 unhealthy（故障）分开，
-    // 否则「未启用 MinIO」会被前端显示成「异常」，把未配置伪装成故障（R3）。
+    // 服务项状态四态归一：disabled（未启用）必须与 unhealthy（故障）分开，
+    // 否则「未启用 MinIO」会被前端显示成「异常」，把未启用伪装成故障（R3）。
     const serviceStatus = (value) =>
       ["healthy", "degraded", "unhealthy", "disabled"].includes(value)
         ? value
