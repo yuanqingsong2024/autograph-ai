@@ -321,6 +321,10 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
                     'category': topic['category'],
                     'platform': 'douyin',
                     'degraded': True,  # 标记为降级数据
+                    # R1-2: 降级占位必须显式打 is_fallback=True，供 classify_outcome
+                    # 判定为 fallback（占位数据不得被当作真实榜单/成功数据）。
+                    'is_fallback': True,
+                    'fallback_reason': '抖音动态加载/登录限制，返回通用热点话题占位',
                     'note': '由于抖音动态加载限制，此为通用热点话题'
                 }
             }
@@ -726,10 +730,13 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
         items = DataTransformer.deduplicate(items)
         
         # 数据质量验证（降级模式使用较低的阈值）
+        # R1-2: 权威榜单路径（is_trending_list=True）不做「标题/内容过短」扣分，
+        # 抖音热点同为榜单语义，短标题不得因此被剔除。
         min_quality_score = 0.4 if self.degraded_mode else 0.6
         valid_items, invalid_reports = DataValidator.validate_batch(
             items,
-            min_quality_score=min_quality_score
+            min_quality_score=min_quality_score,
+            is_trending_list=True,
         )
         
         # 记录无效数据
@@ -740,4 +747,9 @@ class DouyinCrawlerAdapter(BaseCrawlerAdapter):
             )
         
         # 转换回字典格式
-        return DataTransformer.to_dict_list(valid_items)
+        result = DataTransformer.to_dict_list(valid_items)
+
+        # R1-2: 榜单对外 rank 必须严格 1..N 连续唯一单调（质量剔除后会跳号），
+        # 返回前按最终顺序重编号；平台原始 rank 保留为参考字段 platform_rank。
+        result = DataTransformer.renumber_trending_ranks(result)
+        return result

@@ -1463,9 +1463,12 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
         items = DataTransformer.deduplicate(items)
         
         # 数据质量验证
+        # R1-2: 权威榜单路径（is_trending_list=True）不做「标题/内容过短」扣分，
+        # 知乎热榜同样存在短标题条目，不得因标题短而丢条。
         valid_items, invalid_reports = DataValidator.validate_batch(
             items,
-            min_quality_score=0.6  # 知乎热榜质量阈值
+            min_quality_score=0.6,  # 知乎热榜质量阈值
+            is_trending_list=True,
         )
         
         # 记录无效数据
@@ -1477,6 +1480,11 @@ class ZhihuCrawlerAdapter(BaseCrawlerAdapter):
 
         # 转换回字典格式
         result = DataTransformer.to_dict_list(valid_items)
+
+        # R1-2: 榜单对外 rank 必须严格 1..N 连续唯一单调。上游按返回顺序预分配
+        # rank，经质量校验剔除后会中途跳号，故在返回前按最终顺序重编号；
+        # 平台原始 rank 仅作参考字段保留。
+        result = DataTransformer.renumber_trending_ranks(result)
 
         # R1-1 契约字段回注：CollectedItem.to_dict() 不含 fetched_at，
         # 故在此按条回注 source / fetched_at，保证每条返回带来源与抓取时刻。

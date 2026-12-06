@@ -1394,11 +1394,14 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
         items = DataTransformer.deduplicate(items)
         
         # 数据质量验证
+        # R1-2: 权威榜单路径（is_trending_list=True）不做「标题/内容过短」扣分，
+        # 否则微博热搜的短标题（「北京下雪」4字、「故宫」2字）会被整条剔除。
         valid_items, invalid_reports = DataValidator.validate_batch(
             items,
-            min_quality_score=0.6  # 微博热搜质量阈值
+            min_quality_score=0.6,  # 微博热搜质量阈值
+            is_trending_list=True,
         )
-        
+
         # 记录无效数据
         if invalid_reports:
             logger.warning(
@@ -1408,6 +1411,11 @@ class WeiboCrawlerAdapter(BaseCrawlerAdapter):
 
         # 转换回字典格式
         result = DataTransformer.to_dict_list(valid_items)
+
+        # R1-2: 榜单对外 rank 必须严格 1..N 连续唯一单调。上游 _fetch_from_hot_band
+        # 按 idx 预分配 rank，经质量校验剔除后会出现「首位缺失 + 中途跳号」，
+        # 故在返回前按最终返回顺序重编号；平台原始 rank 仅作参考字段保留。
+        result = DataTransformer.renumber_trending_ranks(result)
 
         # R1-1 契约字段回注：CollectedItem 是固定字段 dataclass，其 to_dict()
         # 不含 fetched_at，会把真实抓取时刻丢掉。故在此按条回注 source /
