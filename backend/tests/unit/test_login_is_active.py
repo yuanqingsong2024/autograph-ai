@@ -187,3 +187,61 @@ class TestLoginIsActive:
 
         assert resp.status_code == 401
         assert resp.json() == {"detail": auth.LOGIN_FAILED_DETAIL}
+
+
+# =============================================================================
+# OBS-2 · 可观测性回归：禁用拒登必须留下服务端日志（对外文案仍不变）
+# =============================================================================
+
+class TestDisabledLoginObservability:
+    """12-04 两次拒登的根因盲区：禁用账号对外与「密码错误」不可区分（A-3 保持），
+    但服务端必须留下可定位日志，否则事后无法区分「禁用/数据异常」与「密码错误」。"""
+
+    def test_disabled_rejection_emits_warning_log(self, client, monkeypatch, password_hash, caplog):
+        """禁用账号被拒 ⇒ 401 文案不变，但留下含 username 与原始 is_active 的 warning。"""
+        import logging
+
+        _patch_login_lookup(monkeypatch, password_hash, "false")
+        with caplog.at_level(logging.WARNING, logger="backend.routers.auth"):
+            resp = client.post(
+                "/api/auth/login",
+                json={"username": "flag_user", "password": _TEST_PASSPHRASE},
+            )
+
+        assert resp.status_code == 401
+        assert resp.json() == {"detail": auth.LOGIN_FAILED_DETAIL}
+
+        warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+        assert warnings, "禁用账号被拒时必须留下可观测 warning 日志（OBS-2 根因盲区）"
+        joined = " ".join(r.getMessage() for r in warnings)
+        assert "flag_user" in joined          # 能定位到账号
+        assert "'false'" in joined            # 能看到原始取值（便于判断数据异常）
+
+    def test_disabled_rejection_log_never_leaks_secret(self, client, monkeypatch, password_hash, caplog):
+        """可观测日志绝不能落口令或 password_hash（红线）。"""
+        import logging
+
+        _patch_login_lookup(monkeypatch, password_hash, "false")
+        with caplog.at_level(logging.WARNING, logger="backend.routers.auth"):
+            client.post(
+                "/api/auth/login",
+                json={"username": "flag_user", "password": _TEST_PASSPHRASE},
+            )
+
+        all_text = " ".join(r.getMessage() for r in caplog.records)
+        assert _TEST_PASSPHRASE not in all_text
+        assert password_hash not in all_text
+
+    def test_enabled_login_emits_no_warning(self, client, monkeypatch, password_hash, caplog):
+        """成功登录不得误报 warning（避免日志噪音掩盖真实异常）。"""
+        import logging
+
+        _patch_login_lookup(monkeypatch, password_hash, "true")
+        with caplog.at_level(logging.WARNING, logger="backend.routers.auth"):
+            resp = client.post(
+                "/api/auth/login",
+                json={"username": "flag_user", "password": _TEST_PASSPHRASE},
+            )
+
+        assert resp.status_code == 200
+        assert [r for r in caplog.records if r.levelno == logging.WARNING] == []
