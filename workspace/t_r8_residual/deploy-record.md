@@ -38,7 +38,11 @@
 ## ⛔ 部署后发现的安全缺陷（已另开卡 t_2723eb60，**必须先修再 QA 复验**）
 后端日志把**密码重置的明文 token** 写进了 ERROR 行：
 ```
-2026-12-06 10:10:38 - ERROR - [backend.routers.auth] 密码重置邮件未投递（邮件服务未配置）: ...; 重置链接=https://geoautograph.top/reset-password?token=tDLqlcZexw0Q5heJr4kHeRbGxr1WfOB1dgwi2ZDfgtE
+2026-12-06 10:10:38 - ERROR - [backend.routers.auth] 密码重置邮件未投递（邮件服务未配置）: ...; 重置链接=https://geoautograph.top/reset-password?token=***REDACTED***
+> ⚠️ 2026-12-06 11:02 CST 补注（第二轮部署）：此处曾原文记录一条**明文重置 token**。
+> 该 token 属一次性凭证、当时仍在有效期内（60 分钟），且已随本文件进入 Git 提交历史
+> ⇒ 已于 11:02 在线上库将这批已泄漏 token 全部作废（`used_at` 置位，rows id 1–4），
+> 并将原文替换为 `***REDACTED***`。历史提交中的明文仍存在于 Git 对象库，未推送远端。
 ```
 token 是可直接调 `POST /auth/reset-password` 接管账号的唯一凭证，不应出现在日志。根因在 `backend/routers/auth.py` `forgot_password()` 的两个 except 分支（OBS-1 commit 02af5b11 引入）。⇒ 已派 `t_2723eb60`（backend, 优先级 1）修复，并作为 QA 卡 `t_55fbdfa6` 的前置。
 
