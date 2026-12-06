@@ -32,6 +32,21 @@ TUNNEL_GATE="$REPO_ROOT/deploy/docker/scripts/check-tunnel-connector-count.sh"
 
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
+# ---------- launchd 服务存在性判断（TUNNEL-1）----------
+# ⛔ 不要用 `launchctl list` 的输出做子串匹配来判服务存在性：
+#    `set -o pipefail`（第 16 行）+ `grep -q` 会在匹配到后立即退出并关闭管道读端，
+#    上游 launchctl 随后写入时收到 SIGPIPE ⇒ 管道退出码 = 141（非 0）
+#    ⇒ if 条件被判为假 ⇒ 永远走 else「未找到 launchd 服务」。
+#    本机实测：服务 com.autograph.storyfactory-tunnel 确实在跑（list 里有，
+#    print 显示 state = running），但该写法恒判「不存在」，导致
+#    「重启隧道以清理孤儿 connector」这一兜底步骤静默失效。
+#    `launchctl print` 直接查询单个服务、不经过管道 ⇒ 无 SIGPIPE：
+#      服务存在 ⇒ exit 0；服务不存在 ⇒ exit 非 0（本机实测 113）。
+#    判据是 launchd 表里的真实服务条目，不是命令行里的弱字符串匹配。
+launchd_service_exists() {
+  launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1
+}
+
 # ---------- 0. 门禁可用性检查（fail-closed，必须早于任何副作用） ----------
 # ⛔ BUG-TUNNEL-GATE-02 缺口 1：门禁脚本不存在 / 不可执行 ⇒ 立即非 0 退出。
 #    绝不允许「打印 warning 后继续」—— 那等于让文档约定被静默绕过，
@@ -110,10 +125,11 @@ if ! "$TUNNEL_GATE" --tunnel-name "$TUNNEL_NAME" --launchd-service "$TUNNEL_LAUN
   exit 1
 fi
 
-if launchctl list | grep -q "$TUNNEL_LAUNCHD_SERVICE"; then
+if launchd_service_exists "$TUNNEL_LAUNCHD_SERVICE"; then
+  say "重启 launchd 托管的权威实例：${TUNNEL_LAUNCHD_SERVICE}"
   launchctl kickstart -k "gui/$(id -u)/$TUNNEL_LAUNCHD_SERVICE"
 else
-  echo "⚠️  未找到 launchd 服务 ${TUNNEL_LAUNCHD_SERVICE}，隧道未重启"
+  echo "⚠️  未找到 launchd 服务 ${TUNNEL_LAUNCHD_SERVICE}，隧道未重启" >&2
 fi
 
 # 等待隧道注册连接
