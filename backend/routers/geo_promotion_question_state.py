@@ -9,6 +9,7 @@ from backend.routers.geo_promotion_support import error, not_found, response, us
 from backend.schemas.geo_trusted import BaseResponse, GEOErrorCode, QuestionSetFreeze, QuestionSetResponse
 from backend.services.geo_question_service import (
     GEOQuestionService,
+    QuestionSetHashConflictError,
     QuestionSetImmutableError,
     get_geo_question_service,
 )
@@ -43,6 +44,10 @@ async def freeze_question_set(
     owner_id = user_id(current_user)
     try:
         question_set = service.freeze_question_set(owner_id, set_id)
+    except QuestionSetHashConflictError as exc:
+        # 内容完全相同 ⇒ set_hash 唯一约束冲突（uq_question_set_hash），转业务语义 409。
+        # 必须先于 GEOStateError 捕获：它是 GEOStateError 子类，否则会被通用分支盖掉错误码。
+        return error(409, str(exc), GEOErrorCode.QUESTION_SET_HASH_CONFLICT)
     except QuestionSetImmutableError as exc:
         return error(409, str(exc), GEOErrorCode.QUESTION_SET_IMMUTABLE)
     except GEOStateError as exc:

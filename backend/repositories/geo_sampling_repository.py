@@ -16,6 +16,7 @@ from backend.models.geo_trusted_models import (
 from backend.repositories.geo_question_set_repository import (
     GEOQuestionSetRepository,
     GEOStateError,
+    QuestionSetHashConflictError,
     QuestionSetImmutableError,
 )
 

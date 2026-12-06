@@ -12,6 +12,7 @@ from backend.models.geo_trusted_models import GEOBrandProfile, GEOCampaign, GEOQ
 from backend.repositories.geo_sampling_repository import (
     GEOQuestionSetRepository,
     GEOStateError,
+    QuestionSetHashConflictError,
     QuestionSetImmutableError,
 )
 from backend.schemas.geo_trusted import QuestionCreate, QuestionPatch, QuestionSetCreate

@@ -462,6 +462,14 @@ async function saveQuestion(): Promise<void> {
   }
 }
 
+/** 从 axios 错误中提取后端返回的中文 message（N5-2：409 业务提示）。 */
+function extractBackendMessage(err: unknown): string | null {
+  const payload = (err as { response?: { data?: { message?: string; detail?: string } } })
+    ?.response?.data;
+  const msg = payload?.message || payload?.detail;
+  return typeof msg === "string" && msg.trim() ? msg.trim() : null;
+}
+
 async function freezeQuestionSet(set: QuestionSet): Promise<void> {
   try {
     await geoTrustedApi.freezeQuestionSet(set.id);
@@ -469,7 +477,12 @@ async function freezeQuestionSet(set: QuestionSet): Promise<void> {
     await store.fetchQuestionSets(campaignId.value as number);
     currentQuestions.value = await store.fetchQuestionSetDetail(set.id);
   } catch (err) {
-    ElMessage.error((err as Error).message || "冻结失败");
+    // N5-2：409（内容重复）等业务错误由拦截器 showFriendlyError 弹详细通知，
+    // 此处 toast 优先取后端中文 message，避免只显示 axios 英文 "Request failed with status code 409"。
+    const backendMessage = extractBackendMessage(err);
+    if (!backendMessage) {
+      ElMessage.error((err as Error).message || "冻结失败");
+    }
   }
 }
 

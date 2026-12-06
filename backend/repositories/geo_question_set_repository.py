@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 from sqlalchemy import func
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from backend.models.geo_trusted_models import GEOQuestion, GEOQuestionSet
+
+logger = logging.getLogger(__name__)
 
 
 class GEOStateError(ValueError):
@@ -17,6 +20,15 @@ class GEOStateError(ValueError):
 
 class QuestionSetImmutableError(GEOStateError):
     """问题集已经冻结或归档。"""
+
+
+class QuestionSetHashConflictError(GEOStateError):
+    """同一 Campaign 下已存在内容完全相同的问题集（set_hash 唯一约束冲突）。
+
+    set_hash 表达「内容身份」而非「对象身份」：内容相同 ⇒ 哈希相同，撞上
+    uq_question_set_hash (user_id, campaign_id, set_hash)。这是合理业务约束，
+    捕获 IntegrityError 转成 409 业务语义，而非冒泡成 500。
+    """
 
 
 class GEOQuestionSetRepository:
@@ -105,6 +117,23 @@ class GEOQuestionSetRepository:
         self.db.expire_all()
         return self.get(user_id, set_id)
 
+    def _raise_hash_conflict(self, user_id: int, set_id: int, set_hash: str) -> None:
+        """rollback 并抛业务语义冲突。set_hash 撞 uq_question_set_hash 唯一约束时调用。
+
+        rollback 必须先于抛异常：IntegrityError 会让 session 进入失败状态，不回滚会
+        污染同一 session 的后续请求（PendingRollbackError）。日志只记非凭证标识字段。
+        """
+        self.db.rollback()
+        logger.warning(
+            "问题集冻结命中内容哈希唯一约束：set_id=%s user_id=%s set_hash=%s",
+            set_id,
+            user_id,
+            set_hash,
+        )
+        raise QuestionSetHashConflictError(
+            "当前 Campaign 下已存在内容完全相同的问题集，请修改问题内容或删除已有问题集"
+        )
+
     def freeze(
         self,
         user_id: int,
@@ -113,14 +142,22 @@ class GEOQuestionSetRepository:
         frozen_by: int,
         frozen_at: datetime,
     ) -> GEOQuestionSet | None:
-        changed = self.db.query(GEOQuestionSet).filter(
-            GEOQuestionSet.id == set_id,
-            GEOQuestionSet.user_id == user_id,
-            GEOQuestionSet.status == "draft",
-        ).update(
-            {"status": "frozen", "set_hash": set_hash, "frozen_by": frozen_by, "frozen_at": frozen_at},
-            synchronize_session=False,
-        )
+        try:
+            changed = self.db.query(GEOQuestionSet).filter(
+                GEOQuestionSet.id == set_id,
+                GEOQuestionSet.user_id == user_id,
+                GEOQuestionSet.status == "draft",
+            ).update(
+                {"status": "frozen", "set_hash": set_hash, "frozen_by": frozen_by, "frozen_at": frozen_at},
+                synchronize_session=False,
+            )
+        except IntegrityError as exc:
+            # 内容完全相同的问题集（同 user/campaign/locale）⇒ set_hash 相同 ⇒
+            # 撞 uq_question_set_hash 唯一约束。转业务语义 409；_raise_hash_conflict
+            # 内部先 rollback 释放 session 失败状态，避免污染同一 session 的后续请求。
+            # 注：`raise ... from exc` 只能修饰 raise 语句，这里改用 add_note 保留原始约束上下文。
+            exc.add_note("uq_question_set_hash 唯一约束冲突：内容完全相同的问题集已存在")
+            self._raise_hash_conflict(user_id, set_id, set_hash)
         if changed == 0:
             self.db.rollback()
             found = self.get(user_id, set_id)
