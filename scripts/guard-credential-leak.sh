@@ -151,6 +151,63 @@ for pat in "${SECRET_PATH_PATTERNS[@]}"; do
 done
 
 # ─────────────────────────────────────────────────────────────
+sect "1b · ⛔ 真实凭据值是否出现在已跟踪内容中（按值比对，不靠形态猜）"
+#
+# 为什么需要：形态匹配（如"16 位小写字母数字"）太通用 ⇒ 误报率高；
+# 而本项目的 SMTP 授权码 / JWT / PG 口令都**没有可识别的固定形态**。
+# 唯一可靠的判据是「拿真实值去比」。
+#
+# 判据：对每个已知凭据文件，取其中**敏感值**（值长度 >= 8 且非空），
+#       在 Git 已跟踪文件中做**字面量**搜索。命中即判红。
+value_leak=0
+value_checked=0
+for secret in deploy/docker/.env.test deploy/docker/.env.qa-credentials backend/.env.production backend/.env .env; do
+  [ -f "$secret" ] || continue
+  while IFS='=' read -r k v; do
+    [ -z "$k" ] && continue
+    case "$k" in \#*) continue ;; esac
+    # 只查敏感类键名（避免把 HOST/PORT 之类误判）
+    case "$k" in
+      *PASSWORD*|*SECRET*|*TOKEN*|*KEY*|*CREDENTIAL*|*AUTH*) ;;
+      *) continue ;;
+    esac
+    # ⛔ 排除「路径型」键：其值是文件路径（如 GSC_CREDENTIALS_PATH），
+    #    路径出现在文档/配置里是正常用法，不是密钥泄漏。
+    case "$k" in
+      *_PATH|*_DIR|*_FILE|*_URL|*_ENDPOINT) continue ;;
+    esac
+    # ⛔ 排除「非秘密的字面量」：布尔开关、数字版本号等
+    case "$v" in
+      true|false|True|False|TRUE|FALSE|yes|no|0|1) continue ;;
+    esac
+    [ ${#v} -ge 8 ] || continue
+    # 跳过明显的占位符
+    # ⛔ 2026-12-08 修正：原写法含 glob `***` —— shell glob 中 `*` 匹配任意字符，
+    #    因此 `***` 匹配**所有**值 ⇒ 每个敏感值都在这里被 continue 掉，
+    #    整段检查变成空转（假绿灯，变异注入真实授权码仍判绿）。
+    #    修正：去掉 `***`；如需匹配字面三连星，用引号内联形式 '***'。
+    case "$v" in
+      changeme*|your_*|YOUR_*|xxx*|'***'|*example*|*placeholder*) continue ;;
+    esac
+    # ⛔ 空转自检：若本段一个值都没真正参与比对 ⇒ 说明过滤规则又把所有值吃掉了，
+    #    必须判红，否则门禁会退回「看着在跑、其实没查」的假绿灯。
+    value_checked=$((value_checked + 1))
+    hits=$(git grep -n -F -I -- "$v" -- . 2>/dev/null | grep -v "^$secret:" || true)
+    if [ -n "$hits" ]; then
+      bad "⛔ 真实凭据值出现在已跟踪文件中（键 ${k}，来自 ${secret}）："
+      printf '%s\n' "$hits" | head -3 | sed 's/^/      /'
+      value_leak=1
+    fi
+  done < "$secret"
+done
+[ "$value_leak" -eq 0 ] && ok "已跟踪内容中未出现真实凭据值"
+# ⛔ 空转自检：比对过的敏感值数量必须 > 0，否则本节等于没跑
+if [ "$value_checked" -gt 0 ]; then
+  ok "本节实际比对了 $value_checked 个敏感值（非空转）"
+else
+  bad "⛔ 本节未比对任何敏感值（过滤规则吃掉了全部值）⇒ 空转假绿灯，必须修正过滤条件"
+fi
+
 sect "1c · ⛔ 凭据副本兜底检测（内容等价 ⇒ 换个文件名也会被找到）"
 #
 # 为什么需要：第 1 项只检查**已登记的路径/命名模式**。
