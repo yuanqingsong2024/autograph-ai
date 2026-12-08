@@ -159,3 +159,14 @@ deploy/docker/.env.test.*
 # QA 测试账号登录凭据（明文口令，禁止入库；2026-12-06 落档，
 # 起因是 QA 用了 demo2026 的密码去登 autograph-qa-20261129 导致连续 401）
 deploy/docker/.env.qa-credentials
+
+# ⛔ 数据库备份目录（2026-12-08 补）——
+# backups/*.sql 是 pg_dump 全量导出，含 users 表的 bcrypt 口令哈希（实测 40 处）、
+# 注册邮箱（约 39 处）及 user_profiles 等个人数据。
+# 历史未入库（远端 0 个文件），但目录未被任何 ignore 规则命中 ⇒
+# 一次 `git add .` 就会把整库数据连口令哈希推进仓库。
+backups/
+# 同类命名兜底：任意位置的 .sql 转储（避免换个目录名就漏掉）
+*.sql.gz
+*.dump
+*.pgdump
