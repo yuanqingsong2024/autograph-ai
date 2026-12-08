@@ -261,6 +261,67 @@ def test_f01_duplicate_name_conflict(api_client: TestClient) -> None:
     assert resp.json()["error_code"] == "GEO_AI_TRACKER_CONFLICT"
 
 
+def test_f01_create_tracker_with_unfrozen_question_set_conflict(
+    api_client: TestClient,
+) -> None:
+    """N7：未冻结问题集不能用于建追踪器 → 409 GEO_QUESTION_SET_NOT_FROZEN + 可读中文。"""
+    suffix = uuid.uuid4().hex[:8]
+    brand = api_client.post(
+        "/api/v1/geo-promotion/brands",
+        json={"campaign_name": "活动", "canonical_name": "未冻结品牌", "website_url": "https://brand.com"},
+        headers={"Idempotency-Key": f"imp-brand-n7-{suffix}"},
+    )
+    assert brand.status_code == 201, brand.text
+    data = brand.json()["data"]
+    brand_id, campaign_id = data["brand"]["id"], data["campaign"]["id"]
+
+    # 建问题集 + 问题，但不执行 freeze → status 保持 draft（未冻结）
+    qset = api_client.post(
+        f"/api/v1/geo-promotion/brands/{brand_id}/question-sets",
+        json={"name": "未冻结问题集", "locale": "zh-CN"},
+        headers={"Idempotency-Key": f"imp-qset-n7-{suffix}"},
+    )
+    assert qset.status_code == 201, qset.text
+    qset_id = qset.json()["data"]["id"]
+    question = api_client.post(
+        f"/api/v1/geo-promotion/question-sets/{qset_id}/questions",
+        json={"text": "未冻结问题1", "intent": "general", "position": 1},
+        headers={"Idempotency-Key": f"imp-q-n7-{suffix}"},
+    )
+    assert question.status_code == 201, question.text
+
+    resp = api_client.post(
+        "/api/v1/geo-promotion/ai-trackers",
+        json={
+            "campaign_id": campaign_id,
+            "name": f"未冻结集追踪器-{suffix}",
+            "question_set_id": qset_id,
+            "engines": ["own_model_api"],
+        },
+    )
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error_code"] == "GEO_QUESTION_SET_NOT_FROZEN"
+    assert "未冻结" in resp.json()["message"]
+    assert "冻结" in resp.json()["message"]
+
+    # 已冻结集 → 仍可 201（不因过滤/校验误伤唯一可用项）
+    api_client.post(
+        f"/api/v1/geo-promotion/question-sets/{qset_id}/freeze",
+        json={},
+        headers={"Idempotency-Key": f"imp-freeze-n7-{suffix}"},
+    )
+    ok = api_client.post(
+        "/api/v1/geo-promotion/ai-trackers",
+        json={
+            "campaign_id": campaign_id,
+            "name": f"已冻结集追踪器-{suffix}",
+            "question_set_id": qset_id,
+            "engines": ["own_model_api"],
+        },
+    )
+    assert ok.status_code == 201, ok.text
+
+
 def test_f01_patch_tracker(api_client: TestClient) -> None:
     """PATCH 支持 enabled/engines/schedule_interval/prompt_patches。"""
     ctx = build_brand_and_frozen_set(api_client)

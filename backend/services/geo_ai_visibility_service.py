@@ -295,6 +295,15 @@ class GeoAIVisibilityService:
         if question_set is None:
             raise GeoAIVisibilityError("问题集不存在或不属于该活动", "GEO_QUESTION_SET_CONFLICT", 409)
 
+        # N7：新建追踪器只能绑定「已冻结」问题集（未冻结集问题内容可能继续变更，
+        # 绑定后 prompt/采样结果不可追溯）。前端下拉已置灰未冻结项，此处兜底拦 API 直调。
+        if getattr(question_set, "status", None) != "frozen":
+            raise GeoAIVisibilityError(
+                "问题集未冻结，需先冻结问题集后再创建追踪器",
+                "GEO_QUESTION_SET_NOT_FROZEN",
+                409,
+            )
+
         # 同 campaign 重名 → 409（DB 唯一约束兜底）
         existing = self.repository.get_tracker_by_name(user_id, campaign_id, name)
         if existing is not None:
