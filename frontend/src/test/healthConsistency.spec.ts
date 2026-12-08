@@ -160,6 +160,46 @@ describe("R3-② 未启用项判定为「未启用」而非「异常」，且顶
   });
 });
 
+/* ------------- ②-b 明细含「可选」语义（OBS-3 第四轮 PM 候选 2 消歧） ------------- */
+
+describe("OBS-3 对象存储明细含「可选」语义（仅在关闭态解释可选性）", () => {
+  it("对象存储未启用 ⇒ 明细显示「未启用（可选）」，状态词仍取自 healthStatus 同源映射", () => {
+    const health = { available: true, status: "healthy", database: "healthy", minio: "disabled" };
+    const bottom = mount(RecentActivity, { props: { activities: [], systemHealth: health } });
+    const text = bottom.text();
+    expect(text).toContain("未启用（可选）");   // 明细消歧：未启用 + 可选语义
+    expect(text).toContain("未启用");           // 状态词未被替换（仍同源）
+    expect(text).not.toContain("异常");          // 不得把未启用报成故障
+    bottom.unmount();
+  });
+
+  it("已启用(healthy)/异常(unhealthy)/未知(unknown) 不加「（可选）」后缀（不稀释真实读数）", () => {
+    for (const minio of ["healthy", "unhealthy", "unknown"]) {
+      const health = { available: true, status: "healthy", database: "healthy", minio };
+      const bottom = mount(RecentActivity, { props: { activities: [], systemHealth: health } });
+      expect(bottom.text()).not.toContain("（可选）");
+      bottom.unmount();
+    }
+  });
+
+  it("「可选」只出现在对象存储明细，总体结论（顶/底）均不带后缀", () => {
+    const health = { available: true, status: "healthy", database: "healthy", minio: "disabled" };
+    const top = mount(StatsCards, { props: { stats: {}, systemHealth: health } });
+    const bottom = mount(RecentActivity, { props: { activities: [], systemHealth: health } });
+    // 总体结论仍为「正常」且无任何后缀（PM 裁决「保持不变」）
+    expect(top.find(".status-badge").text()).toBe("正常");
+    expect(top.find(".status-badge").text()).not.toContain("（可选）");
+    expect(bottom.findAll(".status-item")[0].text()).not.toContain("（可选）");
+    // 「可选」语义只由对象存储明细行承载
+    const detailRows = bottom.findAll(".status-detail").map((d: any) => d.text());
+    const optionalRows = detailRows.filter((t: string) => t.includes("（可选）"));
+    expect(optionalRows.length).toBe(1);
+    expect(optionalRows[0]).toContain("对象存储");
+    top.unmount();
+    bottom.unmount();
+  });
+});
+
 /* ----------------------------- ③ 异常项在两处都体现 ----------------------------- */
 
 describe("R3-③ 异常服务项在顶部与底部都体现", () => {
