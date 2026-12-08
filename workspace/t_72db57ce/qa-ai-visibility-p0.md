@@ -129,7 +129,7 @@ if snapshot.get("ai_visibility"):
 
 ### 第 9 条 — 前端配置页：新建/选问题集/启用暂停 + PATCH 回读一致 ✅ 通过（BUG-AIVIS-02 修复后回归通过）
 
-**浏览器实测（开发环境：后端 8488 + 前端 dev 8455，demo2026 / Demo123456）**：
+**浏览器实测（开发环境：后端 8488 + 前端 dev 8455，demo2026 / `***`）**：
 - 配置页 `/geo/ai-visibility` 加载 ✅，空态文案正确，新建抽屉表单完整（名称/Campaign/品牌档案/问题集/引擎 自有模型 API P0 唯一/周期 三选/创建后立即启用）
 - 列表渲染 ✅：
 ```
@@ -248,7 +248,7 @@ tests/api/test_citation_verify_api.py ........      [8] PASS
 
 - 后端测试环境：`cd /tmp/qa-ai-vis-wt-72db57ce/backend && env -u PYTHONPATH -u VIRTUAL_ENV /Volumes/software/new-code/autograph.ai/backend/venv/bin/python -m pytest -q`（conftest 守卫禁主仓直跑，worktree 等价验证）
 - 前端测试环境：`cd /Volumes/software/new-code/autograph.ai/frontend && export PATH="$HOME/.nvm/versions/node/v22.22.1/bin:$PATH" && npm run test -- --run && npm run typecheck`
-- 浏览器端到端：后端 `uvicorn backend.main:app --port 8488`（dev 库 `database/autograph_ai.db`，alembic 已在 head）+ 前端 vite dev 8455，demo2026 / Demo123456
+- 浏览器端到端：后端 `uvicorn backend.main:app --port 8488`（dev 库 `database/autograph_ai.db`，alembic 已在 head）+ 前端 vite dev 8455，demo2026 / `***`
 - 演示数据（写在 dev 库 demo2026 名下，非生产）：campaign=2、brand=2、qset=1（frozen，2 题）、tracker=1、run=1（succeeded，2/2）、results/sources 齐备；供 BUG 卡修复回归与回执卡复用
 - 探针/证据文件：`workspace/t_72db57ce/probe_aivis_p0.py`（23 断言）、`probe_comparable_repro.py`（缺陷 A 复现）、`workspace/t_72db57ce/qa-ai-visibility-p0.md`（本报告）
 
