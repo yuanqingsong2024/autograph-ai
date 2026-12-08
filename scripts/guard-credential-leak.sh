@@ -84,6 +84,33 @@ KNOWN_EXEMPTIONS=(
 # ⛔ 合并后的单一正则（性能：一次扫描覆盖全部形态）
 CONTENT_PATTERN_COMBINED='\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}|GOCSPX-[A-Za-z0-9_-]{25,}|AIza[0-9A-Za-z_-]{35}|sk-[A-Za-z0-9]{32,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}'
 
+# 判断某命中是否属于「规则文本」而非真实密钥
+#
+# ⛔ 2026-12-08 补记：该函数此前**只有调用、没有定义**（309 行调用、定义缺失）。
+#    实测未暴露，是因为已知的 4 处形态命中全部走了 is_exempt 分支；
+#    一旦出现**未登记**的形态命中，就会 `command not found` 而中断门禁。
+#
+# 判据（刻意保守：宁可误报也不漏报）：
+#   - 行内出现「正则/模式/示例/规则/占位/请替换/形如/形同」等描述性词
+#   - 或行内出现被反引号包裹的形态串（文档里引用模式串的典型写法）
+#   - 或该形态串本身含正则元字符（. * + ? [ ] { } | ^ $）
+looks_like_pattern() {
+  local line="$1"
+  case "$line" in
+    *正则*|*模式串*|*模式*|*示例*|*规则*|*占位*|*请替换*|*请填*|*形如*|*形同*|*类似*|*前缀*|*样例*)
+      return 0 ;;
+  esac
+  # 被反引号包裹的形态串（`` `sk-xxx` ``）
+  if printf '%s' "$line" | grep -qE '`[^`]*(\$2[aby]\$|GOCSPX-|AIza|sk-|AKIA|PRIVATE KEY)[^`]*`'; then
+    return 0
+  fi
+  # 含正则元字符的形态串
+  if printf '%s' "$line" | grep -qE '(\$2[aby]\$|GOCSPX-|AIza|sk-|AKIA).*[.\*+?\[\]{}|^$]'; then
+    return 0
+  fi
+  return 1
+}
+
 # 判断某命中是否属于已知豁免（文件 + 行号 必须完全一致）
 is_exempt() {
   local file="$1" line="$2" key

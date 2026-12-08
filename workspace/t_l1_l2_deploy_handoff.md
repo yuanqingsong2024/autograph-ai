@@ -239,7 +239,7 @@ docker exec autograph-test-backend python -c "from backend.core.settings import 
 
 ### 11.3 门禁查出的真实入库泄漏（待 QA 脱敏）
 
-`Demo123456` 明文口令在 **6 个已跟踪文件、10 处**。该口令对 `demo2026` / `autograph-qa-20261129` /
+`Demo******` 明文口令在 **6 个已跟踪文件、10 处**。该口令对 `demo2026` / `autograph-qa-20261129` /
 `autograph-qa-20261125` **全部已 401**（废弃口令，无当前有效风险），但仍属明文入库。
 已派卡 `t_36f42078`（qa）执行脱敏 + 变异自证。
 

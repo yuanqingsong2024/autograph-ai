@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# 凭据泄漏门禁 · pre-commit 钩子
+#
+# 目的：把 `scripts/guard-credential-leak.sh` 从「靠人记得跑」变成「机器强制拦」。
+# 任何一次 commit，若暂存区/已跟踪内容里出现真实凭据，直接拒绝提交。
+#
+# 安装方式（已在仓库内版本化，团队共享）：
+#   git config core.hooksPath .githooks
+#
+# ⛔ 重要：钩子只做**拦截**，不做修复。判红时请按门禁输出的「文件 + 行号 + 理由」处理，
+#    切勿用 `--no-verify` 绕过；确有正当理由需绕过时，在提交信息里写明理由。
+set -uo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+GUARD="$REPO_ROOT/scripts/guard-credential-leak.sh"
+
+if [ ! -x "$GUARD" ]; then
+  echo "⛔ 凭据门禁脚本不存在或不可执行：$GUARD"
+  echo "   本次提交已被拒绝。请先修复门禁脚本本身，不要用 --no-verify 绕过。"
+  exit 1
+fi
+
+output="$("$GUARD" 2>&1)"
+rc=$?
+
+if [ "$rc" -ne 0 ]; then
+  echo ""
+  echo "⛔══════════════════════════════════════════════════════"
+  echo "⛔ 凭据泄漏门禁判红，本次提交已被拒绝。"
+  echo "⛔══════════════════════════════════════════════════════"
+  echo "$output"
+  echo ""
+  echo "处理指引："
+  echo "  1. 看上面「[不通过]」条目的文件与行号"
+  echo "  2. 把真实凭据移出仓库（真实值放 ~/.autograph/credentials/，仓库内留软链接）"
+  echo "  3. 已入库的明文要改写脱敏，并按需清理 git 历史"
+  echo "  4. 重新 git add 后再提交"
+  exit 1
+fi
+
+# 通过时只在有暂存改动时输出摘要，避免噪音
+if ! git diff --cached --quiet 2>/dev/null; then
+  echo "$output" | grep -E '通过 [0-9]+ 项|不通过 [0-9]+ 项' | sed 's/^/  [门禁] /'
+fi
+exit 0
