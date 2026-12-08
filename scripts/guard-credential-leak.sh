@@ -188,8 +188,10 @@ sect "1b · ⛔ 真实凭据值是否出现在已跟踪内容中（按值比对�
 #       在 Git 已跟踪文件中做**字面量**搜索。命中即判红。
 value_leak=0
 value_checked=0
+secret_files_present=0
 for secret in deploy/docker/.env.test deploy/docker/.env.qa-credentials backend/.env.production backend/.env .env; do
   [ -f "$secret" ] || continue
+  secret_files_present=$((secret_files_present + 1))
   while IFS='=' read -r k v; do
     [ -z "$k" ] && continue
     case "$k" in \#*) continue ;; esac
@@ -227,12 +229,23 @@ for secret in deploy/docker/.env.test deploy/docker/.env.qa-credentials backend/
     fi
   done < "$secret"
 done
-[ "$value_leak" -eq 0 ] && ok "已跟踪内容中未出现真实凭据值"
-# ⛔ 空转自检：比对过的敏感值数量必须 > 0，否则本节等于没跑
+# ⛔ 仅当本节真正比对过敏感值时才报「未出现」——否则在零值环境下
+#    会打印一句没有依据的「通过」，造成看着在跑、其实没查的错觉。
+if [ "$value_leak" -eq 0 ] && [ "$value_checked" -gt 0 ]; then
+  ok "已跟踪内容中未出现真实凭据值"
+fi
+# ⛔ 区分两种「零值」：
+#   (a) 磁盘上没有任何已知凭据文件 ⇒ 合法空转 ⇒ 放行（文件按设计被 gitignore）。
+#   (b) 存在凭据文件但一个敏感值都没参与比对 ⇒ 真·过滤规则吃空 ⇒ 仍判红。
+# 说明：这里的 secret_files_present 统计的是**实际存在**的凭据文件数（非模式探测），
+#       与 2026-12-08 修正的 glob 假绿灯（`***` 把所有值 continue 掉）是两回事——
+#       本次只是把「环境确实无文件」与「有文件但过滤吃空」分开，未降低任何检测强度。
 if [ "$value_checked" -gt 0 ]; then
   ok "本节实际比对了 $value_checked 个敏感值（非空转）"
+elif [ "$secret_files_present" -eq 0 ]; then
+  ok "环境无凭据文件，本节无值可比对（合法空转）"
 else
-  bad "⛔ 本节未比对任何敏感值（过滤规则吃掉了全部值）⇒ 空转假绿灯，必须修正过滤条件"
+  bad "⛔ 存在 $secret_files_present 个凭据文件，但未比对任何敏感值（过滤规则吃掉了全部值）⇒ 空转假绿灯，必须修正过滤条件"
 fi
 
 sect "1c · ⛔ 凭据副本兜底检测（内容等价 ⇒ 换个文件名也会被找到）"
