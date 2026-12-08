@@ -128,8 +128,17 @@ def test_duplicate_content_freeze_returns_409_not_500(api_client: TestClient) ->
     assert payload.get("success") is False
     assert payload.get("error_code") == "GEO_QUESTION_SET_HASH_CONFLICT"
     message = payload.get("message") or ""
-    assert "内容" in message or "问题集" in message
+    # N5-2 第四轮：文案必须指名冲突对象（已存在集的名称 + 版本），让用户在这一步就知道
+    # 「与哪个集重复、该改哪里」。变异验证锚点：把 _raise_hash_conflict 的文案改回
+    # 旧版（无名称/版本）⇒ 本用例必须变红。
+    assert "问题集A" in message, f"冲突文案未指名已存在问题集名称：{message}"
+    assert "版本 1" in message, f"冲突文案未指名已存在问题集版本：{message}"
+    assert "内容完全相同" in message
+    assert "修改本问题集" in message or "删除已有问题集" in message
     assert "服务器" not in message and "未知错误" not in message
+    # set_hash 不应整串出现在用户可见文案中（避免泄露内部哈希身份）
+    first_hash = first.json()["data"]["set_hash"]
+    assert first_hash not in message
 
 
 def test_session_usable_after_hash_conflict_rollback(api_client: TestClient) -> None:
