@@ -73,9 +73,12 @@ else:
 ### 打开它
 ```bash
 cd /Volumes/software/new-code/autograph.ai
-nano deploy/docker/.env.test
+nano ~/.autograph/credentials/.env.test
 ```
-（`nano` 里：`Ctrl+O` 回车保存，`Ctrl+X` 退出。也可以用 `code deploy/docker/.env.test`）
+
+> ✅ **2026-12-08 起凭据已迁出仓库目录**：真实文件在 `~/.autograph/credentials/.env.test`
+> （权限 600），仓库内 `deploy/docker/.env.test` 只是**软链接**，compose 的 `--env-file`
+> 照常可用。**不要再把真实值写回仓库目录。**
 
 ### 在**文件末尾**追加这 7 行
 
@@ -256,3 +259,38 @@ docker --context orbstack logs autograph-test-backend --since 10m | grep -i "邮
 配置完 SMTP 后，OBS-1 从「阻塞」变成「通过」，第三轮 6 项就**全部通过**了。
 
 **唯一还需要人工的**是第 8 步的「设新密码」——按复验口径这步由 Daniel 本人操作，QA 只做到打开重置页为止。
+
+---
+
+## ⛔ 待办：轮换 SMTP 授权码（2026-12-08 记录）
+
+**原因**：2026-12-08 在执行"凭据迁出仓库"核验时，运行了
+`docker compose config`，该命令会把 env-file 的**全部变量原样打印**到终端，
+导致真实 SMTP 授权码被输出到当时的会话记录中。
+
+**影响面**：仅 SMTP 授权码（QQ 客户端授权码）。该授权码只用于向 `smtp.qq.com` 发信，
+泄露后果是他人可用它以你的邮箱身份发信。**不影响任何 Autograph 账号密码**。
+
+**轮换步骤**（需 Daniel 亲手做）：
+
+1. 登录 QQ 邮箱网页版 → 设置 → 账号 → POP3/IMAP/SMTP/Exchange/CardDAV/CalDAV 服务
+2. 找到「SMTP 服务」→ 点「生成授权码」→ 手机验证 → 得到**新的 16 位授权码**
+   （旧的会同时失效）
+3. 更新文件（**只改这一行**，不要动其它内容）：
+   ```bash
+   nano ~/.autograph/credentials/.env.test
+   # 找到 SMTP_PASSWORD= 那一行，替换为新授权码
+   ```
+4. 重建后端容器使新值生效：
+   ```bash
+   cd /Volumes/software/new-code/autograph.ai/deploy/docker && ./bring-up-test-version.sh
+   ```
+5. 验证（**不打印真实值**）：
+   ```bash
+   docker exec autograph-test-backend python -c \
+     "import backend.services.password_reset_mailer as m; print('is_email_configured =', m.is_email_configured())"
+   ```
+   期望：`is_email_configured = True`
+
+**⛔ 以后核验 SMTP 配置一律不要用 `docker compose config`**（它会打印全部变量）。
+正确做法是只读单个变量名是否存在，或直接看容器的 `is_email_configured()`。

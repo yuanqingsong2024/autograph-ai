@@ -208,3 +208,68 @@ docker exec autograph-test-backend python -c "from backend.core.settings import 
 - 原始 QA 报告：`workspace/t_l1_login_repro/qa-report/bug-report-login-intermittent-reject.md` · `workspace/t_l2_mail_repro/qa-report/bug-report-l2-mail-not-delivered.md`
 - 运维手册：`workspace/t_r8_residual/OBS-1-smtp-user-guide.md`
 - 派单说明：`workspace/t_l1_l2_online_verify_brief.md` · `workspace/t_local_single_stack_brief.md`
+
+---
+
+## 十一、凭据安全收敛（2026-12-08 收尾）
+
+### 11.1 真实凭据已迁出仓库目录
+
+| 文件 | 迁移前 | 迁移后 |
+|---|---|---|
+| `deploy/docker/.env.test` | 仓库内真实文件（600） | **软链接** → `~/.autograph/credentials/.env.test` |
+| `deploy/docker/.env.qa-credentials` | 仓库内真实文件（600） | **软链接** → `~/.autograph/credentials/.env.qa-credentials` |
+
+- 真实文件权限 600，位于 `~/.autograph/credentials/`（沿用项目既有的 `~/.autograph/` 凭据约定）。
+- compose 的 `--env-file deploy/docker/.env.test` **照常可用**（已实测：`bring-up-test-version.sh` 重建后
+  `is_email_configured() = True`，`geoautograph.top/api/health` 200，4 个容器全 healthy）。
+- 仓库内软链接被 `.gitignore` 覆盖，不会入库。
+
+### 11.2 机器门禁 `scripts/guard-credential-leak.sh`
+
+四层检查：① 凭据文件 ignore 覆盖（按**实际存在的文件**判定，非模式猜测）② 真实凭据值按字面量比对已跟踪内容
+（不靠形态猜）③ 同内容副本兜底（换文件名也逃不掉）④ 已跟踪内容中的密钥形态 + 暂存区。
+
+**变异验证 7/7 全部被抓住**：注入 bcrypt 形态 / 豁免行号漂移 / 注入真 AIza / 强制 `git add -f` 凭据 /
+凭据副本换未覆盖命名 / **注入真实 SMTP 授权码** / 注入真实口令明文。基线耗时约 28s。
+
+**⛔ 过程中发现并修正一个假绿灯**：初版 1b 节用 glob `***` 匹配占位符，而 shell glob 中 `*` 匹配任意字符
+⇒ 所有敏感值都被 `continue` 掉，整节检查形同虚设（注入真实授权码仍判绿）。已修正，并加了
+「本节实际比对了 N 个敏感值（非空转）」自检 —— 今后若过滤规则再次吃光全部值，门禁会直接判红。
+
+### 11.3 门禁查出的真实入库泄漏（待 QA 脱敏）
+
+`Demo123456` 明文口令在 **6 个已跟踪文件、10 处**。该口令对 `demo2026` / `autograph-qa-20261129` /
+`autograph-qa-20261125` **全部已 401**（废弃口令，无当前有效风险），但仍属明文入库。
+已派卡 `t_36f42078`（qa）执行脱敏 + 变异自证。
+
+### 11.4 ⛔ 待 Daniel 亲手做：轮换 SMTP 授权码
+
+**原因**：本轮执行凭据迁址核验时运行了 `docker compose config`，该命令会把 env-file 的**全部变量原样打印**
+⇒ 真实 SMTP 授权码被输出到当时的会话记录中。
+
+**影响面**：仅 QQ SMTP 授权码（只用于向 `smtp.qq.com` 发信）。**不影响任何 Autograph 账号密码。**
+
+**步骤**（详见 `workspace/t_r8_residual/OBS-1-smtp-user-guide.md` 末节）：
+QQ 邮箱设置 → SMTP 服务 → 生成新授权码（旧的同时失效）→ 更新
+`~/.autograph/credentials/.env.test` 的 `SMTP_PASSWORD` → `cd deploy/docker && ./bring-up-test-version.sh`
+→ `docker exec autograph-test-backend python -c "import backend.services.password_reset_mailer as m; print(m.is_email_configured())"`
+期望 `True`。
+
+**⛔ 以后核验 SMTP 配置一律不要用 `docker compose config`**（会打印全部变量）。只读 `is_email_configured()`。
+
+### 11.5 本机单栈收敛（提交 `3d290e08`）
+
+`start.sh` 与线上编排彻底错开，实测端口矩阵完全不相交：
+
+| | backend | frontend | pg | redis |
+|---|---|---|---|---|
+| 本地 `start.sh` | **8000** | 8455（Vite dev，热重载） | **5435** | 8479 |
+| 线上 Docker 栈 | 8488 | 9290（nginx） | 5434 | 8480 |
+
+- `check_port` 新增占用者可区分：撞上线上时实测报
+  「端口 8488 已被【Docker 容器 autograph-test-backend（端口映射 :8488）】占用，非本脚本启动的实例」，
+  退出码 1，**线上容器毫发无损**（原实现误报「服务已在运行」，正是双栈争抢的成因）。
+- backend 顺带修一个真实 bug：`DATABASE_URL` 默认口令字段是错误占位字面量，导致本地后端启动即
+  `Application startup failed`；现改为容器初始化与连接串共用 `LOCAL_PG_PASSWORD`。
+- 回滚：保留废弃 volume `766bb8eb...` 未动；launchd plist 在 `~/Library/LaunchAgents.disabled/`。
