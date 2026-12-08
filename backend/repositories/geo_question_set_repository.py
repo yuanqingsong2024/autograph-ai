@@ -122,17 +122,44 @@ class GEOQuestionSetRepository:
 
         rollback 必须先于抛异常：IntegrityError 会让 session 进入失败状态，不回滚会
         污染同一 session 的后续请求（PendingRollbackError）。日志只记非凭证标识字段。
+        冲突文案必须指名已存在的冲突问题集（名称 + 版本），让用户在这一步就知道
+        「与哪个集重复、该改哪里」，而不是只说「已存在内容完全相同的问题集」。
         """
         self.db.rollback()
+        # 冲突范围 = 同 user + 同 campaign + 同 set_hash 且非本集；先取本集确定 campaign，
+        # 再按版本升序定位最早创建的已存在集（与用户视角「已有问题集」一致）。
+        own = self.db.query(GEOQuestionSet).filter(GEOQuestionSet.id == set_id).first()
+        conflict = None
+        if own is not None:
+            conflict = (
+                self.db.query(GEOQuestionSet)
+                .filter(
+                    GEOQuestionSet.user_id == user_id,
+                    GEOQuestionSet.campaign_id == own.campaign_id,
+                    GEOQuestionSet.set_hash == set_hash,
+                    GEOQuestionSet.id != set_id,
+                )
+                .order_by(GEOQuestionSet.version.asc())
+                .first()
+            )
         logger.warning(
-            "问题集冻结命中内容哈希唯一约束：set_id=%s user_id=%s set_hash=%s",
+            "问题集冻结命中内容哈希唯一约束：set_id=%s user_id=%s conflict_set_id=%s",
             set_id,
             user_id,
-            set_hash,
+            conflict.id if conflict is not None else None,
         )
-        raise QuestionSetHashConflictError(
-            "当前 Campaign 下已存在内容完全相同的问题集，请修改问题内容或删除已有问题集"
-        )
+        if conflict is not None:
+            message = (
+                f"已存在内容完全相同的问题集「{conflict.name}」（版本 {conflict.version}，"
+                f"编号 {conflict.id}），请修改本问题集的问题内容或删除已有问题集"
+            )
+        else:
+            # 兜底：极少出现（并发窗口下冲突集已被删除）。仍然说清楚是内容重复，但不虚构名称。
+            message = (
+                "当前 Campaign 下已存在内容完全相同的问题集，"
+                "请修改本问题集的问题内容或删除已有问题集"
+            )
+        raise QuestionSetHashConflictError(message)
 
     def freeze(
         self,
