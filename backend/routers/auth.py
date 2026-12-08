@@ -9,6 +9,7 @@
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any
 import logging
+import time
 import jwt
 from jwt import PyJWTError as JWTError
 import hashlib
@@ -55,6 +56,64 @@ ACTIVE_FLAG_TRUTHY_VALUES = frozenset({"true", "1", "t", "yes", "y", "on"})
 
 # 登录失败统一文案（A-3）：账号不存在 / 密码错误 / 账号被禁用 三者**不可区分**
 LOGIN_FAILED_DETAIL = "用户名或密码错误"
+
+# ── L1-STRIP · 拒登原因枚举（仅用于服务端日志，绝不出现在对外响应）────────────
+# 背景：12-08 三次拒登曾被同一句「用户名或密码错误」掩盖，事后无法区分是
+# 「查无此人」还是「密码比对失败」。本枚举让两类拒登在日志里可判别，同时
+# 对外仍返回同一句文案（不泄露账号存在性，A-3 保持）。
+LOGIN_REJECT_USER_NOT_FOUND = "user_not_found"      # 查无此人（未进 bcrypt，~2ms 量级）
+LOGIN_REJECT_PASSWORD_MISMATCH = "password_mismatch"  # 口令比对失败（已进 bcrypt，~215ms 量级）
+LOGIN_REJECT_ACCOUNT_DISABLED = "account_disabled"  # 口令正确但 is_active 禁用
+
+
+def _audit_login_rejection(reason: str, username: Optional[str], elapsed_ms: float) -> None:
+    """登录被拒的统一服务端审计日志（L1-STRIP 可观测性增量）。
+
+    为什么需要：QA 复现矩阵证明「查无此人 ≈2ms、bcrypt 失败 ≈215ms」是区分
+    两类拒登的唯一现成判据；本日志把该判据**固化成 reason 字段**，使事后
+    定论不再依赖耗时推断（杜绝再次出现「无法定论」）。
+
+    ⛔ 安全红线：只记 username（查询键，非机密）、判别结论 reason、耗时
+    elapsed_ms；**绝不记口令、password_hash 或任何可用于推断口令的派生值**。
+    对外响应体与状态码完全不变（A-3）。
+
+    Args:
+        reason: 拒登原因枚举（LOGIN_REJECT_* 之一）。
+        username: 参与查询的用户名（已 strip）；仅用于定位账号，非机密。
+        elapsed_ms: 从进入 login() 到判定的耗时（毫秒），辅助区分量级。
+    """
+    logger.warning(
+        "登录被拒（reason=%s, username=%r, elapsed_ms=%.1f）",
+        reason,
+        username,
+        elapsed_ms,
+    )
+
+
+def _password_matches_with_whitespace_tolerance(password: str, password_hash: str) -> bool:
+    """口令比对（含前后空白容忍）：先原样比对，失败后再用 strip 后的口令比对一次。
+
+    为什么是「两阶段」而非「无条件 strip」：
+    * 无条件 strip 会改变「口令本身含合法空格」的历史语义
+      （test_auth.py::test_password_with_spaces 已锁定该语义），可能让已存口令失效；
+    * 两阶段先按字节原样比对（尊重历史语义），仅当原样失败时才用 strip 后的口令
+      再比对一次——既修掉「客户端 autofill/粘贴多送前后空白」的假性拒登，
+      又不破坏「口令确实含空格」的合法场景；
+    * 两次都失败才判定失败；绝不做大小写不敏感匹配（那会削弱安全性）。
+
+    Args:
+        password: 客户端提交的口令原值。
+        password_hash: 库中口令哈希。
+
+    Returns:
+        True —— 原样或 strip 后任一比对成功。
+    """
+    if verify_password(password, password_hash):
+        return True
+    stripped = password.strip()
+    if stripped != password and stripped:
+        return verify_password(stripped, password_hash)
+    return False
 
 
 def is_active_flag(value: Any) -> bool:
@@ -223,26 +282,50 @@ async def health_check():
 @router.post("/login")
 async def login(user_login: UserLogin):
     """用户登录"""
+    # L1-STRIP：从进入即计时，用于区分「查无此人(~2ms)」与「bcrypt 失败(~215ms)」量级。
+    _login_started = time.perf_counter()
+
+    def _elapsed_ms() -> float:
+        return (time.perf_counter() - _login_started) * 1000.0
+
     try:
+        # L1-STRIP 根因修复①：username 去前后空白。
+        # 客户端 autofill/粘贴常给用户名带入前后空格 ⇒ SQL 精确匹配查不到用户 ⇒
+        # 假性「用户名或密码错误」。用户名是查询键（非机密），strip 不改变语义。
+        # ⛔ 不做大小写归一（会削弱安全性）。
+        login_username = (user_login.username or "").strip()
+
         # 查找用户（支持用户名或邮箱登录）
         # AUTH-DEFECTS-01 / D-1：必须一并取出 is_active（原实现从不读取该列 ⇒ 禁用形同虚设）
         user_query = """
-            SELECT id, username, email, password_hash, is_admin, is_active, last_login 
-            FROM users 
+            SELECT id, username, email, password_hash, is_admin, is_active, last_login
+            FROM users
             WHERE username = ? OR email = ?
         """
-        user_result = db_manager.execute_query(user_query, [user_login.username, user_login.username])
-        
+        user_result = db_manager.execute_query(user_query, [login_username, login_username])
+
         # 验证用户存在
         if not user_result:
+            # 可观测性（L1-STRIP）：查无此人与密码比对失败对外同一句（A-3），
+            # 但日志必须可区分——否则 12-08 那类拒登事后无法定论。
+            _audit_login_rejection(
+                LOGIN_REJECT_USER_NOT_FOUND, login_username, _elapsed_ms()
+            )
             raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
-        
+
         user = user_result[0]
-        
+
         # 验证密码
-        if not verify_password(user_login.password, user["password_hash"]):
+        # L1-STRIP 根因修复②：两阶段口令比对（原样 → 失败再 strip 一次），
+        # 修掉客户端多送前后空白的假性拒登，同时保留「口令本身含合法空格」语义。
+        if not _password_matches_with_whitespace_tolerance(
+            user_login.password, user["password_hash"]
+        ):
+            _audit_login_rejection(
+                LOGIN_REJECT_PASSWORD_MISMATCH, login_username, _elapsed_ms()
+            )
             raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
-        
+
         # 验证账号启用态（AUTH-DEFECTS-01 / D-1）
         # 放在密码校验之后、last_login 更新之前：禁用账号不得留下登录副作用。
         # ⛔ 文案与「账号不存在 / 密码错误」完全一致，不泄露账号是否存在（A-3）。
@@ -254,10 +337,12 @@ async def login(user_login: UserLogin):
             # ⛔ 只记 username 与原始取值，绝不记口令或 password_hash。
             logger.warning(
                 "登录被拒：账号存在且口令正确，但 is_active 处于禁用态"
-                "（username=%s, is_active=%r, is_admin=%r）",
+                "（reason=%s, username=%r, is_active=%r, is_admin=%r, elapsed_ms=%.1f）",
+                LOGIN_REJECT_ACCOUNT_DISABLED,
                 user.get("username"),
                 raw_is_active,
                 user.get("is_admin"),
+                _elapsed_ms(),
             )
             raise HTTPException(status_code=401, detail=LOGIN_FAILED_DETAIL)
         
