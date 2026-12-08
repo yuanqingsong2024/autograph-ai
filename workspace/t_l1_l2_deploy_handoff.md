@@ -155,17 +155,39 @@ docker exec autograph-test-backend python -c "from backend.core.settings import 
 
 ---
 
-## 七、⛔ 遗留 / 待办
+## 七、密码重置全流程最终闭环（2026-12-08 16:21，Daniel 亲手完成）
 
-1. **用户需亲手做**：从自己邮箱点重置链接 → 设新密码（这一步按要求不由 QA 执行）。
-2. **需用户授权**：`develop` 领先 `origin/develop` **114+ 提交**，⛔ **未推送**（远端 `develop` = `52080cb5`）。
-3. **进行中**：卡 `t_155d994b`（backend，`start.sh` 改端口/库/可观测性）、卡 `t_ef0fb5e2`（qa，独立复验）。
-4. **不在本轮范围**：`t_03dd20b6`（DocuMind v7.1）仍为 `review`，与本轮无关。
-5. **⛔ 未证实项**：① 两阶段比对是否引入口令碰撞（`abc` 与 `abc ` 均被接受）—— 这是设计意图，但属口径变化，已交 QA 复核；② QQ SMTP 对公开收件箱可能被判可疑来源 —— 本轮实测**已成功投递并收到**，故此项不再是风险。
+⛔ **设新密码一步由 Daniel 亲手执行**（按任务要求不由 QA 代劳）；以下为编排方在其操作后取的**侧证**（⛔ 新密码明文不进任何文件/日志/聊天）。
+
+| 验证项 | 判据 | 实测 |
+|---|---|---|
+| 旧密码反向 | 旧口令必须 401（两个端点各 3 次） | 本地 `['401','401','401']` ✅ / 线上 `['401','401','401']` ✅ |
+| 新密码正向 | Daniel 自证可登录 | ✅（Daniel 确认） |
+| token 一次性 | 最新 token `used_at` 非空 | id=15 `consumed=t` ✅ |
+| 口令确已变更 | `updated_at` 推进且 ≠ `created_at` | `created_at=2026-11-29 03:39:30` → `updated_at=2026-12-08 08:21:04` ✅；哈希仍 `$2b$12$`/60 字符 |
+| 账号健康 | 不得被删/禁用 | id=34 `is_active=true` ✅ |
+| 另一红线账号 | `autograph-qa-20261125` 不得受影响 | id=9 存在、`is_active=true` ✅ |
+| L1 可观测性 | 拒登日志 reason 可区分 | 真实日志 `reason=password_mismatch, elapsed_ms=212.9~251.1`（bcrypt 分支量级）✅ |
+| ⛔ 日志不含口令 | 无口令/哈希形态 | `password_hash|\$2b\$|password=` 命中 **0** 行 ✅ |
+
+⛔ **邮件正文提取的两个坑（供后续复用）**：
+1. Mailinator 公开网页路径已改版 ⇒ 正确入口是 `/v4/public/inboxes.jsp?inbox=<name>`（旧的 `/inbox/...`、`/email/inboxes/...` 全部 404）；⛔ 但带 `?inbox=` 参数时页面仍可能显示 "Currently Empty"（JS 渲染滞后），**权威判据是 API**：`GET /api/v2/domains/public/inboxes/<name>`。
+2. 取正文必须用**精确的 message id**（`/api/v2/domains/public/inboxes/<name>/messages/<id>`）；列表接口返回的 `id` 需逐字复制，**拼接错一个数字会返回空对象 `{}`**。
+3. 库中只存 `token_hash`（sha256），**无明文 token** ⇒ 无法从库反推链接，必须从邮件正文取。
 
 ---
 
-## 八、可回滚点
+## 八、⛔ 遗留 / 待办
+
+1. ~~**用户需亲手做**：从自己邮箱点重置链接 → 设新密码~~ ⇒ ✅ **已由 Daniel 完成（16:21）**，见第七节。
+2. ✅ **已推送**：`develop` 已推送远端（`52080cb5..686cc42d`，fast-forward）；⛔ 推送前已做凭据泄漏扫描（连续 32+ hex / QQ 授权码形态 / password-secret-token 字面量赋值）全部 0 命中。
+3. **进行中**：卡 `t_155d994b`（backend，`start.sh` 改端口/库/可观测性）、卡 `t_ef0fb5e2`（qa，独立复验）。
+4. **不在本轮范围**：`t_03dd20b6`（DocuMind v7.1）仍为 `review`，与本轮无关。
+5. **⛔ 未证实项**：两阶段比对是否引入口令碰撞（`abc` 与 `abc ` 均被接受）—— 这是设计意图，但属口径变化，已交 QA 复核（卡内 A4 项）。
+
+---
+
+## 九、可回滚点
 
 | 项 | 回滚方式 |
 |---|---|
@@ -176,7 +198,7 @@ docker exec autograph-test-backend python -c "from backend.core.settings import 
 
 ---
 
-## 九、相关文件
+## 十、相关文件
 
 - 修复提交：`5bc3269b` · 合并提交：`44c85928`
 - `backend/routers/auth.py` · `backend/tests/unit/test_login_strip.py` · `backend/scripts/mutate_l1_strip_check.py`
