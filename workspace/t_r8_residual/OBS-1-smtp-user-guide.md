@@ -21,24 +21,28 @@
 
 ### ⚠️ 端口警告（这会直接决定你能不能成功）
 
-本项目的发信代码用的是 `smtplib.SMTP(...)` + `starttls()`，**即 STARTTLS 模式**：
+本项目的发信代码支持**两种**模式，由 `SMTP_USE_SSL` 开关选择（`backend/services/password_reset_mailer.py:81-94`）：
 
 ```python
-# backend/services/password_reset_mailer.py:82-87
-with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=30) as server:
-    if settings.smtp_use_tls:
-        server.starttls()
+# backend/services/password_reset_mailer.py:87-94
+if settings.smtp_use_ssl:
+    server_obj = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=30)
+else:
+    server_obj = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=30)
+    if not settings.smtp_use_ssl and settings.smtp_use_tls:
+        server_obj.starttls()
 ```
 
-| 端口 | 加密方式 | 本项目能不能用 |
-|---|---|---|
-| **587** | STARTTLS | ✅ **可以**，这是最标准的 |
-| **465** | 隐式 SSL（SMTP_SSL） | ⛔ **不行** —— 代码走 `SMTP()` 不是 `SMTP_SSL()`，465 会握手失败 |
-| 25 | 明文 | ✅ 能连，但不安全，且多数服务商已封 |
+| 端口 | 加密方式 | 需要设的开关 | 本项目能不能用 |
+|---|---|---|---|
+| **587** | STARTTLS | `SMTP_USE_SSL=false` + `SMTP_USE_TLS=true` | ✅ **可以**，这是最标准的 |
+| **465** | 隐式 SSL（SMTP_SSL） | `SMTP_USE_SSL=true`（`SMTP_USE_TLS` 会被忽略，不报错） | ✅ **可以**（2026-12-06 起支持，见提交 `15ad7f8c`） |
+| 25 | 明文 | `SMTP_USE_SSL=false` + `SMTP_USE_TLS=false` | ⚠️ 能连，但不安全，且多数服务商已封 |
 
-**⇒ 如果你的服务商只给 465（QQ/163 默认就是 465），有两个选择：**
-- **A（推荐，零改代码）**：用服务商的 **SMTP 服务地址 + 587 端口**。QQ 邮箱有 `smtp.qq.com`（465 和 587 都支持），163 有 `smtp.163.com`（465/994/25…，587 需要确认）；**先试 587，不行再改代码**。
-- **B（需要改代码）**：我给你加一个 `SMTP_USE_SSL` 开关，支持 465。这是一次小改动 + 一次重新部署，约 15 分钟，我可以直接做。
+**⇒ 怎么选：**
+- **默认先用 587**（`SMTP_USE_SSL=false` + `SMTP_USE_TLS=true`）：QQ 邮箱 `smtp.qq.com`、163 邮箱 `smtp.163.com` 都支持 587，无需改代码。
+- **服务商只给 465**（QQ/163 的默认端口就是 465）：把 `SMTP_USE_SSL=true` 写进 `.env.test` 即可，**不需要再改代码**。
+- ⛔ 465 路径下**绝不能**再调 `starttls()`（对 `SMTP_SSL` 调 `starttls` 会报错）——代码已按开关分支处理，你只要选对开关即可。
 
 ---
 
@@ -78,7 +82,7 @@ nano deploy/docker/.env.test
 ```bash
 # ===== 密码重置邮件（OBS-1）· 2026-12-06 用户配置 =====
 # ⛔ 本段含真实授权码，禁止入库、禁止发到聊天里
-# 提醒：发信代码走 STARTTLS ⇒ 优先用 587 端口；465（隐式 SSL）当前代码不支持
+# 提醒：587 走 STARTTLS（需 SMTP_USE_TLS=true）；465 走隐式 SSL（需 SMTP_USE_SSL=true）
 SMTP_HOST=smtp.qq.com
 SMTP_PORT=587
 SMTP_USERNAME=你的QQ邮箱@qq.com
@@ -171,7 +175,7 @@ s.quit(); print('✅ SMTP 全部就绪')
 "
 ```
 - **全绿** ⇒ 直接跳第 6 步
-- **`STARTTLS 失败`** ⇒ 大概率端口用错了（465 隐式 SSL）⇒ 告诉我，我给你加 `SMTP_USE_SSL` 开关
+- **`STARTTLS 失败`** ⇒ 端口与加密模式不匹配：587 应配 `SMTP_USE_TLS=true`；若你用的是 465，则应改配 `SMTP_USE_SSL=true`（代码已支持，2026-12-06 起）
 - **`认证失败`** ⇒ 授权码错了 / 不是授权码而是登录密码
 
 ---
