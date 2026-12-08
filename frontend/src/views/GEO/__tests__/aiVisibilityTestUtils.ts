@@ -130,14 +130,16 @@ export const elSelectStub = {
   template: "<div class='el-select'><slot /></div>",
 };
 
-/** el-option：渲染 label */
+/** el-option：渲染 label + disabled（问题集下拉用 disabled 区分可选项） */
 export const elOptionStub = {
   name: "ElOption",
   props: {
     label: { type: String, default: "" },
     value: { type: [String, Number], default: "" },
+    disabled: { type: Boolean, default: false },
   },
-  template: "<div class='el-option'>{{ label }}</div>",
+  template:
+    "<div class='el-option' :data-disabled='String(disabled)'>{{ label }}</div>",
 };
 
 /** el-checkbox：渲染 slot + checked */

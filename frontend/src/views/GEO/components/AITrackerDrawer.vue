@@ -126,8 +126,19 @@
                 :key="q.id"
                 :label="q.label"
                 :value="q.id"
+                :disabled="q.disabled"
+                :title="q.disabled ? '未冻结，需先冻结问题集' : ''"
+                :data-testid="`question-set-option-${q.id}`"
+                :data-frozen="String(!q.disabled)"
               />
             </el-select>
+            <div
+              v-if="!isEdit && unfrozenQuestionSetPresent && frozenQuestionSetExists"
+              class="ai-tracker-drawer__asset-hint"
+              data-testid="question-set-unfrozen-disabled"
+            >
+              <span>未冻结的问题集需先冻结后才能用于创建追踪器，请先完成问题集冻结。</span>
+            </div>
             <div
               v-if="!isEdit && questionSetMissing"
               class="ai-tracker-drawer__asset-missing"
@@ -373,6 +384,31 @@ const rules: FormRules = {
   ],
   question_set_id: [
     { required: true, message: "请选择问题集", trigger: "change" },
+    {
+      validator: (
+        _rule: unknown,
+        value: number | null,
+        callback: (error?: Error) => void,
+      ): void => {
+        if (value === null || value === undefined) {
+          callback(new Error("请选择问题集"));
+          return;
+        }
+        // ⛔ 编辑态不在此卡范围：保持原有提交流程（详情回显 id 可能不在当前列表）
+        if (isEdit.value) {
+          callback();
+          return;
+        }
+        // 新建态：所选问题集若在当前列表中且未冻结 → 拦截（与下拉置灰口径一致）
+        const target = props.questionSets.find((q) => q.id === value);
+        if (target && !target.frozen) {
+          callback(new Error("该问题集未冻结，请先冻结后再选择"));
+          return;
+        }
+        callback();
+      },
+      trigger: "change",
+    },
   ],
 };
 
@@ -433,15 +469,31 @@ const campaignOptions = computed(() => props.campaigns);
 const brandOptions = computed(() =>
   props.brands.filter((b) => b.campaignId === form.campaign_id),
 );
+/**
+ * 问题集下拉选项（仅新建态生效）：
+ * - 已冻结项 → 可选，label 带「（已冻结）」标注；
+ * - 未冻结项 → 保留展示但 disabled 置灰，label 带「（未冻结）」并追加「需先冻结」原因，
+ *   避免用户误选未冻结集（后端会在保存时以 409 拒绝），同时保留 R5-1 的
+ *   「均未冻结」缺失提示判据（frozenQuestionSetExists 用的是原始 props，不受影响）。
+ * Why：相比直接过滤（方案 A），置灰 + 原因文案能让用户看到「集存在但暂不可用」，
+ * 不会误以为 Campaign 下没有任何问题集；编辑态整个下拉由 :disabled="isEdit" 禁用，行为不变。
+ */
 const questionSetOptions = computed(() =>
   props.questionSets.map((q) => ({
     id: q.id,
-    label: q.frozen ? `${q.label}（已冻结）` : `${q.label}（未冻结）`,
+    label: q.frozen
+      ? `${q.label}（已冻结）`
+      : `${q.label}（未冻结）· 需先冻结`,
+    disabled: !q.frozen,
   })),
 );
 /** 下拉里是否存在「已冻结」的问题集（判缺失的核心判据，非条数） */
 const frozenQuestionSetExists = computed(() =>
   props.questionSets.some((q) => q.frozen),
+);
+/** 下拉里是否存在「未冻结」的问题集（用于提示灰选项原因） */
+const unfrozenQuestionSetPresent = computed(() =>
+  props.questionSets.some((q) => !q.frozen),
 );
 /**
  * 是否应提示「问题集缺失」。

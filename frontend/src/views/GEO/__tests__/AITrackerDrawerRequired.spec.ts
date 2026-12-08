@@ -15,6 +15,8 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+import { h, defineComponent, provide } from "vue";
+import { selectKey } from "element-plus/es/components/select/src/token.mjs";
 import AITrackerDrawer from "../components/AITrackerDrawer.vue";
 import { pageStubs } from "./aiVisibilityTestUtils";
 
@@ -121,6 +123,178 @@ describe("AITrackerDrawer 必填项判定与提交链路", () => {
     expect(html).toContain("R5测试Campaign"); // campaignOptions 渲染 campaign 名
     expect(html).toContain("R5品牌A"); // brandOptions 渲染品牌名
     expect(html).toContain("R5测试问题集"); // questionSetOptions 渲染问题集名
+  });
+});
+
+/**
+ * N7-FE · 问题集下拉只允许选已冻结集（未冻结置灰 + 原因文案）
+ *
+ * Why：上游复验发现「新建追踪器」下拉里未冻结集同样可选，选中后无任何阻止，
+ * 后端才以 409 拒绝 —— 体验差。改为未冻结项 :disabled 置灰并在 label 写明
+ * 「需先冻结」原因（方案 B），已冻结项仍正常可选；编辑态整体禁用不变。
+ */
+/**
+ * 真实 el-option 渲染宿主（仅供 N7-FE 渲染级断言用）。
+ *
+ * Why：真实 el-option 必须被 el-select 的 provide(selectKey) 上下文包住才能渲染
+ * `<li class="el-select-dropdown__item">`，否则会抛「usage: <el-select><el-option/>」。
+ * 但完整 el-select 状态机在 jsdom 里 dropdown 展开依赖 ResizeObserver/teleport，
+ * optionsArray 始终为空、li 不出现。这里用最小宿主 provide 真实 selectKey，
+ * 让真实 el-option 渲染出 li —— 从而把 :disabled 绑定断言到渲染层
+ * （is-disabled 类 + aria-disabled 属性），堵住「只删 DOM 绑定仍全绿」的假绿。
+ * 参考 element-plus select2.mjs（persistent 默认 true）/ option2.mjs（containerKls + aria-disabled）。
+ */
+const realOptionSelectHost = defineComponent({
+  name: "RealOptionSelectHost",
+  setup(_, { slots }) {
+    // 内部状态形状非 element-plus 公开类型（部分字段未在 SelectStates 里）⇒ 用 cast
+    provide(selectKey, {
+      props: {
+        modelValue: 1,
+        multiple: false,
+        multipleLimit: 0,
+        valueKey: undefined,
+        remote: false,
+        filterable: false,
+      },
+      states: {
+        visible: true,
+        optionsArray: [],
+        hoveringIndex: -1,
+        cachedOptions: new Map(),
+        selected: [],
+        optionsCount: 0,
+        hoverIndex: -1,
+      },
+      setSelected: () => {},
+      handleOptionSelect: () => {},
+      handleOptionDestroy: () => {},
+      onOptionCreate: () => {},
+      // option2.mjs onBeforeUnmount 调 select.onOptionDestroy(key, vm)
+      onOptionDestroy: () => {},
+    } as never);
+    return () => h("div", { class: "question-set-select-host" }, slots.default?.());
+  },
+});
+
+describe("N7-FE 问题集下拉只允许选已冻结集", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setActivePinia(createPinia());
+  });
+
+  // ⚠️ el-select 用 realOptionSelectHost、el-option 不 stub（渲染真实 el-option）：
+  // 只有真实 el-option 才会把 :disabled 绑定渲染成 li 的 `is-disabled` 类 +
+  // `aria-disabled` 属性。此前用 elSelectStub/elOptionStub（不渲染状态）时，
+  // 删掉模板里的 :disabled 绑定用例仍全绿 —— 渲染层假绿，见复审 Round 1。
+  const mountWithMixedSets = () => {
+    const { "el-select": _s, "el-option": _o, ...restStubs } = pageStubs;
+    return mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [
+          { id: 2, label: "QA复验-问题集2", frozen: false },
+          { id: 1, label: "QA复验-问题集", frozen: true },
+        ],
+      },
+      global: {
+        plugins: [createPinia()],
+        stubs: { ...restStubs, "el-select": realOptionSelectHost },
+      },
+    });
+  };
+
+  it("已冻结项可选中、未冻结项置灰不可选（disabled 选项不进入可选集）", async () => {
+    const wrapper = mountWithMixedSets();
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    // 未冻结项保留展示但标注「需先冻结」原因
+    expect(html).toContain("QA复验-问题集2（未冻结）");
+    expect(html).toContain("需先冻结");
+    // 已冻结项标注不变
+    expect(html).toContain("QA复验-问题集（已冻结）");
+
+    // 选中「未冻结」集 id=2：表单必须拒收（disabled 选项不可选）
+    const vm = wrapper.vm as unknown as {
+      form: Record<string, unknown>;
+      questionSetOptions: Array<{ id: number; disabled: boolean }>;
+      rules: Record<
+        string,
+        Array<{ validator?: (r: unknown, v: number | null, cb: (e?: Error) => void) => void }>
+      >;
+    };
+    const submit = (wrapper.vm as unknown as { submit: () => Promise<void> }).submit;
+    const unfrozen = vm.questionSetOptions.find((q) => q.id === 2);
+    const frozen = vm.questionSetOptions.find((q) => q.id === 1);
+    expect(unfrozen?.disabled).toBe(true);
+    expect(frozen?.disabled).toBe(false);
+
+    // 【渲染级断言 · 单层变异护栏】真实 el-option 必须把 :disabled 绑定渲染出来：
+    // 未冻结项 li 带 `is-disabled` 类 + aria-disabled="true"（Element Plus option2.mjs:
+    // ns.is("disabled", isDisabled) + "aria-disabled": isDisabled），
+    // 已冻结项 li 两者都不带。只删模板 :disabled 绑定 ⇒ 此处必须变红。
+    // 注意：campaign / brand 下拉各自也渲染真实 el-option（stub 不覆盖 el-option），
+    // 故不能用 li 计数定位；改用「禁用 li 的渲染文本」精确断言问题集两项。
+    const disabledItems = wrapper.findAll(
+      "li.el-select-dropdown__item[aria-disabled='true']",
+    );
+    expect(disabledItems.length).toBe(1);
+    expect(disabledItems[0].text()).toContain("QA复验-问题集2（未冻结）");
+    // 已冻结项不带 is-disabled / aria-disabled
+    const enabledItems = wrapper.findAll(
+      "li.el-select-dropdown__item:not(.is-disabled)",
+    );
+    expect(
+      enabledItems.some((li) => li.text().includes("QA复验-问题集（已冻结）")),
+    ).toBe(true);
+
+    // 选中未冻结 id=2：校验规则必须拦截（不产生 createTracker 请求）
+    const validator = vm.rules.question_set_id.find((r) => r.validator)?.validator;
+    expect(validator).toBeDefined();
+    vm.form.name = "R5校验追踪器";
+    vm.form.campaign_id = 1;
+    vm.form.question_set_id = 2;
+    let unfrozenError: Error | undefined;
+    validator?.({}, 2, (e?: Error) => {
+      unfrozenError = e;
+    });
+    expect(unfrozenError).toBeInstanceOf(Error);
+
+    // 选中已冻结 id=1：校验放行，提交成功
+    vm.form.question_set_id = 1;
+    let frozenError: Error | undefined;
+    validator?.({}, 1, (e?: Error) => {
+      frozenError = e;
+    });
+    expect(frozenError).toBeUndefined();
+    await submit();
+    await flushPromises();
+    expect(createTracker).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(createTracker).mock.calls[0][0].question_set_id,
+    ).toBe(1);
+  });
+
+  it("变异护栏：仅未冻结集时仍显示「均未冻结」提示（不得回退 R5-1）", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [{ id: 1, label: "草稿集", frozen: false }],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    expect(html).toContain("question-set-none-frozen");
+    expect(html).toContain("均未冻结");
   });
 });
 
@@ -250,5 +424,78 @@ describe("R5-1 问题集缺失提示动态判定", () => {
     expect(html).not.toContain("暂无问题集");
     // 下拉仍回显已冻结项，与提示口径一致
     expect(html).toContain("QA复验-问题集（已冻结）");
+  });
+});
+
+describe("N7 未冻结问题集置灰不可选", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setActivePinia(createPinia());
+  });
+
+  it("未冻结集渲染为 disabled=true，已冻结集渲染为 disabled=false", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [
+          { id: 10, label: "QA复验-问题集", frozen: true },
+          { id: 20, label: "QA复验-问题集2", frozen: false },
+        ],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    await flushPromises();
+    const html = wrapper.html();
+    // 抽取每个 el-option 完整标签（属性顺序不定，按 testid 定位其所在标签）
+    const optionTags = (html.match(/<div[^>]*class="el-option"[^>]*>[^<]*<\/div>/g) ?? []);
+    const byId = (id: number) =>
+      optionTags.find((tag) => tag.includes(`question-set-option-${id}`));
+    const unfrozen = byId(20);
+    const frozen = byId(10);
+    expect(unfrozen).toBeDefined();
+    expect(unfrozen).toContain('data-disabled="true"');
+    expect(frozen).toBeDefined();
+    expect(frozen).toContain('data-disabled="false"');
+  });
+
+  it("存在未冻结集 + 已冻结集时显示「需先冻结」原因提示", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [
+          { id: 10, label: "QA复验-问题集", frozen: true },
+          { id: 20, label: "QA复验-问题集2", frozen: false },
+        ],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    await flushPromises();
+    const html = wrapper.html();
+    expect(html).toContain("question-set-unfrozen-disabled");
+    expect(html).toContain("未冻结的问题集需先冻结后才能用于创建追踪器");
+  });
+
+  it("只有已冻结集时不出现「需先冻结」原因提示（避免噪声）", async () => {
+    const wrapper = mount(AITrackerDrawer, {
+      props: {
+        open: true,
+        detail: null,
+        campaigns: campaign,
+        brands,
+        questionSets: [{ id: 10, label: "QA复验-问题集", frozen: true }],
+      },
+      global: { plugins: [createPinia()], stubs: { ...pageStubs } },
+    });
+    await flushPromises();
+    const html = wrapper.html();
+    expect(html).not.toContain("question-set-unfrozen-disabled");
+    expect(html).not.toContain("未冻结的问题集需先冻结后才能用于创建追踪器");
   });
 });
