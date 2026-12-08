@@ -125,7 +125,7 @@
               </div>
             </div>
             <div class="status-detail">
-              对象存储: {{ serviceText(systemHealth.minio) }}
+              对象存储: {{ serviceText(systemHealth.minio) }}{{ minioOptionalSuffix }}
             </div>
           </div>
 
@@ -276,6 +276,21 @@ const serviceText = (status) => healthText(status);
 
 /** 单个服务状态 → 样式类：与顶部卡片同源（healthStatus.healthClass，别名 healthClassOf） */
 const serviceClass = (status) => healthClassOf(status);
+
+/**
+ * 对象存储「可选」消歧后缀（OBS-3 · PM 裁决候选 2）。
+ *
+ * Why：对象存储是可选组件，`MINIO_ENABLED=false` 时「未启用」属预期而非故障，
+ * 但单看「未启用」用户不知道该组件是否必需，易把总体「正常」误读为「每项都已启用」。
+ * 仅在**关闭态**（disabled）于明细追加「（可选）」解释其可选性：
+ * - 状态词本身仍从 healthStatus.healthText 取（顶底同源，不另造第二套映射）；
+ * - 已启用/异常/未知态不加后缀（不稀释真实故障与正常读数）；
+ * - 总体结论（顶部徽章 / 底部服务状态行）不加任何后缀（PM 裁决「保持不变」）；
+ * - 不改探针、不改 deriveOverallStatus 聚合规则、不改上传代码。
+ */
+const minioOptionalSuffix = computed(() =>
+  props.systemHealth?.minio === "disabled" ? "（可选）" : "",
+);
 
 /** 带单位的数值：接口缺失时显示「—」（不再伪造 45ms 之类的示例值） */
 const unitValue = (value, unit) =>
