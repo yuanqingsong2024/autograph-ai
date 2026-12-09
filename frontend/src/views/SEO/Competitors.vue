@@ -18,14 +18,20 @@
           <template #header>
             <div class="card-header">
               <span>竞争对手</span>
-              <el-button type="primary" @click="showAddDialog = true">
+              <el-button type="primary" @click="openAddDialog">
                 <el-icon><Plus /></el-icon>
                 添加竞品
               </el-button>
             </div>
           </template>
-          
-          <el-table :data="competitors" v-loading="loading" stripe>
+
+          <!-- B-G7：空表用中文说明文案；不再出现英文 No Data -->
+          <el-table
+            :data="competitors"
+            v-loading="loading"
+            stripe
+            :empty-text="loading ? '加载中…' : '暂无竞品，点击右上角「添加竞品」开始追踪'"
+          >
             <el-table-column prop="name" label="竞品名称" min-width="150">
               <template #default="{ row }">
                 <div class="competitor-name">
@@ -67,37 +73,47 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <!-- B-G7：空状态下给引导说明，覆盖 headerStats 的 0/0/0.0 -->
+          <div v-if="!loading && competitors.length === 0" class="empty-guidance">
+            <el-icon><InfoFilled /></el-icon>
+            <span>
+              当前竞品总数 {{ competitors.length }}。添加竞品后系统会自动抓取域名权重、外链数据，并在「本周分析」中显示统计。
+            </span>
+          </div>
         </el-card>
 
         <!-- 添加竞品弹窗 -->
         <el-dialog v-model="showAddDialog" title="添加竞品" width="500px">
           <el-form :model="addForm" label-position="top">
-            <el-form-item label="竞品名称" required>
-              <el-input v-model="addForm.name" placeholder="如：竞品A" />
+            <el-form-item label="竞品名称" required :error="addErrors.name">
+              <el-input v-model="addForm.name" placeholder="如：竞品A" @blur="validateAddForm" />
             </el-form-item>
-            <el-form-item label="网站 URL" required>
-              <el-input v-model="addForm.url" placeholder="https://example.com" />
+            <el-form-item label="网站 URL" required :error="addErrors.url">
+              <el-input v-model="addForm.url" placeholder="https://example.com" @blur="validateAddForm" />
             </el-form-item>
           </el-form>
           <template #footer>
             <el-button @click="showAddDialog = false">取消</el-button>
-            <el-button type="primary" @click="handleAdd">添加</el-button>
+            <el-button type="primary" :loading="adding" @click="handleAdd">添加</el-button>
           </template>
         </el-dialog>
       </div>
     </div>
-  
+
     </div>
 </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { User, Plus, Link } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { User, Plus, Link, InfoFilled } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoCompetitors } from '@/api/modules/seo'
 
 const loading = ref(false)
+const adding = ref(false)
 const showAddDialog = ref(false)
 const competitors = ref<any[]>([])
 
@@ -105,6 +121,9 @@ const addForm = reactive({
   name: '',
   url: ''
 })
+
+// B-G4：可用按钮提交失败必须给可读原因，不再静默
+const addErrors = reactive({ name: '', url: '' })
 
 const headerStats = computed(() => [
   { value: competitors.value.length, label: '竞品数', type: 'primary' }
@@ -116,51 +135,99 @@ function formatNumber(num: number): string {
   return String(num)
 }
 
+function openAddDialog() {
+  addErrors.name = ''
+  addErrors.url = ''
+  showAddDialog.value = true
+}
+
+function validateAddForm(): boolean {
+  addErrors.name = addForm.name.trim() ? '' : '请填写竞品名称'
+  if (!addForm.url.trim()) {
+    addErrors.url = '请填写竞品网址'
+  } else {
+    try {
+      const parsed = new URL(addForm.url.trim())
+      addErrors.url = ['http:', 'https:'].includes(parsed.protocol)
+        ? ''
+        : '网址需以 http:// 或 https:// 开头'
+    } catch {
+      addErrors.url = '网址格式不正确'
+    }
+  }
+  return !addErrors.name && !addErrors.url
+}
+
 async function loadCompetitors() {
   loading.value = true
   try {
     const res = await seoCompetitors.list()
-    if (res.code === 200) {
+    if (res?.success || res?.code === 200) {
       competitors.value = res.data?.competitors || []
+    } else {
+      ElMessage.error(res?.message || '加载竞品列表失败')
     }
-  } catch (error) {
-    console.error('加载竞品失败:', error)
+  } catch (error: any) {
+    ElMessage.error(error?.message || '加载竞品列表失败，请稍后重试')
   } finally {
     loading.value = false
   }
 }
 
 async function handleAdd() {
-  if (!addForm.name || !addForm.url) return
+  if (!validateAddForm()) return
+  adding.value = true
   try {
-    await seoCompetitors.add(addForm.name, addForm.url)
+    await seoCompetitors.add(addForm.name.trim(), addForm.url.trim())
+    ElMessage.success('竞品已添加')
     showAddDialog.value = false
     addForm.name = ''
     addForm.url = ''
-    loadCompetitors()
-  } catch (error) {
-    console.error('添加失败:', error)
+    await loadCompetitors()
+  } catch (error: any) {
+    // B-G4：提交失败必须给可读原因，不再静默
+    const raw = error?.response?.data ?? error?.data ?? error
+    const detail =
+      typeof raw === 'string'
+        ? raw
+        : raw?.message || raw?.detail || error?.message || ''
+    ElMessage.error(detail ? `添加竞品失败：${detail}` : '添加竞品失败，请稍后重试')
+  } finally {
+    adding.value = false
   }
 }
 
 async function analyzeCompetitor(row: any) {
   try {
     await seoCompetitors.analyze(row.id)
-    loadCompetitors()
-  } catch (error) {
-    console.error('分析失败:', error)
+    ElMessage.success(`已开始分析「${row.name}」`)
+    await loadCompetitors()
+  } catch (error: any) {
+    const raw = error?.response?.data ?? error?.data ?? error
+    const detail =
+      typeof raw === 'string'
+        ? raw
+        : raw?.message || raw?.detail || error?.message || ''
+    ElMessage.error(detail ? `分析失败：${detail}` : '分析失败，请稍后重试')
   }
 }
 
-async function compareWith(row: any) {
+function compareWith(row: any) {
+  ElMessage.info(`「${row.name}」的对比功能即将上线`)
 }
 
 async function deleteCompetitor(row: any) {
   try {
     await seoCompetitors.delete(row.id)
-    loadCompetitors()
-  } catch (error) {
-    console.error('删除失败:', error)
+    ElMessage.success('竞品已删除')
+    await loadCompetitors()
+  } catch (error: any) {
+    const raw = error?.response?.data ?? error?.data ?? error
+    const detail =
+      typeof raw === 'string'
+        ? raw
+        : raw?.message || raw?.detail || error?.message || ''
+    ElMessage.error(detail ? `删除失败：${detail}` : '删除失败，请稍后重试')
   }
 }
 
@@ -216,5 +283,23 @@ onMounted(() => {
   font-size: 12px;
   color: var(--el-text-color-secondary);
   margin-top: 4px;
+}
+
+/* B-G7 / B-M2：空状态引导文案，替代「下半屏大面积空白」 */
+.empty-guidance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: var(--el-fill-color-light);
+  border-radius: var(--radius-sm, 8px);
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+
+  .el-icon {
+    color: var(--el-color-primary);
+    flex-shrink: 0;
+  }
 }
 </style>

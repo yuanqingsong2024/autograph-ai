@@ -51,7 +51,8 @@
             <template #header>
               <div class="card-header">
                 <span>Brief 列表</span>
-                <el-button type="primary" @click="goToKeywords">
+                <!-- B-S6：「新建 Brief」打开本页抽屉式新建表单，不再跳到 /seo/keywords -->
+                <el-button type="primary" @click="openEditor()">
                   <el-icon><Plus /></el-icon>
                   新建 Brief
                 </el-button>
@@ -64,9 +65,9 @@
             </div>
 
             <!-- 空状态 -->
-            <el-empty v-else-if="!briefs.length" description="还没有 Brief，去问题地图挑选问题创建">
-              <el-button type="primary" @click="goToKeywords">
-                去问题地图
+            <el-empty v-else-if="!briefs.length" description="还没有 Brief，点击「新建 Brief」开始">
+              <el-button type="primary" @click="openEditor()">
+                新建第一个 Brief
               </el-button>
             </el-empty>
 
@@ -189,7 +190,7 @@ async function loadBriefs() {
   }
 }
 
-// 跳转到问题地图
+// B-S6：「去问题地图」保留跳转语义，由 Keywords 页签 ?tab=questions 真正选中「GEO 问题地图」
 function goToKeywords() {
   router.push('/seo/keywords?tab=questions')
 }

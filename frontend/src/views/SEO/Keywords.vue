@@ -250,7 +250,7 @@
               <template #header>
                 <div class="card-header">
                   <span>AI 会问的问题</span>
-                  <span class="card-tip">从种子关键词扩展的 informational 问题，可用于 GEO 内容规划</span>
+                  <span class="card-tip">从种子关键词扩展的信息型问题，可用于 GEO 内容规划</span>
                 </div>
               </template>
 
@@ -356,7 +356,7 @@
                       <div class="question-content">
                         <div class="question-text">{{ q.text }}</div>
                         <div class="question-meta">
-                          <el-tag size="small" effect="plain">{{ q.intent }}</el-tag>
+                          <el-tag size="small" effect="plain">{{ getIntentLabel(q.intent) }}</el-tag>
                           <el-tag v-if="q.priority" size="small" type="warning">高频</el-tag>
                         </div>
                       </div>
@@ -436,16 +436,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { Key, Search, Refresh, InfoFilled, EditPen, Document, Plus, ArrowRight } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoKeywords } from '@/api/modules/seo'
 import { geoBriefs } from '@/api/modules/geoBriefs'
 import { ElMessage } from 'element-plus'
 import { showFriendlyError } from '@/utils/error-handler'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 
 const router = useRouter()
+const route = useRoute()
 
 const seedKeyword = ref('')
 const discovering = ref(false)
@@ -457,7 +458,17 @@ const refreshingTracked = ref(false)
 const pendingRemove = ref<{ id: number; keyword: string; timeout: ReturnType<typeof setTimeout> } | null>(null)
 
 // 问题地图相关
-const activeView = ref('keywords')
+// B-S6 / B-G5：从 ?tab=questions 进入时默认选中「GEO 问题地图」页签；
+// el-tabs 在 keep-alive 下保留 v-model 状态，页签切换不会再丢种子词。
+// 同时监听路由变化，让 keep-alive 下二次进入也能响应 ?tab=questions。
+const activeView = ref(route.query.tab === 'questions' ? 'questions' : 'keywords')
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'questions') activeView.value = 'questions'
+    else if (tab === 'keywords') activeView.value = 'keywords'
+  },
+)
 const questionSeed = ref('')
 const discoveringQuestions = ref(false)
 const questionList = ref<any[]>([])
@@ -577,13 +588,13 @@ async function discoverKeywords() {
   discovering.value = true
   try {
     const res = await seoKeywords.discover(seedKeyword.value)
-    if (res.code === 200) {
+    if (res?.success || res?.code === 200) {
       discoveredKeywords.value = res.data?.keywords || []
       if (!discoveredKeywords.value.length) {
         discoverError.value = '未找到相关关键词，请尝试其他种子词'
       }
     } else {
-      discoverError.value = res.message || '发现关键词失败'
+      discoverError.value = res?.message || '发现关键词失败'
     }
   } catch (error: any) {
     discoverError.value = error?.message || '网络错误，请检查连接后重试'
@@ -941,7 +952,7 @@ function formatDate(dateStr: string): string {
 async function loadTrackedKeywords() {
   try {
     const res = await seoKeywords.getTracked()
-    if (res.code === 200) {
+    if (res?.success || res?.code === 200) {
       trackedKeywords.value = res.data?.keywords || []
     }
   } catch (error) {

@@ -73,7 +73,7 @@ const router = useRouter();
 // 缓存的视图组件
 const cachedViews = computed(() => {
   // 这里可以根据需要配置需要缓存的页面
-  return ["Dashboard", "DataCollection", "AiGeneration", "SeoOptimize"];
+  return ["Dashboard", "DataCollection", "AiGeneration", "SeoOptimize", "SeoKeywords", "SeoAnalyze"];
 });
 
 // 处理窗口大小变化

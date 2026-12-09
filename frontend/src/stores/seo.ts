@@ -198,7 +198,13 @@ export const useSeoStore = defineStore("seo", () => {
       // 403 配额不足：axios 抛出的 error 带 response.status
       if (status === 403) {
         log.error("[SeoStore] 优化失败: 配额不足");
-        ElMessage.warning("SEO 优化配额不足，请升级套餐或等待配额重置");
+        // B-M3：失败 Toast 下移 80px，避开右侧「配额使用情况」卡片
+        ElMessage({
+          type: "warning",
+          message: "SEO 优化配额不足，请升级套餐或等待配额重置",
+          offset: 80,
+          grouping: true,
+        });
         fetchQuota();
       } else {
         const message = extractErrorMessage(err, "内容优化失败");

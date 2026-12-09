@@ -30,6 +30,7 @@
                   v-model="analyzeForm.url"
                   placeholder="https://example.com/page"
                   clearable
+                  class="tech-url-input"
                 >
                   <template #prefix>
                     <el-icon><Link /></el-icon>
@@ -209,14 +210,23 @@
                   <div class="score-item">
                     <span class="score-label">移动端适配</span>
                     <el-progress :percentage="analyzeResult.mobile_friendly?.viewport_found ? 100 : 0" :show-text="false" />
+                    <!-- B-G3：色条旁补数字分值，避免「只有色条无数字」 -->
+                    <span class="score-number">{{ analyzeResult.mobile_friendly?.viewport_found ? 100 : 0 }} 分</span>
                   </div>
                   <div class="score-item">
                     <span class="score-label">OG 标签覆盖</span>
                     <el-progress :percentage="Math.round(analyzeResult.open_graph?.coverage || 0)" :show-text="false" />
+                    <span class="score-number">{{ Math.round(analyzeResult.open_graph?.coverage || 0) }} 分</span>
                   </div>
                   <div class="score-item">
                     <span class="score-label">结构化数据</span>
                     <el-progress :percentage="analyzeResult.structured_data?.found ? 100 : 0" :show-text="false" />
+                    <span class="score-number">{{ analyzeResult.structured_data?.found ? 100 : 0 }} 分</span>
+                  </div>
+                  <div class="score-item" v-if="pageSpeedScore !== null">
+                    <span class="score-label">页面加载速度</span>
+                    <el-progress :percentage="pageSpeedScore" :show-text="false" />
+                    <span class="score-number">{{ pageSpeedScore }} 分</span>
                   </div>
                 </div>
               </div>
@@ -424,6 +434,15 @@ const analyzeLoading = ref(false)
 const batchLoading = ref(false)
 const analyzeResult = ref<TechnicalSEOResult | null>(null)
 const batchResults = ref<any[]>([])
+
+// B-G3：页面加载速度评分（来自后端 page_speed_hints.score），
+// 同时用它约束文案结论，避免「色条近满格却提示加载慢」的矛盾。
+const pageSpeedScore = computed<number | null>(() => {
+  if (!analyzeResult.value?.page_speed_hints) return null
+  const raw = analyzeResult.value.page_speed_hints.score
+  if (typeof raw !== 'number') return null
+  return Math.max(0, Math.min(100, Math.round(raw)))
+})
 
 // 表单
 const analyzeForm = reactive({
@@ -835,14 +854,32 @@ const formatIssueType = (type: string) => {
   width: 100px;
   color: #606266;
   font-size: 14px;
+  flex-shrink: 0;
 }
 
 .score-item :deep(.el-progress) {
   flex: 1;
 }
 
+/* B-G3：色条旁的数字分值，固定宽度避免被进度条挤掉 */
+.score-item .score-number {
+  width: 52px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  flex-shrink: 0;
+}
+
 .issues-section {
   margin-bottom: 24px;
+}
+
+/* B-G8：占位示例网址浅色 placeholder，与真实值区分 */
+.tech-url-input :deep(input::placeholder),
+.tech-url-input :deep(input::-webkit-input-placeholder) {
+  color: var(--el-text-color-placeholder, #a8abb2);
+  opacity: 1;
 }
 
 .section-title {
