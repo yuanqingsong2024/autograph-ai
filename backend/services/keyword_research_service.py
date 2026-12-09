@@ -86,12 +86,10 @@ class KeywordResearchService:
 
         # 使用多种策略扩展关键词
         tasks = [
+            self._expand_from_related_search(seed_keyword, language),
             self._expand_from_semantic(seed_keyword, language),
             self._expand_long_tail(seed_keyword, language),
         ]
-        if self.allow_related_search:
-            # 仅在允许联网时追加外部相关搜索（会显著增加响应时间）
-            tasks.insert(0, self._expand_from_related_search(seed_keyword, language))
 
         all_keywords = set()
         category_keywords = {
@@ -167,8 +165,15 @@ class KeywordResearchService:
         keyword: str,
         language: str
     ) -> Dict[str, Any]:
-        """从相关搜索扩展关键词"""
+        """从相关搜索扩展关键词。
+
+        allow_related_search=False 时直接返回空结果，不产生任何外部网络请求
+        （离线/CI 环境，或用户显式关闭）。上层意图分布等聚合逻辑不受影响。
+        """
         keywords = []
+
+        if not self.allow_related_search:
+            return {"keywords": []}
 
         try:
             # 使用百度/Google 相关搜索

@@ -97,30 +97,50 @@ async def test_engine_failure_returns_explicit_empty_data_and_readable_reason(mo
 
 @pytest.mark.asyncio
 async def test_related_search_network_can_be_disabled(monkeypatch):
-    """离线开关必须真正生效：关闭后不得调用外部相关搜索策略。
+    """离线开关必须真正生效：关闭后不得发起任何外部 HTTP 请求。
 
-    变异：把 `if self.allow_related_search:` 改成 `if True:` ⇒ 本用例打红。
+    变异：把方法内的 `if not self.allow_related_search: return` 去掉
+    ⇒ 本用例打红（会真的去请求 baidu/google）。
     """
-    from backend.services.keyword_research_service import KeywordResearchService
+    import backend.services.keyword_research_service as krs
 
-    called = {"n": 0}
+    requests_made = {"n": 0}
 
-    async def _spy(self, *a, **k):
-        called["n"] += 1
-        return []
+    class _FakeResponse:
+        status_code = 200
+        text = ""
 
-    monkeypatch.setattr(
-        KeywordResearchService, "_expand_from_related_search", _spy, raising=True
-    )
+        def raise_for_status(self):
+            return None
+
+    class _FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def get(self, *a, **k):
+            requests_made["n"] += 1
+            return _FakeResponse()
+
+        async def post(self, *a, **k):
+            requests_made["n"] += 1
+            return _FakeResponse()
+
+    monkeypatch.setattr(krs.httpx, "AsyncClient", _FakeClient)
 
     monkeypatch.setenv("KEYWORD_RESEARCH_ALLOW_NETWORK", "0")
-    svc = KeywordResearchService()
+    svc = krs.KeywordResearchService()
     assert svc.allow_related_search is False
     await svc.expand_keywords(seed_keyword="seed", max_results=5, user_id=1)
-    assert called["n"] == 0, "关闭联网后不应调用相关搜索策略"
+    assert requests_made["n"] == 0, "关闭联网后不应发起任何外部 HTTP 请求"
 
     monkeypatch.setenv("KEYWORD_RESEARCH_ALLOW_NETWORK", "1")
-    svc_on = KeywordResearchService()
+    svc_on = krs.KeywordResearchService()
     assert svc_on.allow_related_search is True
     await svc_on.expand_keywords(seed_keyword="seed", max_results=5, user_id=1)
-    assert called["n"] == 1, "打开联网后应调用相关搜索策略"
+    assert requests_made["n"] >= 1, "打开联网后应发起外部 HTTP 请求"
