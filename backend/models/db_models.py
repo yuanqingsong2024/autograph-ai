@@ -213,8 +213,13 @@ class PublishRecord(Base):
     batch_id = Column(Integer, nullable=True)  # P1a PM 拍板：批次标识（INTEGER，batch 入口 NULL content_id 时按批次去重计数）
     platform = Column(String(50))
     platform_post_id = Column(String(100))
+    # P1-9-BE：真实内容 URL（如微博 https://weibo.com/{uid}/{bid}）。
+    # 仅存可信的内容详情页；头条/小红书的创作中心管理页 URL 不得写入本列（判定见路由层白名单）。
+    publish_url = Column(String(500), nullable=True)
     status = Column(String(20), default='pending')
     publish_time = Column(DateTime)
+    # 语义：publisher 原始响应的可选 JSON 快照（诊断用），**不是** URL 载体。
+    # P1-9-BE 修正：历史 bug 曾把 publish_url 错位写入本列，现已分离。
     response_data = Column(Text)
     error_message = Column(Text)
     created_at = Column(DateTime, default=func.now())
