@@ -94,6 +94,20 @@
 
         <!-- 右侧：结果展示 -->
         <div class="right-section">
+          <!-- 审计失败态：明确报错，不留空白/undefined -->
+          <el-card class="result-card" shadow="never" v-if="auditError">
+            <template #header>
+              <div class="card-header">
+                <span>审计失败</span>
+              </div>
+            </template>
+            <el-result icon="error" title="网站审计失败" :sub-title="auditError">
+              <template #extra>
+                <el-button type="primary" @click="handleAudit">重试</el-button>
+              </template>
+            </el-result>
+          </el-card>
+
           <!-- 审计结果 -->
           <template v-if="auditResult">
             <!-- 概览卡片 -->
@@ -102,8 +116,9 @@
                 <div class="card-header">
                   <span>审计概览</span>
                   <div class="card-actions">
-                    <el-tag :type="getGradeType(auditResult.summary.overall_grade)">
-                      等级 {{ auditResult.summary.overall_grade }}
+                    <!-- 后端 /website summary 无 overall_grade，按 GEO 总分分档展示，避免读到 undefined -->
+                    <el-tag :type="getScoreType(auditResult.summary.avg_geo_score)">
+                      {{ getScoreGradeLabel(auditResult.summary.avg_geo_score) }}
                     </el-tag>
                     <el-button size="small" type="primary" @click="exportReport" :loading="exporting">
                       <el-icon v-if="!exporting"><Download /></el-icon>
@@ -118,7 +133,7 @@
                     <el-icon><Cpu /></el-icon>
                   </div>
                   <div class="overview-info">
-                    <div class="overview-value">{{ auditResult.summary.overall_geo_score }}</div>
+                    <div class="overview-value">{{ auditResult.summary.avg_geo_score }}</div>
                     <div class="overview-label">GEO 总分</div>
                   </div>
                 </div>
@@ -127,7 +142,7 @@
                     <el-icon><Document /></el-icon>
                   </div>
                   <div class="overview-info">
-                    <div class="overview-value">{{ auditResult.summary.analyzed_pages }}/{{ auditResult.summary.total_pages }}</div>
+                    <div class="overview-value">{{ auditResult.summary.pages_analyzed }}/{{ auditResult.summary.total_pages }}</div>
                     <div class="overview-label">分析页面</div>
                   </div>
                 </div>
@@ -153,19 +168,19 @@
               <div class="dimension-scores">
                 <div class="dimension-item">
                   <span class="dimension-label">实体密度</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.entity" :color="getScoreColor(auditResult.summary.dimension_scores.entity)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.eeat" :color="getScoreColor(auditResult.summary.dimension_avgs.eeat)" />
                 </div>
                 <div class="dimension-item">
                   <span class="dimension-label">引用友好度</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.citation" :color="getScoreColor(auditResult.summary.dimension_scores.citation)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.answerability" :color="getScoreColor(auditResult.summary.dimension_avgs.answerability)" />
                 </div>
                 <div class="dimension-item">
                   <span class="dimension-label">结构化程度</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.structure" :color="getScoreColor(auditResult.summary.dimension_scores.structure)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.structure" :color="getScoreColor(auditResult.summary.dimension_avgs.structure)" />
                 </div>
                 <div class="dimension-item">
                   <span class="dimension-label">可读性</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.readability" :color="getScoreColor(auditResult.summary.dimension_scores.readability)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.readability" :color="getScoreColor(auditResult.summary.dimension_avgs.readability)" />
                 </div>
               </div>
             </el-card>
@@ -208,15 +223,15 @@
                   <div class="fix-item-evidence" v-if="item.evidence_pages?.length">
                     <span class="evidence-label">证据页面：</span>
                     <el-link
-                      v-for="(page, pIdx) in item.evidence_pages"
+                      v-for="(pageUrl, pIdx) in item.evidence_pages"
                       :key="pIdx"
-                      :href="page.url"
+                      :href="pageUrl"
                       target="_blank"
                       type="primary"
                       :underline="false"
                       class="evidence-link"
                     >
-                      {{ page.title || getUrlPath(page.url) }}
+                      {{ getUrlPath(pageUrl) }}
                     </el-link>
                   </div>
                   <div class="fix-item-actions">
@@ -242,17 +257,17 @@
               </el-empty>
             </el-card>
 
-            <!-- 问题页面 -->
-            <el-card class="result-card" shadow="never" v-if="auditResult.top_issues?.length">
+            <!-- 问题页面（后端 /website 返回 pages=page_results，无 top_issues） -->
+            <el-card class="result-card" shadow="never" v-if="problemPages.length">
               <template #header>
                 <div class="card-header">
                   <span>问题页面</span>
                 </div>
               </template>
-              <el-table :data="auditResult.top_issues" stripe>
+              <el-table :data="problemPages" stripe>
                 <el-table-column prop="title" label="页面标题" min-width="200">
                   <template #default="{ row }">
-                    <el-link :href="row.url" target="_blank" type="primary">{{ row.title || '无标题' }}</el-link>
+                    <el-link :href="row.url" target="_blank" type="primary">{{ row.title || getUrlPath(row.url) }}</el-link>
                   </template>
                 </el-table-column>
                 <el-table-column prop="geo_score" label="GEO 分数" width="100">
@@ -260,7 +275,6 @@
                     <el-tag :type="getScoreType(row.geo_score)">{{ row.geo_score }}</el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column prop="issues_count" label="问题数" width="80" />
               </el-table>
             </el-card>
           </template>
@@ -320,7 +334,7 @@
           </template>
 
           <!-- 初始状态 -->
-          <el-empty v-if="!auditLoading && !auditResult && !compareResult" description="输入网站 URL 开始 GEO 审计">
+          <el-empty v-if="!auditLoading && !auditResult && !compareResult && !auditError" description="输入网站 URL 开始 GEO 审计">
             <template #image>
               <el-icon :size="60"><Cpu /></el-icon>
             </template>
@@ -353,8 +367,20 @@ const router = useRouter()
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: auditResult.value?.summary?.overall_geo_score || '-', label: 'GEO 得分', type: 'success' },
+  { value: auditResult.value?.summary?.avg_geo_score ?? '-', label: 'GEO 得分', type: 'success' },
 ]);
+
+// 审计失败信息（非空时渲染明确失败态，不留空白/undefined）
+const auditError = ref<string | null>(null)
+
+// 问题页面：后端 /website 返回 pages（=page_results），按 GEO 分数升序取最低的若干条
+const problemPages = computed<any[]>(() => {
+  const pages: any[] = auditResult.value?.pages || []
+  return [...pages].sort((a, b) => (a.geo_score ?? 0) - (b.geo_score ?? 0)).slice(0, 10)
+})
+
+// 最近一次审计的实际请求参数（导出 PDF 需重放同一请求，后端无 audit id）
+let lastAuditRequest: WebsiteAuditRequest | null = null
 
 // 表单数据
 const auditForm = reactive({
@@ -386,6 +412,7 @@ async function handleAudit() {
   }
 
   auditLoading.value = true
+  auditError.value = null
   try {
     const request: WebsiteAuditRequest = {
       url: auditForm.url.trim(),
@@ -393,32 +420,36 @@ async function handleAudit() {
       content_type: auditForm.content_type,
       target_platforms: auditForm.target_platforms.length > 0 ? auditForm.target_platforms : undefined
     }
+    lastAuditRequest = request
     const response = await geoAuditApi.auditWebsite(request)
     auditResult.value = response.data
-    ElMessage.success(`审计完成，共分析 ${response.data.summary.analyzed_pages} 个页面`)
+    ElMessage.success(`审计完成，共分析 ${response.data.summary.pages_analyzed} 个页面`)
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.detail || '审计失败')
+    const msg = error.response?.data?.detail || error.message || '审计失败'
+    auditError.value = msg
+    ElMessage.error(msg)
   } finally {
     auditLoading.value = false
   }
 }
 
-// 导出报告
+// 导出报告：后端真实端点为 POST /geo-audit/report（接收审计请求体，返回 PDF 流）
+// 无 audit id 概念，因此判据改用最近一次审计请求 + 已有审计结果
 async function exportReport() {
-  if (!auditResult.value?.id) {
+  if (!auditResult.value?.summary || !lastAuditRequest) {
     ElMessage.warning('暂无审计结果可导出')
     return
   }
 
   exporting.value = true
   try {
-    const blob = await exportAuditReport(auditResult.value.id, 'pdf')
+    const blob = await exportAuditReport(lastAuditRequest)
 
     // 创建下载链接
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `geo-audit-report-${auditResult.value.id}.pdf`
+    link.download = `geo-audit-report-${Date.now()}.pdf`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -466,17 +497,6 @@ async function handleCompare() {
 }
 
 // 工具函数
-function getGradeType(grade: string): string {
-  const types: Record<string, string> = {
-    'A': 'success',
-    'B': 'success',
-    'C': 'warning',
-    'D': 'warning',
-    'F': 'danger'
-  }
-  return types[grade] || 'info'
-}
-
 function getScoreType(score: number): string {
   if (score >= 80) return 'success'
   if (score >= 60) return 'warning'
@@ -487,6 +507,15 @@ function getScoreColor(score: number): string {
   if (score >= 80) return '#10B981'
   if (score >= 60) return '#F59E0B'
   return '#EF4444'
+}
+
+/** 后端 /website summary 无 overall_grade，按 GEO 总分分档给出中文档位标签 */
+function getScoreGradeLabel(score: number | undefined | null): string {
+  if (typeof score !== 'number' || Number.isNaN(score)) return '—'
+  if (score >= 80) return '优秀'
+  if (score >= 60) return '良好'
+  if (score >= 40) return '待改进'
+  return '较差'
 }
 
 function getPriorityType(priority: string): string {
