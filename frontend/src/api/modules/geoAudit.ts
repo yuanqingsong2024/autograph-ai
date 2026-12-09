@@ -17,23 +17,24 @@ export interface WebsiteAuditRequest {
   target_platforms?: string[]
 }
 
-/** 审计摘要 */
+/** 审计摘要（字段名以后端 /geo-audit/website 实际响应为准） */
 export interface AuditSummary {
+  pages_analyzed: number
   total_pages: number
-  analyzed_pages: number
-  overall_geo_score: number
-  overall_grade: string
-  dimension_scores: {
-    entity: number
-    citation: number
+  pages_failed: number
+  avg_geo_score: number
+  // 维度键以后端 compute_dimension_avgs 为准：
+  // structure=结构化程度；answerability=引用友好度（citation_score 代理）；
+  // eeat=实体密度（entity_score 代理）；readability=可读性
+  dimension_avgs: {
     structure: number
+    answerability: number
+    eeat: number
     readability: number
   }
+  // 严重问题数 = fix_list 中 priority === 'high' 的条目数
   issues_summary: {
-    pages_with_issues: number
     critical: number
-    warning: number
-    suggestion: number
   }
 }
 
@@ -157,12 +158,8 @@ export interface CitationReport {
   }[]
 }
 
-/** 证据页面 */
-export interface EvidencePage {
-  url: string
-  title?: string
-  snippet?: string
-}
+/** 证据页面：后端 /website 的 fix_list.evidence_pages 是 URL 字符串数组 */
+export type EvidencePage = string
 
 /** 修复目标 */
 export interface FixTarget {
@@ -179,8 +176,10 @@ export interface FixItem {
   dimension_label: string
   affected_pages: number
   pages_analyzed: number
+  // 后端给的是 URL 字符串数组（非 {url,title} 对象）
   evidence_pages: EvidencePage[]
   fix_target: FixTarget
+  rank_reason?: string[]
   ranking_rule?: string
 }
 
@@ -193,17 +192,13 @@ export interface FixItem {
  */
 export async function auditWebsiteGeo(request: WebsiteAuditRequest): Promise<{
   success: boolean
+  // 以下为后端 /geo-audit/website 的实际 data 载荷
   data: {
-    url: string
-    domain: string
-    audit_time: string
     summary: AuditSummary
     fix_list: FixItem[]
     ranking_rule: string
-    common_issues: any[]
-    top_issues: any[]
     prioritized_suggestions: Suggestion[]
-    platform_recommendations: any
+    common_issues: any[]
     pages: PageAnalysis[]
   }
 }> {
@@ -344,19 +339,20 @@ export function formatScore(score: number): string {
 }
 
 /**
- * 导出审计报告
- * @param auditId 审计任务 ID
- * @param format 报告格式（pdf/html/docx）
+ * 导出审计报告 PDF
+ *
+ * 后端真实端点为 POST /geo-audit/report，接收 WebsiteAuditRequest 请求体
+ * （与 /website 同参），返回 PDF 文件流。**不存在** audit id 概念，因此
+ * 不再传 id，改为直接回传审计请求参数。
+ * @param request 审计请求参数（url/max_pages/content_type/target_platforms）
  */
 export async function exportAuditReport(
-  auditId: string | number,
-  format: 'pdf' | 'html' | 'docx' = 'pdf'
+  request: WebsiteAuditRequest
 ): Promise<Blob> {
-  const response = await service.get(`/geo/audit/${auditId}/export`, {
-    params: { format },
+  const response = await service.post('/geo-audit/report', request, {
     responseType: 'blob',
   })
-  return response.data
+  return response as unknown as Blob
 }
 
 // ============================================================================
