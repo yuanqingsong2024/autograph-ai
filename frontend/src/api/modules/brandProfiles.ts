@@ -53,10 +53,27 @@ export interface BrandProfileDetail {
   content: BrandProfileContent | null;
 }
 
-/** 创建档案请求 */
+/** 创建档案请求。
+ *  D-G3：允许创建时一并携带初始内容，v1 即为真实资料，
+ *  避免「create 空 v1 → 再 publish 补内容 → 凭空多出 v2」。 */
 export interface BrandProfileCreateRequest {
   name?: string;
   organization_id?: number;
+  change_note?: string;
+  one_liner?: string;
+  what_it_does?: string;
+  category?: string;
+  business_model?: string;
+  target_audience?: string;
+  personas?: string[];
+  pain_points?: string[];
+  competitors?: string[];
+  differentiators?: string[];
+  objections?: string[];
+  customer_language?: string[];
+  brand_voice?: Record<string, unknown>;
+  proof_points?: string[];
+  goals?: Record<string, unknown>;
 }
 
 /** 发布新版本请求 —— 仅白名单内字段会被持久化 */

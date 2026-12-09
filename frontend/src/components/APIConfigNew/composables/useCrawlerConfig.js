@@ -169,9 +169,10 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         : `/data-collection/crawler/disable/${platformId}`;
       const response = await service.post(endpoint);
       if (response?.status === "success") {
+        // D-G1：提示用平台显示名，不直接吐 platformId（未翻译代码）。
         ElMessage.success(
           response.message ||
-            `${platformId} 爬虫已${enabled ? "启用" : "禁用"}`,
+            `${target?.name || platformId} 爬虫已${enabled ? "启用" : "禁用"}`,
         );
       } else {
         const platform = crawlerPlatforms.value.find(
@@ -287,17 +288,22 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     if (!platform) return;
     crawlerConfigDialog.platformId = platformId;
     crawlerConfigDialog.platformName = platform.name;
-    // D-S2：打开弹窗时先读后端持久化值，不再硬编码 {10,300}。
-    // 旧实现每次都用固定默认值，即使上次保存过也会显示 10/300。
-    let initial = { rate_limit: 10, cache_ttl: 300 };
+    // D-S2①（合并裁决）：打开弹窗时先读后端持久化值，不再硬编码 {10,300}。
+    // 旧实现每次都用固定默认值，即使上次保存过也会显示 10/300 ⇒「保存了却没变」的假象。
+    // 读取顺序：后端 GET 端点（权威落库值）→ 前端 platform 对象（列表接口携带的快照）→ 默认值。
+    const stats = platform.stats || {};
+    let initial = {
+      rate_limit: stats.rate_limit ?? platform.config?.rate_limit ?? 10,
+      cache_ttl: stats.cache_ttl ?? platform.config?.cache_ttl ?? 300,
+    };
     try {
       const resp = await service.get(
         `/data-collection/crawler/config/${platformId}`,
       );
       if (resp?.status === "success" && resp.data) {
         initial = {
-          rate_limit: resp.data.rate_limit ?? 10,
-          cache_ttl: resp.data.cache_ttl ?? 300,
+          rate_limit: resp.data.rate_limit ?? initial.rate_limit,
+          cache_ttl: resp.data.cache_ttl ?? initial.cache_ttl,
         };
       }
     } catch (e) {
@@ -320,15 +326,17 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         },
       );
       if (response?.status === "success") {
-        ElMessage.success(response.message || "配置保存成功");
-        // D-S2：保存后立刻读回后端持久化值，把 dialog.config 同步为「真实落库值」，
-        // 避免下次打开弹窗又显示旧默认值（这是走查里「重开仍为 10」的触发面）。
+        // D-S2①（合并裁决）：保存后读回后端持久化值做「重读校验」，
+        // 并同步 dialog.config 与 platform.config —— 保证下次打开弹窗显示的是
+        // 真实落库值而非默认值（这是走查里「保存提示成功、重开仍为 10」的触发面）。
+        // 成功提示使用重读到的真实值，让用户当场看到落库结果。
+        let persisted = { ...config };
         try {
           const reread = await service.get(
             `/data-collection/crawler/config/${platformId}`,
           );
           if (reread?.status === "success" && reread.data) {
-            crawlerConfigDialog.config = {
+            persisted = {
               rate_limit: reread.data.rate_limit ?? config.rate_limit,
               cache_ttl: reread.data.cache_ttl ?? config.cache_ttl,
             };
@@ -336,6 +344,15 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         } catch (e) {
           log.warn("保存后重读配置失败（不影响已保存）:", e);
         }
+        crawlerConfigDialog.config = { ...persisted };
+        const platform = crawlerPlatforms.value.find((p) => p.id === platformId);
+        if (platform) {
+          platform.config = { ...persisted };
+        }
+        ElMessage.success(
+          response.message ||
+            `配置已保存（频率 ${persisted.rate_limit}/分钟，缓存 ${persisted.cache_ttl} 秒）`,
+        );
         await loadCrawlerStats(true);
       } else {
         ElMessage.error(response.message || "配置保存失败");

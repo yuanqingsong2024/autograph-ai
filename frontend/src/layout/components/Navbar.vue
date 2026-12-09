@@ -53,6 +53,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.aiGenerationCount || 0)
               }}</span>
+              <span class="stat-label">AI生成</span>
             </div>
           </div>
         </el-tooltip>
@@ -70,6 +71,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.publishedCount || 0)
               }}</span>
+              <span class="stat-label">已发布</span>
             </div>
           </div>
         </el-tooltip>
@@ -87,6 +89,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.draftCount || 0)
               }}</span>
+              <span class="stat-label">草稿</span>
             </div>
           </div>
         </el-tooltip>
@@ -98,7 +101,12 @@
         trigger="click"
         style="-webkit-app-region: no-drag"
       >
-        <div class="notification-container">
+        <div
+          class="notification-container"
+          role="button"
+          tabindex="0"
+          aria-label="通知"
+        >
           <el-badge
             :value="notificationCount"
             :hidden="notificationCount === 0"
@@ -170,6 +178,9 @@
         <div
           class="theme-switch"
           style="-webkit-app-region: no-drag"
+          role="button"
+          tabindex="0"
+          :aria-label="appStore.isDark ? '切换到浅色主题' : '切换到深色主题'"
           @click="toggleTheme"
         >
           <el-icon>
@@ -188,6 +199,9 @@
         <div
           class="fullscreen-toggle"
           style="-webkit-app-region: no-drag"
+          role="button"
+          tabindex="0"
+          :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
           @click="toggleFullscreen"
         >
           <el-icon>
@@ -498,14 +512,24 @@ const toggleTheme = () => {
   appStore.setTheme(newTheme);
 };
 
-// 切换全屏
-const toggleFullscreen = () => {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen();
-    isFullscreen.value = true;
-  } else {
-    document.exitFullscreen();
+// 切换全屏：全屏 API 在未授权/被拒绝/iframe 受限时会 reject，
+// 必须就地捕获，禁止让 unhandled rejection 冒泡到全局错误边界吞掉整页（D-S1）。
+const toggleFullscreen = async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      isFullscreen.value = true;
+    } else {
+      await document.exitFullscreen();
+      isFullscreen.value = false;
+    }
+  } catch (err) {
+    // 权限降级：不抛出，仅提示用户为何未能全屏
     isFullscreen.value = false;
+    ElMessage.warning(
+      "未能进入全屏：浏览器拒绝了全屏请求（请检查权限或在页面内重试）",
+    );
+    log.warn("全屏切换失败（已降级，不影响页面）:", err);
   }
 };
 
@@ -959,6 +983,15 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--color-text-primary);
   line-height: 1;
+}
+
+/* 常驻文字标签：让三个计数器无需悬停即可读出含义（D-G8） */
+.stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary, var(--color-text-primary));
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* 隐藏移动端多余的 pill */

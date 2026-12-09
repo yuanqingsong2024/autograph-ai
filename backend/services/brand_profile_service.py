@@ -82,8 +82,21 @@ def _version_row_to_dict(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def create_profile(user_id: int, name: str, organization_id: Optional[int] = None) -> Dict[str, Any]:
-    """创建品牌档案（含初始版本 v1）。"""
+def create_profile(
+    user_id: int,
+    name: str,
+    organization_id: Optional[int] = None,
+    initial_fields: Optional[Dict[str, Any]] = None,
+    change_note: str = "初始版本",
+) -> Dict[str, Any]:
+    """创建品牌档案（含初始版本 v1）。
+
+    D-G3 修复：新建档案此前只会插入一个空的 v1（仅 name），前端为补内容
+    不得不紧接着再 publish 一次，于是凭空多出 v2。现在允许在创建时一并写入
+    初始字段，v1 即携带真实内容，前端无需二次 publish，版本从 v1 起算。
+
+    initial_fields 仅接受 VERSION_FIELDS 白名单内的字段；非法字段忽略。
+    """
     rows = db_manager.execute_query(
         "SELECT id FROM brand_profiles WHERE user_id = ? AND name = ? LIMIT 1",
         [user_id, name or ""],
@@ -98,13 +111,27 @@ def create_profile(user_id: int, name: str, organization_id: Optional[int] = Non
     )
     profile_id = int(rows[0]["id"]) if rows else 0
 
+    # 初始版本字段：把白名单内的非空初始值并入 v1，避免「创建后再 publish → v2」。
+    init = initial_fields or {}
+    field_columns = [f for f in VERSION_FIELDS if f in init]
+    value_cols = ", ".join(field_columns)
+    value_ph = ", ".join("?" for _ in field_columns)
+    values: List[Any] = []
+    for f in field_columns:
+        v = init[f]
+        values.append(json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else str(v))
+
     db_manager.execute_update(
         "INSERT INTO brand_profile_versions "
         "(profile_id, version_no, change_note, one_liner, what_it_does, category, "
         " business_model, target_audience, personas, pain_points, competitors, "
-        " differentiators, objections, customer_language, brand_voice, proof_points, goals, created_at) "
-        "VALUES (?, 1, '初始版本', '', '', '', '', '', '[]', '[]', '[]', '[]', '[]', '[]', '{}', '[]', '{}', CURRENT_TIMESTAMP)",
-        [profile_id],
+        " differentiators, objections, customer_language, brand_voice, proof_points, goals, created_at"
+        + (f", {value_cols}" if field_columns else "")
+        + ") "
+        "VALUES (?, 1, ?, '', '', '', '', '', '[]', '[]', '[]', '[]', '[]', '[]', '{}', '[]', '{}', CURRENT_TIMESTAMP"
+        + (f", {value_ph}" if field_columns else "")
+        + ")",
+        [profile_id, change_note or "初始版本"] + values,
     )
     return get_profile(profile_id, user_id)
 

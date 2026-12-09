@@ -175,10 +175,14 @@ function handleSave() {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* 修复（D-G6）：单位后缀（次/分钟、秒）此前被弹窗宽度挤压换行/裁切。
+     输入框固定宽 + 后缀不收缩 + 不换行，保证单位始终完整可见。 */
+  flex-wrap: nowrap;
 }
 
 .input-wrapper :deep(.el-input-number) {
   width: 160px;
+  flex-shrink: 0;
 }
 
 .input-wrapper :deep(.el-input-number .el-input__wrapper) {
@@ -188,6 +192,8 @@ function handleSave() {
 .input-suffix {
   font-size: 14px;
   color: var(--text-secondary, #909399);
+  flex-shrink: 0; /* 单位后缀不被压缩 */
+  white-space: nowrap; /* 单位不换行裁切 */
 }
 
 .field-hint {
