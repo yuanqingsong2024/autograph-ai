@@ -188,7 +188,8 @@ async function loadSeoData() {
   seoLoading.value = true
   try {
     const res = await getLatestSeoAnalysis()
-    if (res.code === 200 || res.success) {
+    // 后端 BaseResponse 成功字段是 status（code 是业务错误码），判 code===200 永远不进 success 分支
+    if (res.status === 'success' || res.success) {
       seoData.value = res.data
     }
   } catch (error) {
@@ -203,7 +204,8 @@ async function loadGeoData() {
   geoLoading.value = true
   try {
     const res = await getLatestGeoAnalysis()
-    if (res.code === 200 || res.success) {
+    // 后端 BaseResponse 成功字段是 status（code 是业务错误码）
+    if (res.status === 'success' || res.success) {
       geoData.value = res.data
     }
   } catch (error) {
