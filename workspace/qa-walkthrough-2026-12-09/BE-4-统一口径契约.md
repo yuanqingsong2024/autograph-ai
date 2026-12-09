@@ -85,17 +85,30 @@ extract_entities_mixed(text) -> [{text, type, start, end}]
 | 评分 | 来源 | 口径含义 | 权重算式 |
 |---|---|---|---|
 | **SEO 分** | `seo_scorer.SEOScorer.calculate_seo_score` | 搜索引擎优化度（关键词密度/标题优化/内容结构） | `overall = keyword_density*0.4 + title_optimization*0.3 + content_structure*0.3` |
-| **GEO 分** | `geo_analyzer.GEOAnalyzer.analyze` | AI 引用/生成优化度（实体/引用友好/结构/可读性），**权重按内容类型动态** | `total = entity*W_e + citation*W_c + structure*W_s + readability*W_r` |
+| **GEO 分** | `geo_analyzer.GEOAnalyzer.analyze` | AI 引用/生成优化度（实体/引用友好/结构/可读性），**权重按内容类型动态** | `total = int(entity*W_e + citation*W_c + structure*W_s + readability*W_r)`；`W_*` 取自 `ContentTypeConfig.get_weights()`（见 §3.3） |
 | **Citability 分** | `geo_citability.GEOCitabilityScorer.score` | 可引用性（答案块/自包含/结构/数据/权威），**5项等权** | `total = answerBlock + selfContainment + structure + statistics + authority` |
 
 ### 3.2 「同页75 vs 39」的裁决
 - 两分**合法共存但口径不同**：GEO 74(C) 与 SEO 55 是两套分析器。页面必须**各自标注 scope**（`scoring_scope: "GEO" / "SEO" / "GEO_Citability"`）并展示上表算式。
+- **GEO 74 自洽性依据**：分项 entity=100/citation=55/structure=55/readability=85，用 §3.3 权威 `article` 权重 → `int(100*.3 + 55*.25 + 55*.25 + 85*.2) = int(74.5) = 74` ✅。（若误用 doubao 平台适配权重会得 `int(75.25)=75`，与示例不符——反向证明权重表必须用 `get_weights()` 那套。）
 - ⛔ 不得用一个分数掩盖另一个；不得让总分脱离页面列出的权重算式。
 
-### 3.3 GEO 动态权重（内容类型 → 权重，`geo_analyzer.py:461-497`）
-- article: entity.35 / structure.30 / citation.20 / readability.15
-- post: entity.35 / structure.25 / citation.25 / readability.15
-- 其余类型见 `ContentTypeConfig`；**响应必须回传实际用的 `weights`**。
+### 3.3 GEO 动态权重（内容类型 → 权重）
+**权威来源 = `autograph-content-sdk/autograph_content_sdk/analyzers/geo_config.py` 的 `ContentTypeConfig.get_weights(content_type)`**（`geo_analyzer.py:63,103` 实际调用它取权重，`:118-124` 做加权和）。以下为该函数实跑值：
+
+| content_type | entity | citation | structure | readability | 合计 |
+|---|---|---|---|---|---|
+| `article`（= `DEFAULT_WEIGHTS`） | 0.30 | 0.25 | 0.25 | 0.20 | 1.00 |
+| `post` | 0.35 | 0.20 | 0.20 | 0.25 | 1.00 |
+| `ad` | 0.35 | 0.30 | 0.15 | 0.20 | 1.00 |
+| `email` | 0.25 | 0.20 | 0.30 | 0.25 | 1.00 |
+| `script` | 0.30 | 0.20 | 0.30 | 0.20 | 1.00 |
+| `summary` | 0.25 | 0.35 | 0.20 | 0.20 | 1.00 |
+| 未识别类型（fallback） | 0.30 | 0.25 | 0.25 | 0.20 | 1.00 |
+
+> ⚠️ **两套权重勿混**：`geo_analyzer.py` 里另有**平台适配权重**（`_analyze_platform_fit`，`doubao`/`wenxin`/`kimi`…共 14 个 AI 平台，见 `geo_analyzer.py:455+`）。那套是「某 AI 平台偏好」口径，**不是** GEO 总分的加权依据。契约原稿误把 `doubao` 的 `entity.35/structure.30/citation.20/readability.15` 当成 `article` 内容类型权重，已订正。下游 FE-5 / t_65557473 回传 `weights` 时**只能用 `ContentTypeConfig.get_weights()` 这套**。
+>
+> ⛔ 响应必须回传**实际用于加权的 `weights`**（即 `get_weights()` 返回值），不得硬编码、不得用平台适配权重冒充。
 
 ### 3.4 影响度（impact）单位
 - `impact` = **预估提升分**（0–10），**不是百分比**。
