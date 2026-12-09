@@ -8,11 +8,14 @@ geo_publication_* / geo_monitoring_* / geo_metrics_* / geo_report_*）。
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.orm import Session
+
+error_logger = logging.getLogger(__name__)
 
 from backend.core.database import get_db
 from backend.middleware.auth_middleware import get_current_user
@@ -60,7 +63,10 @@ from backend.services.geo_generation_job_service import (
     GEOGenerationJobService,
     GenerationJobValidationError,
 )
-from backend.services.geo_metrics_service import GEOMetricsService
+from backend.services.geo_metrics_service import (
+    GEOMetricsService,
+    GEOComparisonIncompatible,
+)
 from backend.services.geo_monitoring_service import (
     GEOMonitoringError,
     GEOMonitoringService,
@@ -614,8 +620,22 @@ async def get_campaign_metrics(
         result = service.calculate_metrics(
             owner_id, baseline_run_id, retest_run_id, filters or None
         )
-    except Exception as exc:
+    except GEOComparisonIncompatible as exc:
+        # 已知业务不兼容：message 本就是可读中文，直接用
         return error(409, str(exc), GEOErrorCode.COMPARISON_INCOMPATIBLE)
+    except Exception:
+        # BE-2（C-S3）：不再把底层异常串（如 SQLAlchemy 原始 SQL）当文案回传。
+        # 统一给可读提示；原始异常由全局日志记录。
+        error_logger.exception(
+            "campaign metrics 计算失败 campaign_id=%s baseline_run_id=%s",
+            campaign_id,
+            baseline_run_id,
+        )
+        return error(
+            500,
+            "效果监测指标计算失败：采样数据暂不可用，请稍后重试或联系管理员",
+            GEOErrorCode.INTERNAL_ERROR,
+        )
     return response("指标计算完成", result.model_dump(mode="json"))
 
 

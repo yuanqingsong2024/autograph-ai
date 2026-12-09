@@ -20,6 +20,7 @@ import sys
 import logging
 from datetime import datetime
 from typing import Any
+import json
 import uuid
 
 # =============================================================================
@@ -506,11 +507,86 @@ async def database_error_handler(request: Request, exc: DatabaseError):
     )
 
 
+# BE-2（走查 A-S2/C-S1/C-S2）统一错误契约：
+# FastAPI 默认 RequestValidationError 处理器会把 errors() 的 dict 列表原样塞进
+# detail 字段（422 → {"detail":[{"type":...,"loc":[...],"msg":...}, ...]}），
+# 前端 error-handler.ts 读 data.detail（list/dict）插值 → String() 得到
+# "[object Object],[object Object]"。这里拦截它，转成可读中文，且不再回传 dict/list。
+from fastapi.exceptions import RequestValidationError
+
+
+def _serialize_error_detail(detail: Any) -> str:
+    """把任意类型的错误详情序列化成可读单行文字（绝不返回 dict/list）。
+
+    dict/list 统一转成 "k=v; k2=v2" 形态的字符串，避免前端 String() 出
+    "[object Object]"。用于 HTTPException.detail、AppException.details 等
+    所有会被前端渲染的字段。
+    """
+    if detail is None:
+        return ""
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, (dict, list)):
+        try:
+            parts = []
+            if isinstance(detail, dict):
+                for key, value in detail.items():
+                    # 嵌套 dict/list 继续递归展开成文字
+                    parts.append(f"{key}={_serialize_error_detail(value)}")
+            else:
+                for item in detail:
+                    parts.append(_serialize_error_detail(item))
+            return "; ".join(p for p in parts if p)
+        except Exception:
+            return json.dumps(detail, ensure_ascii=False, default=str)
+    return str(detail)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error_handler(request: Request, exc: RequestValidationError):
+    """把请求体/查询参数校验失败（422）转成可读中文，不回传 errors() 的 dict 列表。
+
+    根因（A-S2/C-S2 表面现象）：FastAPI 默认该异常返回
+    {"detail": [ {...}, {...} ]}，前端把它渲染成 [object Object]。
+    真实字段级原因由 _format_validation_errors 拼成中文可读文案。
+    """
+    errors = exc.errors()
+    field_msgs = []
+    field_to_cn = {
+        "missing": "缺失",
+        "list_type": "应为列表",
+        "string_type": "应为字符串",
+        "int_type": "应为整数",
+        "bool_type": "应为布尔值",
+        "json_invalid": "JSON 格式无效",
+    }
+    for err in errors:
+        loc = [str(seg) for seg in err.get("loc", []) if str(seg) not in ("body", "query")]
+        field = ".".join(loc) if loc else "请求"
+        reason = field_to_cn.get(err.get("type", ""), err.get("msg", "格式错误"))
+        field_msgs.append(f"{field} {reason}")
+    readable = "数据验证失败：" + ("；".join(field_msgs) if field_msgs else "请求参数不符合要求")
+
+    error_logger.warning(
+        f"RequestValidationError: {request.url.path} - {errors}",
+        extra={"path": request.url.path, "method": request.method, "status_code": 422},
+    )
+    return JSONResponse(
+        status_code=422,
+        content={
+            "status": "error",
+            "error_code": ErrorCode.VALIDATION_FAILED.value,
+            "message": readable,
+            "timestamp": datetime.now().isoformat(),
+        },
+    )
+
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     """
     HTTP异常全局处理器
-    
+
     处理所有HTTPException，返回统一格式的错误响应
     Validates: Requirements 4.2, 6.4
     """
@@ -523,21 +599,35 @@ async def http_exception_handler(request: Request, exc: HTTPException):
         422: ErrorCode.VALIDATION_FAILED,  # QA-1016 BUG-011: 业务校验 422 不再报 INTERNAL_ERROR
         429: ErrorCode.RATE_LIMIT_EXCEEDED,
         500: ErrorCode.INTERNAL_ERROR,
+        501: ErrorCode.FEATURE_NOT_AVAILABLE if hasattr(ErrorCode, "FEATURE_NOT_AVAILABLE") else ErrorCode.INTERNAL_ERROR,
         502: ErrorCode.SERVICE_CONNECTION_FAILED,
         503: ErrorCode.SERVICE_UNAVAILABLE,
         504: ErrorCode.SERVICE_TIMEOUT,
     }
-    
+
     error_code = error_code_map.get(exc.status_code, ErrorCode.INTERNAL_ERROR)
     error_code_value = error_code.value
-    message = exc.detail or ErrorCode.get_user_message(error_code)
-    extra_content = {}
-    # 路由显式给出的业务错误码（detail={"error_code": ..., "message": ...}）优先保留
+
+    # BE-2（A-S2/C-S1/C-S2）统一错误契约：
+    # 顶层 message 必须是可读文字（前端 error-handler.ts 主渲染字段，
+    # 避免把对象 String() 成 [object Object]）。
+    # 结构化 detail（citation_tracker 等路由的 {error_code, message} 契约，
+    # 前端按 error_code 分支处理）原样保留 —— 其 message 本身已是可读中文，
+    # 不是会被渲染成 [object Object] 的裸对象。
+    structured_detail = None
     if isinstance(exc.detail, dict) and exc.detail.get("error_code"):
         error_code_value = exc.detail["error_code"]
         message = exc.detail.get("message") or ErrorCode.get_user_message(error_code)
-        extra_content["detail"] = exc.detail
-    
+        structured_detail = exc.detail
+    else:
+        message = _serialize_error_detail(exc.detail) or ErrorCode.get_user_message(error_code)
+
+    # 非结构化 detail 一律序列化成可读字符串；结构化 detail 保留原样
+    if structured_detail is not None:
+        detail_out: Any = structured_detail
+    else:
+        detail_out = _serialize_error_detail(exc.detail) if isinstance(exc.detail, (dict, list)) else exc.detail
+
     error_logger.warning(
         f"HTTPException: {exc.status_code} - {exc.detail}",
         extra={
@@ -546,19 +636,22 @@ async def http_exception_handler(request: Request, exc: HTTPException):
             "status_code": exc.status_code
         }
     )
-    
+
+    content = {
+        "status": "error",
+        "error_code": error_code_value,
+        "message": message,
+        "timestamp": datetime.now().isoformat(),
+    }
+    if detail_out:
+        # 结构化 detail（{error_code,message}）原样输出；其余为可读字符串
+        content["detail"] = detail_out
     return JSONResponse(
         status_code=exc.status_code,
         # §233 泄露缓解②：转发路由显式携带的 headers（如 Referrer-Policy），
         # 仅当存在时生效——其他 HTTPException 未传 headers 则行为不变。
         headers=exc.headers or None,
-        content={
-            "status": "error",
-            "error_code": error_code_value,
-            "message": message,
-            "timestamp": datetime.now().isoformat(),
-            **extra_content,
-        }
+        content=content,
     )
 
 

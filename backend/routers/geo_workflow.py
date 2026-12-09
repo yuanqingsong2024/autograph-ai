@@ -31,6 +31,20 @@ class WorkflowExecuteRequest(BaseModel):
     config: Optional[WorkflowConfigRequest] = None
 
 
+class SampleOnlyRequest(BaseModel):
+    """仅采样请求体（BE-2 A-S2 修复）。
+
+    根因：原实现把 queries/brand_name 声明成裸 query 参数，
+    而前端 GEOWorkflowStatus.vue 通过 service.post 把它们放在 JSON body，
+    两者不匹配 → FastAPI 报 422（brand_name 缺失 + body 应为 list），
+    且默认 422 响应的 detail 是 dict 列表 → 前端渲染成 [object Object]。
+    改为显式 body 模型，与前端契约对齐。
+    """
+    queries: list[str]
+    brand_name: str
+    content: Optional[str] = None
+
+
 class WorkflowResultResponse(BaseModel):
     """工作流结果"""
     status: str
@@ -177,27 +191,38 @@ async def generate_only(
 
 @router.post("/sample-only")
 async def sample_only(
-    queries: list[str],
-    brand_name: str,
-    content: Optional[str] = None,
+    request: SampleOnlyRequest,
     current_user: dict = Depends(get_current_user)
 ):
     """
     仅执行采样检测（不生成不发布）
-    
+
     用于检测品牌在 AI 搜索中的表现。
     """
+    if not request.queries or not any(q.strip() for q in request.queries):
+        raise HTTPException(
+            status_code=400,
+            detail="请至少输入一个采样查询词",
+        )
+    brand_name = request.brand_name.strip()
+    if not brand_name:
+        raise HTTPException(
+            status_code=400,
+            detail="请输入品牌名称后再启动采样",
+        )
+    queries = [q.strip() for q in request.queries if q.strip()]
+
     try:
         from backend.services.geo_search_adapter import get_geo_search_adapter
-        
+
         adapter = get_geo_search_adapter()
         results = []
-        
+
         for query in queries:
             result = await adapter.search(
                 query=query,
                 brand_name=brand_name,
-                context={"generated_content": content[:500] if content else None}
+                context={"generated_content": request.content[:500] if request.content else None}
             )
             results.append({
                 "query": result.query,
@@ -208,7 +233,7 @@ async def sample_only(
                 "sources": result.sources,
                 "model": result.model
             })
-        
+
         return {
             "success": True,
             "data": {
@@ -220,7 +245,9 @@ async def sample_only(
                 }
             }
         }
-        
+
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"采样失败: {str(e)}")
 
