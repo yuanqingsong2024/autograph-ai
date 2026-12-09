@@ -17,6 +17,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { createPinia } from "pinia";
+import { createRouter, createMemoryHistory } from "vue-router";
 
 // ---------------------------------------------------------------------------
 // Mock：档位数据源（seo store 通过 api.seo.getQuota 取 plan）
@@ -146,9 +147,18 @@ function allPlatformsResponse() {
 const passthrough = { template: "<div><slot /></div>" };
 
 function mountTracker() {
+  // 组件用 useRoute() 解析「发布记录→去观察引用」带入的 query 预填（P1-9-FE），
+  // 故本夹具需提供真实 router 实例（memory history），否则 inject route 会缺失。
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: "/geo/citation-tracker", component: CitationTracker },
+      { path: "/", component: { template: "<div/>" } },
+    ],
+  });
   return mount(CitationTracker, {
     global: {
-      plugins: [createPinia()],
+      plugins: [createPinia(), router],
       stubs: {
         // 关键控件：显式暴露 multiple / modelValue，让「单选 vs 多选」可被判据捕获
         "el-radio-group": {
