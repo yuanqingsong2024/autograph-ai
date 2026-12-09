@@ -53,6 +53,21 @@
                       />
                     </el-form-item>
 
+                    <!-- 页面 HTML（可选，用于解析 JSON-LD 机构/作者信号） -->
+                    <el-collapse class="metadata-collapse">
+                      <el-collapse-item title="页面 HTML（可选 · 解析 JSON-LD 机构/作者信号）" name="html">
+                        <el-form-item>
+                          <el-input
+                            v-model="form.html"
+                            type="textarea"
+                            :rows="6"
+                            placeholder="粘贴网页源码（含 &lt;script type=&quot;application/ld+json&quot;&gt;）。填写后优先用 HTML 解析机构/作者信号；否则若填了来源 URL 会尝试抓取。仅作信号展示，不影响评分。"
+                            :disabled="analyzing"
+                          />
+                        </el-form-item>
+                      </el-collapse-item>
+                    </el-collapse>
+
                     <!-- 元数据折叠 -->
                     <el-collapse class="metadata-collapse">
                       <el-collapse-item title="元数据（可选）" name="metadata">
@@ -202,6 +217,53 @@
                             <div class="suggestion-example" v-if="s.example">示例: {{ s.example }}</div>
                           </div>
                         </div>
+                      </div>
+                    </div>
+
+                    <!-- JSON-LD 机构/作者信号（仅展示，不影响评分） -->
+                    <div class="jsonld-signals" v-if="analysisResult.jsonld_signals">
+                      <h4>机构 / 作者信号（来自页面 JSON-LD）</h4>
+                      <div v-if="analysisResult.jsonld_signals.status === 'ok'" class="signals-body">
+                        <div
+                          class="signal-group"
+                          v-if="analysisResult.jsonld_signals.organizations?.length"
+                        >
+                          <div class="signal-group-label">机构（Organization）</div>
+                          <div
+                            class="signal-item"
+                            v-for="(org, i) in analysisResult.jsonld_signals.organizations"
+                            :key="`org-${i}`"
+                          >
+                            <div class="signal-name" v-if="org.name">{{ org.name }}</div>
+                            <div class="signal-field" v-if="org.url">URL: {{ org.url }}</div>
+                            <div class="signal-field" v-if="org.logo">Logo: {{ org.logo }}</div>
+                          </div>
+                        </div>
+                        <div
+                          class="signal-group"
+                          v-if="analysisResult.jsonld_signals.persons?.length"
+                        >
+                          <div class="signal-group-label">作者（Person）</div>
+                          <div
+                            class="signal-item"
+                            v-for="(p, i) in analysisResult.jsonld_signals.persons"
+                            :key="`person-${i}`"
+                          >
+                            <div class="signal-name" v-if="p.name">{{ p.name }}</div>
+                            <div class="signal-field" v-if="p.jobTitle">职位: {{ p.jobTitle }}</div>
+                            <div class="signal-field" v-if="p.url">URL: {{ p.url }}</div>
+                            <div class="signal-field" v-if="p.worksFor">所属: {{ p.worksFor }}</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div v-else class="signals-empty">
+                        未检出结构化机构信息
+                        <span v-if="analysisResult.jsonld_signals.reason" class="signals-reason">
+                          （{{ analysisResult.jsonld_signals.reason }}）
+                        </span>
+                      </div>
+                      <div class="signals-note">
+                        该信号仅作展示，不计入上方 E-E-A-T 评分。
                       </div>
                     </div>
 
@@ -356,6 +418,7 @@ const activeTab = ref('analyze')
 const form = reactive({
   title: '',
   url: '',
+  html: '',
   content: '',
   metadata: {
     author: '',
@@ -443,6 +506,7 @@ function getPriorityType(priority: string): string {
 function resetForm() {
   form.title = ''
   form.url = ''
+  form.html = ''
   form.content = ''
   form.metadata = { author: '', author_bio: '', publish_date: '', organization: '' }
   analysisResult.value = null
@@ -465,6 +529,7 @@ async function handleAnalyze() {
       content: form.content,
       title: form.title || undefined,
       url: form.url || undefined,
+      html: form.html.trim() || undefined,
     }
     if (form.metadata.author || form.metadata.author_bio || form.metadata.publish_date || form.metadata.organization) {
       params.metadata = { ...form.metadata }
@@ -885,6 +950,69 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
   background: var(--el-fill-color-lighter);
   border-radius: var(--radius-sm);
+}
+
+/* JSON-LD 机构/作者信号 */
+.jsonld-signals {
+  margin-top: 16px;
+
+  h4 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    margin: 0 0 8px;
+  }
+}
+
+.signals-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.signal-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+  margin-bottom: 4px;
+}
+
+.signal-item {
+  padding: 8px 10px;
+  background: var(--el-fill-color-lighter);
+  border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+}
+
+.signal-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.signal-field {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.signals-empty {
+  padding: 10px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-lighter);
+  border-radius: var(--radius-sm);
+}
+
+.signals-reason {
+  color: var(--el-text-color-placeholder);
+}
+
+.signals-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
 }
 
 /* 清单进度 */

@@ -46,6 +46,31 @@ export interface EEATItem {
   hint: string;
 }
 
+/** JSON-LD 机构信号（P1-7，仅展示，不参与评分） */
+export interface JsonldOrgSignal {
+  name?: string;
+  url?: string;
+  logo?: string;
+  sameAs?: string[];
+}
+
+/** JSON-LD 作者信号（P1-7，仅展示，不参与评分） */
+export interface JsonldPersonSignal {
+  name?: string;
+  url?: string;
+  jobTitle?: string;
+  sameAs?: string[];
+  worksFor?: string;
+}
+
+/** JSON-LD 机构/作者信号提取结果 */
+export interface JsonldSignals {
+  status: "ok" | "not_found";
+  reason?: string;
+  organizations?: JsonldOrgSignal[];
+  persons?: JsonldPersonSignal[];
+}
+
 /** E-E-A-T 分析结果 */
 export interface EEATAnalysis {
   engine: string;
@@ -62,6 +87,8 @@ export interface EEATAnalysis {
   items: EEATItem[];
   threshold: number;
   disclaimer: string;
+  /** P1-7：页面 JSON-LD 机构/作者信号（仅展示，不影响分数） */
+  jsonld_signals?: JsonldSignals;
 }
 
 /** 清单项状态 */
@@ -99,6 +126,8 @@ export interface AnalyzeParams {
   content: string;
   title?: string;
   url?: string;
+  /** P1-7：可选粘贴的页面 HTML，用于解析 JSON-LD 机构/作者信号 */
+  html?: string;
   metadata?: EEATMetadata;
 }
 
