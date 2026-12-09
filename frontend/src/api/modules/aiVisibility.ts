@@ -278,6 +278,10 @@ export interface TrendMetric {
 export interface TrendRunPoint {
   run_id: number;
   created_at: string;
+  /** 采集供应商（P1-5-BE 回填；历史空行可能缺省 ⇒ 可选） */
+  provider?: string | null;
+  /** 采集模型（P1-5-BE 回填；用于相邻 run 模型变化标注） */
+  model?: string | null;
   mention_rate: number | null;
   citation_rate: number | null;
   coverage: TrendCoverage;
