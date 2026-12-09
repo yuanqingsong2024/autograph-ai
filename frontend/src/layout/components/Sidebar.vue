@@ -162,7 +162,13 @@
               :class="{ active: isActive('/dashboard') }"
             >
               <el-icon class="nav-icon"><Odometer /></el-icon>
-              <span class="nav-text">仪表盘</span>
+              <el-tooltip
+                content="仪表盘"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">仪表盘</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/creation-center"
@@ -170,7 +176,13 @@
               :class="{ active: isActive('/creation-center') }"
             >
               <el-icon class="nav-icon"><EditPen /></el-icon>
-              <span class="nav-text">创作中心</span>
+              <el-tooltip
+                content="创作中心"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">创作中心</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/workspace"
@@ -178,7 +190,13 @@
               :class="{ active: isActive('/workspace') }"
             >
               <el-icon class="nav-icon"><Aim /></el-icon>
-              <span class="nav-text">内容工作台</span>
+              <el-tooltip
+                content="内容工作台"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">内容工作台</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/content-library"
@@ -186,7 +204,13 @@
               :class="{ active: isActive('/content-library') }"
             >
               <el-icon class="nav-icon"><Folder /></el-icon>
-              <span class="nav-text">内容库</span>
+              <el-tooltip
+                content="内容库"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">内容库</span>
+              </el-tooltip>
             </router-link>
           </div>
         </div>
@@ -223,7 +247,13 @@
               :class="{ active: isActive('/seo/analyze') }"
             >
               <el-icon class="nav-icon"><Search /></el-icon>
-              <span class="nav-text">SEO 分析</span>
+              <el-tooltip
+                content="SEO 分析"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">SEO 分析</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/seo/optimize"
@@ -231,7 +261,13 @@
               :class="{ active: isActive('/seo/optimize') }"
             >
               <el-icon class="nav-icon"><Operation /></el-icon>
-              <span class="nav-text">SEO 优化</span>
+              <el-tooltip
+                content="内容优化"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">内容优化</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/seo/keywords"
@@ -239,7 +275,13 @@
               :class="{ active: isActive('/seo/keywords') }"
             >
               <el-icon class="nav-icon"><Key /></el-icon>
-              <span class="nav-text">关键词研究</span>
+              <el-tooltip
+                content="关键词研究"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">关键词研究</span>
+              </el-tooltip>
             </router-link>
             <!-- F13：Brief 由关键词研究保存后跳转，归入 SEO 组（QA-1016 BUG-009） -->
             <router-link
@@ -263,7 +305,13 @@
               :class="{ active: isActive('/seo/competitors') }"
             >
               <el-icon class="nav-icon"><User /></el-icon>
-              <span class="nav-text">竞品分析</span>
+              <el-tooltip
+                content="竞品分析"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">竞品分析</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/seo/website-audit"
@@ -271,7 +319,13 @@
               :class="{ active: isActive('/seo/website-audit') }"
             >
               <el-icon class="nav-icon"><Document /></el-icon>
-              <span class="nav-text">网站审计</span>
+              <el-tooltip
+                content="网站审计"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">网站审计</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/seo/technical"
@@ -279,7 +333,13 @@
               :class="{ active: isActive('/seo/technical') }"
             >
               <el-icon class="nav-icon"><Cpu /></el-icon>
-              <span class="nav-text">技术 SEO</span>
+              <el-tooltip
+                content="技术 SEO"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">技术 SEO</span>
+              </el-tooltip>
             </router-link>
           </div>
         </div>
@@ -507,7 +567,13 @@
               :class="{ active: isActive('/settings') }"
             >
               <el-icon class="nav-icon"><Setting /></el-icon>
-              <span class="nav-text">系统设置</span>
+              <el-tooltip
+                content="系统设置"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">系统设置</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/messages"
@@ -515,7 +581,13 @@
               :class="{ active: isActive('/messages') }"
             >
               <el-icon class="nav-icon"><Bell /></el-icon>
-              <span class="nav-text">消息中心</span>
+              <el-tooltip
+                content="消息中心"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">消息中心</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/brand-profile"
@@ -523,7 +595,13 @@
               :class="{ active: isActive('/brand-profile') }"
             >
               <el-icon class="nav-icon"><PriceTag /></el-icon>
-              <span class="nav-text">品牌档案</span>
+              <el-tooltip
+                content="品牌档案"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">品牌档案</span>
+              </el-tooltip>
             </router-link>
             <router-link
               to="/profile"
@@ -531,7 +609,13 @@
               :class="{ active: isActive('/profile') }"
             >
               <el-icon class="nav-icon"><User /></el-icon>
-              <span class="nav-text">个人资料</span>
+              <el-tooltip
+                content="个人资料"
+                :disabled="appStore.sidebar.opened"
+                placement="right"
+              >
+                <span class="nav-text">个人资料</span>
+              </el-tooltip>
             </router-link>
           </div>
         </div>
