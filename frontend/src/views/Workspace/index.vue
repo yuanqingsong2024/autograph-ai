@@ -268,7 +268,7 @@
  * - AI 审核模式
  * - 处理结果展示
  */
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   EditPen,
@@ -389,16 +389,39 @@ function getIssueIcon(priority: string) {
   return icons[priority] || InfoFilled
 }
 
+// A-G7：提示「一次只显示一条」+「切换来源时清除旧提示」。
+// 根因：切到 SEO/GEO 标签会自动触发导入，各自弹 warning；ElMessage 默认堆叠且
+// 切换不清除旧提示，于是「SEO 导入」黄条 + 「GEO 导入」黄条同时叠在页底。
+// 做法：维护单个提示实例句柄，弹新提示前先 close 旧实例，保证任一时刻只有一条。
+let sourceMessageHandler: { close: () => void } | null = null
+function showSingleMessage(
+  type: 'success' | 'warning' | 'info' | 'error',
+  message: string,
+) {
+  if (sourceMessageHandler) {
+    sourceMessageHandler.close()
+    sourceMessageHandler = null
+  }
+  sourceMessageHandler = ElMessage({ type, message, grouping: false })
+}
+// 卸载时兜底关闭，避免离开页面后残留
+onBeforeUnmount(() => {
+  if (sourceMessageHandler) {
+    sourceMessageHandler.close()
+    sourceMessageHandler = null
+  }
+})
+
 // 文件上传成功：回显文件名 + 把正文载入文本框（A-S5）
 function handleUploadSuccess(response: any) {
   uploadedFileName.value = response.data?.fileName || response.data?.filename || '已上传文件'
   contentForm.content = response.data?.content || ''
-  ElMessage.success('文件上传成功，正文已载入')
+  showSingleMessage('success', '文件上传成功，正文已载入')
 }
 
 // 文件上传失败
 function handleUploadError(error: any) {
-  ElMessage.error('文件上传失败：' + (error.message || '未知错误'))
+  showSingleMessage('error', '文件上传失败：' + (error.message || '未知错误'))
 }
 
 // 从 SEO 导入
@@ -407,7 +430,7 @@ async function importFromSeo() {
     const res = await getLatestSeoAnalysis()
     const data = res?.data
     if (!data) {
-      ElMessage.warning('暂无 SEO 分析数据，请先到 SEO 分析页面完成分析')
+      showSingleMessage('warning', '暂无 SEO 分析数据，请先到 SEO 分析页面完成分析')
       return
     }
     contentForm.title = data.title_tag || contentForm.title
@@ -418,12 +441,12 @@ async function importFromSeo() {
       suggestions: data.suggestions || []
     }
     if (!contentForm.content) {
-      ElMessage.info('已导入 SEO 分析数据，请补充正文内容')
+      showSingleMessage('info', '已导入 SEO 分析数据，请补充正文内容')
     } else {
-      ElMessage.success('SEO 分析数据已导入')
+      showSingleMessage('success', 'SEO 分析数据已导入')
     }
   } catch (error: any) {
-    ElMessage.error('导入失败：' + (error?.message || '未知错误'))
+    showSingleMessage('error', '导入失败：' + (error?.message || '未知错误'))
   }
 }
 
@@ -433,7 +456,7 @@ async function importFromGeo() {
     const res = await getLatestGeoAnalysis()
     const data = res?.data
     if (!data) {
-      ElMessage.warning('暂无 GEO 分析数据，请先到 GEO 分析页面完成分析')
+      showSingleMessage('warning', '暂无 GEO 分析数据，请先到 GEO 分析页面完成分析')
       return
     }
     const suggestions = data.citationSuggestions ?? data.citation_suggestions ?? []
@@ -445,9 +468,9 @@ async function importFromGeo() {
       score: data.score,
       citationSuggestions: suggestions
     }
-    ElMessage.success('GEO 分析数据已导入')
+    showSingleMessage('success', 'GEO 分析数据已导入')
   } catch (error: any) {
-    ElMessage.error('导入失败：' + (error?.message || '未知错误'))
+    showSingleMessage('error', '导入失败：' + (error?.message || '未知错误'))
   }
 }
 

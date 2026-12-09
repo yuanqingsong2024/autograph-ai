@@ -230,20 +230,37 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  /* A-G7：下拉项内容区给足右侧留白，避免「已启用」徽标被下拉框右缘裁切。
+     el-select 下拉面板对选项内容有 overflow 裁剪，紧贴右缘的 tag 会被切掉。 */
+  gap: 12px;
+  padding-right: 12px;
+  box-sizing: border-box;
 }
 
 .brand-info {
   display: flex;
   flex-direction: column;
+  /* 名称过长时省略，把空间让给徽标，避免徽标被挤出可视区 */
+  min-width: 0;
+  flex: 1;
 }
 
 .brand-name {
   font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-tone {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+/* A-G7：徽标不被裁切 —— 不收缩、不换行、完整显示 */
+.brand-option .el-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-preview {

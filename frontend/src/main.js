@@ -9,6 +9,11 @@ import { createPinia } from "pinia";
 // 2) 不再 `import "element-plus/dist/index.css"` —— 样式随组件按需引入；
 // 3) 只补「非模板路径」需要的三样：全局配置、`v-loading` 指令、服务式组件的样式。
 import { provideGlobalConfig, ElLoading } from "element-plus";
+// A-G8/A-M2：Element Plus 组件内置文案（el-table 空态 "No Data"、el-pagination、
+// el-date-picker 等）默认是英文。按需引入后必须显式注入中文 locale，
+// 否则全站空态会冒出英文 "No Data"，与「统一中文『暂无…』」要求冲突。
+// 注意：locale 走 ES 子路径，不会把全量组件桶带回首屏（仍按需引入）。
+import zhCn from "element-plus/es/locale/lang/zh-cn";
 // 服务式组件（ElMessage / ElMessageBox / ElNotification / ElLoading）在 113+ 处以
 // `import { ElMessage } from "element-plus"` 显式引入，解析器不介入，样式必须显式引。
 import "element-plus/es/components/message/style/css";
@@ -55,6 +60,8 @@ provideGlobalConfig(
   {
     size: "default",
     zIndex: 3000,
+    // A-G8/A-M2：组件内置文案统一中文（el-table 空态不再显示英文 "No Data"）
+    locale: zhCn,
     message: {
       offset: 60,
     },

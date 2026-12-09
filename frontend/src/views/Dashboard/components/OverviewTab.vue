@@ -35,6 +35,7 @@
         :activities="recentActivities"
         :system-health="systemHealth"
         :loading="!loaded"
+        :refreshing="activitiesRefreshing"
         class="stagger-enter"
         style="--stagger-index: 4"
         @refresh="refreshActivities"
@@ -97,6 +98,7 @@ const {
   trendPeriod,
   setPeriod,
   refreshActivities,
+  activitiesRefreshing,
 } = useDashboardData();
 
 // PageHeader 统计数据已移到外部
