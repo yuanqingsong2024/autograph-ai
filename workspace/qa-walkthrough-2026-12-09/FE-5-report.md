@@ -141,7 +141,7 @@
 |---|---|---|---|
 | 浏览器标题 = 侧边栏 = 页内标题（/geo/eeat） | **修了** | 比对 `router/index.ts` meta.title、`Sidebar.vue`、`EEATChecklist.vue` PageHeader | 三处均为 `E-E-A-T 评估`（`grep` 复核） |
 | /geo/citability 页内标题多「GEO」 | **修了** | 页内 `<h1>` 改为与侧边栏一致 | `可引用性评分` |
-| 「真清单」语义不清 | **修了** | 文案替换 | 全域无「真清单」残留 |
+| 「真清单」语义不清 | **修了（用户可见文案）** | 文案替换 + `grep -rn "真清单" src/` | 所有用户可见 UI 文案已清除；仅剩 3 处**代码注释**历史引用（`geoEeat.ts:3`、`EEATChecklist.spec.ts:4` 注释头、`router/index.ts:418` 修复说明注释），不渲染到界面，故不影响用户。UI 层 0 残留 |
 
 ### C-M2（轻微）
 
