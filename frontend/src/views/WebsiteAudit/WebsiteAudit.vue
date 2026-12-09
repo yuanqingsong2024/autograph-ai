@@ -28,11 +28,19 @@
                   v-model="form.url"
                   placeholder="https://example.com"
                   clearable
+                  class="audit-url-input"
                 >
                   <template #prefix>
                     <el-icon><Link /></el-icon>
                   </template>
                 </el-input>
+                <!-- B-S5 / B-G4 / B-G8：禁用原因用 inline 文字给在按钮旁，不依赖 tooltip -->
+                <div v-if="!form.url.trim()" class="form-inline-hint">
+                  请输入网站 URL 后再开始审计
+                </div>
+                <div v-else-if="!isValidUrl(form.url)" class="form-inline-hint is-error">
+                  URL 格式不正确，需以 http:// 或 https:// 开头
+                </div>
               </el-form-item>
               <el-form-item label="最大页面数" prop="max_pages">
                 <el-input-number
@@ -43,6 +51,10 @@
                   style="width: 100%"
                 />
                 <div class="form-tip">限制爬取的页面数量，默认 50</div>
+                <!-- B-S5：给最大页面数一个自洽的校验提示，避免「始终 invalid 但填 5 又可用」的矛盾 -->
+                <div v-if="form.max_pages < 1 || form.max_pages > 500" class="form-inline-hint is-error">
+                  最大页面数需在 1–500 之间
+                </div>
               </el-form-item>
               <el-form-item label="目标关键词（可选）">
                 <el-input
@@ -588,7 +600,13 @@ async function handleStartAudit() {
       startStatusPolling();
       loadHistory();
     } catch (error: any) {
-      ElMessage.error(error.response?.data?.message || '启动审计失败');
+      // B-S5：失败原因必须可读。优先用后端 message / detail，避免只给「启动审计失败」一句。
+      const raw = error?.response?.data ?? error?.data ?? error;
+      const detail =
+        typeof raw === 'string'
+          ? raw
+          : raw?.message || raw?.detail || error?.message || '';
+      ElMessage.error(detail ? `启动审计失败：${detail}` : '启动审计失败，请稍后重试或联系管理员');
     } finally {
       loading.value = false;
     }
@@ -867,6 +885,24 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 4px;
+}
+
+/* B-S5 / B-G8：占位示例网址必须用浅色 placeholder，与真实值区分 */
+.audit-url-input :deep(input::placeholder),
+.audit-url-input :deep(input::-webkit-input-placeholder) {
+  color: var(--el-text-color-placeholder, #a8abb2);
+  opacity: 1;
+}
+
+/* B-S5 / B-G4：禁用原因 inline 提示，放在按钮旁可见处 */
+.form-inline-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.form-inline-hint.is-error {
+  color: var(--el-color-danger);
 }
 
 .keyword-tags {
