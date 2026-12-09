@@ -638,6 +638,8 @@ class GeoAIVisibilityService:
             "id": run.id,
             "status": run.status,
             "trigger": trigger,
+            "provider": run.provider,
+            "model": run.model,
             "expected": expected,
             "completed": completed,
             "failed": failed,
@@ -1232,6 +1234,8 @@ class GeoAIVisibilityService:
                 {
                     "run_id": run.id,
                     "created_at": run.created_at,
+                    "provider": run.provider,
+                    "model": run.model,
                     "mention_rate": round(mentions / answered * 100, 1) if answered else None,
                     "citation_rate": round(citations / answered * 100, 1) if answered else None,
                     "coverage": {
@@ -1332,8 +1336,18 @@ class GeoAIVisibilityService:
         failed = 0
         now = datetime.now(timezone.utc)
         search_adapter = adapter or self._build_search_adapter()
+        # 采集到的模型/供应商元数据（实际采样执行后才回填 run 级列）。
+        # 取值优先级：首个 answered 观测 > 首个有值的观测；answer_status=failed
+        # 的观测（如采集异常）其 model 可能是 "error"，不作为回填来源。
+        backfill_model: Optional[str] = None
+        backfill_provider: Optional[str] = None
+        first_model: Optional[str] = None
+        first_provider: Optional[str] = None
 
         for obs in observations:
+            # 单观测元数据捕获：_execute_observation 内部拿到 adapter 的
+            # AISearchResult，把 model / provider 暴露到本 dict（实际采样后）。
+            captured: dict[str, Optional[str]] = {}
             try:
                 outcome = self._execute_observation(
                     sampling_service=sampling_service,
@@ -1345,7 +1359,20 @@ class GeoAIVisibilityService:
                     competitor_domains=competitor_domains,
                     search_adapter=search_adapter,
                     now=now,
+                    captured=captured,
                 )
+                # 回填来源优先级：首个 answered 观测 > 首个有值的观测。
+                # answered 观测代表真实模型返回，其 model/provider 最可信；
+                # failed/no_answer 仅在尚无 answered 时兜底采用首个有值项。
+                cap_model = captured.get("model")
+                cap_provider = captured.get("provider")
+                if cap_model or cap_provider:
+                    if outcome == "answered" and backfill_model is None and backfill_provider is None:
+                        backfill_model = cap_model
+                        backfill_provider = cap_provider
+                    if first_model is None and first_provider is None:
+                        first_model = cap_model
+                        first_provider = cap_provider
                 if outcome == "answered":
                     succeeded += 1
                 else:
@@ -1357,6 +1384,17 @@ class GeoAIVisibilityService:
                 obs.error = "SAMPLING_EXCEPTION"[:64]
                 obs.updated_at = now
                 self.repository.save_observation(obs)
+
+        # 实际采样执行之后回填 run 级 provider/model（验收要求：非创建时凭空填）。
+        # 取值：首个 answered 观测 > 首个有值观测；两者都无则如实留空（不编造）。
+        # 不写迁移去回填存量空行，不用模型名反推 provider，不往 platform 塞模型名。
+        resolved_model = backfill_model if backfill_model is not None else first_model
+        resolved_provider = backfill_provider if backfill_provider is not None else first_provider
+        if resolved_model is not None or resolved_provider is not None:
+            run.model = resolved_model
+            run.provider = resolved_provider
+            self.db.commit()
+            self.db.refresh(run)
         self._finish_run(sampling_service, run, succeeded, failed)
 
     def _build_search_adapter(self):
@@ -1376,6 +1414,7 @@ class GeoAIVisibilityService:
         competitor_domains: list[str],
         search_adapter: Any,
         now: datetime,
+        captured: dict[str, Optional[str]],
     ) -> str:
         """执行单个观测行；返回 'answered' / 'no_answer' / 'failed'。"""
         question = self.db.query(GEOQuestion).filter(
@@ -1414,6 +1453,19 @@ class GeoAIVisibilityService:
                 sampling_service, run, obs, question.id, code, str(raw_error)[:200], now
             )
             return "failed"
+
+        # 采集成功路径：从 adapter 的 AISearchResult 提取模型/供应商元数据。
+        # - model：result.model（geo_search_adapter 由 chat 返回体 "model" 键填充）
+        # - provider：chat 返回体 "provider" 键，随 raw_response 原样携带
+        #   （openai_adapter 等返回 {"provider": ...}）。**绝不**用模型名反推 provider；
+        #   返回体缺该键时如实留 None，由 run 级回填判定「provider 不可得」。
+        cap_model = (result.model or "").strip() or None
+        raw_provider = None
+        if isinstance(result.raw_response, dict):
+            raw_provider = result.raw_response.get("provider")
+        cap_provider = (str(raw_provider).strip() or None) if raw_provider else None
+        captured["model"] = cap_model
+        captured["provider"] = cap_provider
 
         answer_text = (result.answer or "").strip()
         if not answer_text or answer_text.startswith("搜索失败:"):

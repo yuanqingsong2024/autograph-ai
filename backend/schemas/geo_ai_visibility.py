@@ -122,6 +122,8 @@ class TrackerRecentRunOut(BaseModel):
     id: int
     status: str
     trigger: str  # baseline / scheduled / manual
+    provider: Optional[str] = Field(None, description="实际采样供应商（采集后回填；不可得时留空）")
+    model: Optional[str] = Field(None, description="实际采样模型（采集后回填）")
     expected: int
     completed: int
     failed: int
@@ -354,6 +356,8 @@ class TrendRunOut(BaseModel):
 
     run_id: int
     created_at: datetime
+    provider: Optional[str] = Field(None, description="该 run 的实际采样供应商（采集后回填；不可得时留空）")
+    model: Optional[str] = Field(None, description="该 run 的实际采样模型（采集后回填）")
     mention_rate: Optional[float] = Field(None, description="该 run 的品牌提及比例")
     citation_rate: Optional[float] = Field(None, description="该 run 的引用来源比例")
     coverage: TrendCoverageOut
