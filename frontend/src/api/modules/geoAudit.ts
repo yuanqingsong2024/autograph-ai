@@ -339,19 +339,20 @@ export function formatScore(score: number): string {
 }
 
 /**
- * 导出审计报告
- * @param auditId 审计任务 ID
- * @param format 报告格式（pdf/html/docx）
+ * 导出审计报告 PDF
+ *
+ * 后端真实端点为 POST /geo-audit/report，接收 WebsiteAuditRequest 请求体
+ * （与 /website 同参），返回 PDF 文件流。**不存在** audit id 概念，因此
+ * 不再传 id，改为直接回传审计请求参数。
+ * @param request 审计请求参数（url/max_pages/content_type/target_platforms）
  */
 export async function exportAuditReport(
-  auditId: string | number,
-  format: 'pdf' | 'html' | 'docx' = 'pdf'
+  request: WebsiteAuditRequest
 ): Promise<Blob> {
-  const response = await service.get(`/geo/audit/${auditId}/export`, {
-    params: { format },
+  const response = await service.post('/geo-audit/report', request, {
     responseType: 'blob',
   })
-  return response.data
+  return response as unknown as Blob
 }
 
 // ============================================================================
