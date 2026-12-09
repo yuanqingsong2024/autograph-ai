@@ -1031,7 +1031,7 @@ async def optimize_geo_with_ai(
             if not manager.has_available_model():
                 raise HTTPException(
                     status_code=503,
-                    detail="无可用的 AI 模型，请先在设置中配置 API 密钥"
+                    detail="尚未配置可用的 AI 模型供应商，请到 设置 → AI 模型 添加供应商（填写 API Key）并设为默认模型后重试",
                 )
         except Exception as model_check_error:
             if isinstance(model_check_error, HTTPException):
