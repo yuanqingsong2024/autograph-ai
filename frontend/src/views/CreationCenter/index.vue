@@ -85,12 +85,12 @@
                 @collection-complete="handleCollectionComplete"
                 @send-to-generation="handleSendToGeneration"
               />
+              <!-- A-S3：置灰原因「先去采集」跳回采集步 -->
               <AIGenerationTab
                 v-else-if="activeStep === 1"
                 key="generation"
                 @generation-complete="handleGenerationComplete"
                 @send-to-publishing="handleSendToPublishing"
-                <!-- A-S3：置灰原因「先去采集」跳回采集步 -->
                 @switch-step="setStep"
               />
               <!-- 采样步：显示采样说明 + 引导去侧栏操作 -->
