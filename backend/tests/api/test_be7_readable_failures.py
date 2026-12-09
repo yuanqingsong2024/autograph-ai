@@ -99,21 +99,62 @@ def test_workspace_upload_whitespace_only_rejected(authed_client):
 # C-S1 · /geo/dashboard/check-brand 失败分支必须返回可读 reason + 建议
 # ---------------------------------------------------------------------------
 
-def test_check_brand_returns_readable_reason(authed_client):
-    """变异：删除 detail.message ⇒ message 回退为通用文案 ⇒ 打红"""
+def test_check_brand_empty_brand_returns_readable_reason(authed_client):
+    """C-S1：空品牌必须给可读原因，不得静默、不得回传对象。
+
+    变异：把 brand_name 的 min_length=1 去掉（或把 400 分支的 detail 改成 dict）
+    ⇒ 本用例打红。
+    """
+    # 用全空白：能通过 Query 的 min_length=1，但进函数后 strip() 为空 ⇒ 走函数内 400 分支。
+    # （用空字符串会先被 FastAPI 的 min_length 拦成 422，测不到函数体分支。）
+    resp = authed_client.post(
+        "/api/v1/geo/dashboard/check-brand",
+        params={"brand_name": "   ", "platform": "all"},
+    )
+    assert resp.status_code == 400, resp.text
+    body = resp.json()
+    msg = body.get("message", "")
+    assert isinstance(msg, str) and msg, f"message 必须是可读字符串，实际：{body!r}"
+    assert "brand_name" in msg or "品牌" in msg, f"应说明缺失的是品牌名称，实际：{msg!r}"
+    # 绝不能是对象形态（前端会渲染成 [object Object]）
+    assert not isinstance(body.get("detail"), (dict, list)), (
+        f"detail 不得回传 dict/list，否则前端渲染成 [object Object]，实际：{body.get('detail')!r}"
+    )
+    assert not isinstance(body.get("message"), (dict, list)), (
+        f"message 不得是 dict/list，否则前端渲染成 [object Object]，实际：{body.get('message')!r}"
+    )
+
+
+def test_check_brand_failure_detail_is_readable_string(authed_client, monkeypatch):
+    """C-S1：后端调用失败时 detail 必须是可读字符串，不得回传对象。
+
+    变异：把 502 分支的 detail 改回 dict ⇒ 本用例打红。
+    """
+    # 注意：geo_dashboard 是在函数体内 `from backend.services.geo_search_adapter import
+    # get_geo_search_adapter`，因此必须 patch **源模块**的属性，patch 路由模块无效。
+    import backend.services.geo_search_adapter as gsa
+
+    class _Boom:
+        async def search(self, **kwargs):
+            raise RuntimeError("adapter down")
+
+    monkeypatch.setattr(gsa, "get_geo_search_adapter", lambda: _Boom(), raising=True)
+
     resp = authed_client.post(
         "/api/v1/geo/dashboard/check-brand",
         params={"brand_name": "Autograph", "platform": "all"},
     )
-    assert resp.status_code == 501
+    # 无论成功还是失败，都不允许把对象直接抛给前端
     body = resp.json()
-    # 全局 HTTPException handler 展开后的顶层形态
-    assert body.get("error_code") == "FEATURE_NOT_AVAILABLE"
-    msg = body.get("message", "")
-    assert isinstance(msg, str) and "开发" in msg, f"应说明功能开发中，实际：{msg!r}"
-    # reason + suggestion 让前端可直接展示可操作建议
-    detail = body.get("detail") or {}
-    assert detail.get("reason"), "必须返回业务根因"
-    assert "citation-tracker" in (detail.get("suggestion", "") + detail.get("alternative_route", "")), (
-        "必须给出替代路径"
+    # 确认真的走进了失败分支（否则本用例只是空转）
+    assert resp.status_code != 200, (
+        f"monkeypatch 未生效，本用例空转；实际响应：{resp.status_code} {body!r}"
     )
+    assert not isinstance(body.get("detail"), (dict, list)), (
+        f"detail 不得回传 dict/list，实际：{body.get('detail')!r}"
+    )
+    if resp.status_code != 200:
+        msg = body.get("message", "")
+        assert isinstance(msg, str) and msg, f"失败时 message 必须可读，实际：{body!r}"
+        # 必须是本端点自己的可读文案，而不是通用兜底或原始异常
+        assert "检查引用失败" in msg, f"应说明是引用检查失败，实际：{msg!r}"
