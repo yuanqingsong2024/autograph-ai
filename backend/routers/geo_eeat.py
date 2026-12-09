@@ -42,6 +42,7 @@ class EEATAnalyzeRequest(BaseModel):
     content: str = Field(..., min_length=1, max_length=50000, description="正文内容（必填）")
     title: Optional[str] = Field(None, max_length=500, description="文章标题")
     url: Optional[str] = Field(None, max_length=1000, description="文章 URL")
+    html: Optional[str] = Field(None, max_length=500000, description="页面 HTML（可选，粘贴后直接解析 JSON-LD）")
     metadata: Optional[EEATMetadata] = Field(None, description="元数据")
 
 
@@ -94,12 +95,26 @@ async def analyze_eeat(
         service = EEATChecklistService(db)
         metadata_dict = request.metadata.model_dump() if request.metadata else None
 
+        # P1-7: 解析 JSON-LD 机构/作者信号（仅展示，不参与评分）
+        # 优先级：粘贴 HTML > 抓取 URL > 无（降级为「未检出」）
+        from backend.services.jsonld_signal_extractor import (
+            extract_signals_from_html,
+            extract_signals_from_url,
+        )
+        if request.html:
+            jsonld_signals = extract_signals_from_html(request.html)
+        elif request.url:
+            jsonld_signals = await extract_signals_from_url(request.url)
+        else:
+            jsonld_signals = {"status": "not_found", "reason": "未提供 HTML 或 URL"}
+
         result = service.analyze(
             content=request.content,
             title=request.title,
             url=request.url,
             metadata=metadata_dict,
         )
+        result["jsonld_signals"] = jsonld_signals
 
         return BaseResponse(
             success=True,
