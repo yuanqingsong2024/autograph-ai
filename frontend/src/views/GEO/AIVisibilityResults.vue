@@ -62,6 +62,40 @@
           </div>
         </div>
 
+        <!-- 数据口径说明卡（固定呈现；文案全部来自 aiVisibilityConstants） -->
+        <el-card
+          shadow="never"
+          class="ai-visibility-results__caliber-card"
+          data-testid="caliber-card"
+        >
+          <div class="ai-visibility-results__caliber-title">
+            {{ CALIBER_CARD_TITLE }}
+          </div>
+          <ul class="ai-visibility-results__caliber-list">
+            <li
+              v-for="(point, idx) in CALIBER_CARD_POINTS"
+              :key="idx"
+              class="ai-visibility-results__caliber-item"
+            >
+              {{ point }}
+            </li>
+          </ul>
+          <div class="ai-visibility-results__caliber-sample">
+            <span class="ai-visibility-results__caliber-sample-label">{{
+              CALIBER_SAMPLE_SIZE_LABEL
+            }}</span>
+            <span
+              class="ai-visibility-results__caliber-sample-value"
+              data-testid="caliber-sample-size"
+              >{{
+                coverage && coverage.expected > 0
+                  ? coverage.expected
+                  : CALIBER_SAMPLE_SIZE_EMPTY
+              }}</span
+            >
+          </div>
+        </el-card>
+
         <!-- 详情加载失败 -->
         <el-alert
           v-if="detailError"
@@ -375,6 +409,10 @@ import {
 import { listBrands, listQuestionSets } from "@/api/modules/geo_trusted";
 import {
   SCHEDULE_LABELS,
+  CALIBER_CARD_TITLE,
+  CALIBER_CARD_POINTS,
+  CALIBER_SAMPLE_SIZE_LABEL,
+  CALIBER_SAMPLE_SIZE_EMPTY,
   formatShortTime,
   type ScheduleInterval,
 } from "@/views/GEO/aiVisibilityConstants";

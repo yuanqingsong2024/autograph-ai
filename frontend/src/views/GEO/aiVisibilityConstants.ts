@@ -270,11 +270,61 @@ export function trendChangeText(
   return `${arrow}${Math.abs(change)} 个百分点`;
 }
 
+// ============================================================================
+// 趋势「采集模型变化」标注（P1-5）
+// ⚠️ 这是图上额外的可见提示，不是第 6 个 comparison 状态；不改上方五态语义。
+//    判定 = 相邻两次采样的 model 均存在且不等；任一缺 model ⇒ 不标注。
+// ============================================================================
+
+/** 模型变化标注文案（趋势图相邻 run 换模型时呈现） */
+export const TREND_MODEL_CHANGE_NOTE =
+  "采集模型变化，前后不可直接比较";
+
+/** data-testid，供单测定位标注条 */
+export const TREND_MODEL_CHANGE_TESTID = "trend-model-change";
+
+/**
+ * 判定 runs 是否存在「相邻采样模型变化」。
+ * 仅当相邻两次采样的 model 均为非空且不相等时返回 true；任一缺 model ⇒ false。
+ */
+export function hasTrendModelChange(
+  runs: Array<{ model?: string | null }>,
+): boolean {
+  for (let i = 1; i < runs.length; i += 1) {
+    const prev = runs[i - 1]?.model;
+    const curr = runs[i]?.model;
+    if (prev && curr && prev !== curr) return true;
+  }
+  return false;
+}
+
 /** 完成率门禁（趋势与覆盖率共用；与 backend MIN_COVERAGE=0.9 对齐） */
 export const COVERAGE_MIN = 0.9;
 
 /** 数据来源标记（不编造数值的固定模板，copy-rules §7） */
 export const SOURCE_MARK_AI_ANSWER = "数据源：AI 答案观测（自有模型 API 采样）";
+
+// ============================================================================
+// 口径说明卡（P1-5）：结果页固定呈现的三点口径
+// ⚠️ 文案落地裁判——页面不得散写，必须从本文件取。
+//    措辞已避开 BANNED_PHRASES（不用「官方收录/排名/已被引用」类表述）。
+// ============================================================================
+
+/** 口径说明卡标题 */
+export const CALIBER_CARD_TITLE = "数据口径说明";
+
+/** 口径说明卡固定三条（顺序与验收 A 一致） */
+export const CALIBER_CARD_POINTS: string[] = [
+  "这里采到的是模型接口返回的结果，不等同于用户在某个消费端界面里看到的内容。",
+  "数据用于观察变化方向，不代表任何榜单或名次。",
+  "每题样本数：每个问题按追踪器配置被重复采样，下列样本量即为口径分母（含失败与无回答）。",
+];
+
+/** 每题样本数取值标签（真实数据 = coverage.expected，不编造） */
+export const CALIBER_SAMPLE_SIZE_LABEL = "本次运行每题期望样本数";
+
+/** 每题样本数未加载 / 无数据时的占位（不编造数字） */
+export const CALIBER_SAMPLE_SIZE_EMPTY = "暂无";
 
 // ============================================================================
 // 时间格式化

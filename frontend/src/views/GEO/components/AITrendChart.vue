@@ -32,6 +32,16 @@
       {{ comparisonView.text }}
     </div>
 
+    <!-- 采集模型变化标注（额外可见提示，非第 6 个 comparison 状态） -->
+    <div
+      v-if="modelChanged"
+      :data-testid="TREND_MODEL_CHANGE_TESTID"
+      class="ai-trend-chart__model-change"
+      role="note"
+    >
+      {{ TREND_MODEL_CHANGE_NOTE }}
+    </div>
+
     <!-- 变化数字（仅 comparable 且 change 非 null 显示；其余 — ） -->
     <div class="ai-trend-chart__delta" data-testid="trend-delta">
       <template v-if="trend">
@@ -134,6 +144,9 @@ import {
   COVERAGE_MIN,
   SOURCE_MARK_AI_ANSWER,
   TREND_COMPARISON_VIEWS,
+  TREND_MODEL_CHANGE_NOTE,
+  TREND_MODEL_CHANGE_TESTID,
+  hasTrendModelChange,
   trendChangeText,
   formatShortTime,
 } from "@/views/GEO/aiVisibilityConstants";
@@ -173,6 +186,20 @@ const isNoData = computed(() => {
   if (!props.trend) return false;
   if (props.trend.comparison === "no_data") return true;
   return props.trend.runs.length === 0;
+});
+
+/**
+ * 相邻采样模型变化判定（按时间升序，与图表 x 轴一致）。
+ * 独立于 5 种 comparison 状态的额外可见提示。
+ */
+const modelChanged = computed(() => {
+  const runs = (props.trend?.runs ?? [])
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+    );
+  return hasTrendModelChange(runs);
 });
 
 interface DeltaItem {
@@ -375,6 +402,18 @@ const chartOption = computed(() => {
 .ai-trend-chart__comparison-icon {
   font-size: 14px;
   flex-shrink: 0;
+}
+
+.ai-trend-chart__model-change {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: rgba(118, 75, 162, 0.1);
+  color: #6b3fa0;
+  border: 1px solid rgba(118, 75, 162, 0.35);
 }
 
 .ai-trend-chart__delta {
