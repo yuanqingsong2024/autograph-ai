@@ -4,7 +4,7 @@ GEO 仪表盘 API
 提供 GEO 整体数据概览。
 F1 E-E-A-T 真清单与 Dashboard 去假 [AG-OPT-004]
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
 try:
@@ -160,8 +160,8 @@ async def get_eeat_analysis(
 
 @router.post("/check-brand", response_model=BaseResponse)
 async def check_brand_mention(
-    brand_name: str,
-    platform: str = "all",
+    brand_name: str = Query(..., min_length=1, description="品牌名称"),
+    platform: str = Query("all", description="平台 ID（all/doubao/wenxin/qwen）"),
     current_user: dict = Depends(get_current_user)
 ):
     """检查品牌在 AI 平台被引用情况（BE-2 C-S1 真实实现）。
