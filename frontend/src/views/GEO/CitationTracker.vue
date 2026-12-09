@@ -114,6 +114,13 @@
               <el-form-item label="内容标题">
                 <el-input v-model="checkForm.title" placeholder="输入内容标题" />
               </el-form-item>
+              <el-form-item label="内容 URL">
+                <el-input
+                  v-model="checkForm.content_url"
+                  placeholder="可选：已发布内容的链接（从发布记录「去观察引用」带入）"
+                  data-testid="citation-content-url"
+                />
+              </el-form-item>
               <el-form-item label="内容正文">
                 <el-input
                   v-model="checkForm.content"
@@ -488,6 +495,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { DataAnalysis, CircleCheck, TrendCharts, Monitor, InfoFilled } from '@element-plus/icons-vue'
 import {
@@ -538,6 +546,10 @@ const verifyLoading = ref(false)
 const checkForm = reactive({
   title: '',
   content: '',
+  // 内容 URL：从「发布记录 → 去观察引用」跳转带入的真实已发布链接（可选）。
+  // /citation/check 契约当前未声明该字段，但后端 Pydantic 默认忽略未知字段，
+  // 透传后向契约对齐（observe 接口已支持 content_url），不影响现有检测。
+  content_url: '',
   // 免费档单选：默认 perplexity（与后端 FREE_TIER_DEFAULT_PLATFORM 一致）
   platform: FREE_TIER_DEFAULT_PLATFORM,
   // 付费档多选：留空 = 全平台（契约 §4.1：空列表等同不传）
@@ -754,6 +766,8 @@ async function handleCheck() {
     const res = await checkCitation({
       content: checkForm.content,
       title: checkForm.title || '',
+      // 透传内容 URL（来自发布记录带入的可选项）；空值不传
+      ...(checkForm.content_url ? { content_url: checkForm.content_url } : {}),
       platforms: platformPayload.platforms,
       ...(platformPayload.platform ? { platform: platformPayload.platform } : {}),
       keywords,
@@ -911,7 +925,26 @@ function formatTime(time: string | undefined): string {
 }
 
 // 初始化
+const route = useRoute()
+
+/**
+ * 读取路由 query，预填「引用观察」表单。
+ * 来源：创作中心发布记录列表的「去观察引用」入口（P1-9-FE）。
+ * 只在有 url/title 时预填，避免清空用户已输入内容。
+ * ⛔ 这里只做预填，不在挂载时自动发起任何检测请求。
+ */
+function applyQueryPrefill() {
+  const url = typeof route.query.url === 'string' ? route.query.url : ''
+  const title = typeof route.query.title === 'string' ? route.query.title : ''
+  if (url || title) {
+    if (title) checkForm.title = title
+    if (url) checkForm.content_url = url
+    activeTab.value = 'check'
+  }
+}
+
 onMounted(() => {
+  applyQueryPrefill()
   loadPlatforms()
   loadStats()
   loadTracks()

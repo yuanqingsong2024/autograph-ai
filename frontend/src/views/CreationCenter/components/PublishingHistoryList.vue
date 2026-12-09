@@ -55,6 +55,28 @@
             >
               <span class="history-content">{{ record.title }}</span>
             </el-tooltip>
+            <!-- 引用观察入口 / 无真实 URL 的原因（杜绝假链接） -->
+            <div class="history-citation">
+              <el-button
+                v-if="citationEntry(record).showEntry"
+                text
+                type="primary"
+                size="small"
+                class="citation-entry-btn"
+                :data-testid="`citation-entry-${record.id}`"
+                @click="$emit('observe-citation', citationEntry(record))"
+              >
+                <el-icon><View /></el-icon>
+                去观察引用
+              </el-button>
+              <span
+                v-else
+                class="citation-reason"
+                :data-testid="`citation-reason-${record.id}`"
+              >
+                {{ citationEntry(record).reason }}
+              </span>
+            </div>
           </div>
           <div class="history-platforms">
             <el-tag
@@ -78,8 +100,9 @@
 </template>
 
 <script setup>
-import { ArrowRight, Clock, Loading } from "@element-plus/icons-vue";
+import { ArrowRight, Clock, Loading, View } from "@element-plus/icons-vue";
 import SkeletonCard from "@/components/SkeletonCard.vue";
+import { resolveCitationEntry } from "../composables/publishCitationEntry";
 
 defineProps({
   items: { type: Array, default: () => [] },
@@ -92,7 +115,19 @@ defineProps({
   platformName: { type: Function, required: true },
 });
 
-defineEmits(["view-all"]);
+defineEmits(["view-all", "observe-citation"]);
+
+/**
+ * 每条记录只算一次入口/原因（模板里复用，避免重复计算）。
+ * 单一判定源在 publishCitationEntry.js，本组件只负责渲染。
+ */
+const entryCache = new WeakMap();
+const citationEntry = (record) => {
+  if (entryCache.has(record)) return entryCache.get(record);
+  const resolved = resolveCitationEntry(record);
+  entryCache.set(record, resolved);
+  return resolved;
+};
 </script>
 
 <style scoped>
@@ -172,6 +207,17 @@ defineEmits(["view-all"]);
 .history-item-main {
   flex: 1;
   min-width: 0;
+}
+
+/* 引用观察入口 / 原因行：位于标题下，文案明确解释「为什么没有 URL」 */
+.history-citation {
+  margin-top: 2px;
+}
+
+.citation-reason {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
 }
 
 .history-content {

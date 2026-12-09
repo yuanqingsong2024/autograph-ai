@@ -166,6 +166,7 @@
     <PublishingHistoryList
       :platform-name="getPlatformName"
       @view-all="handleViewAllHistory"
+      @observe-citation="handleObserveCitation"
       :items="historyItems"
       :total="historyTotal"
       :max-display="maxHistoryDisplay"
@@ -251,15 +252,28 @@ const publishingStatus = ref([]);
 const historyList = useHistoryList({
   fetchList: (params) => api.publishing.getList(params),
   pageSize: 10,
-  transform: (item) => ({
-    id: item.id,
-    title: item.title || item.content?.substring(0, 30) || "未命名内容",
-    platforms: (item.platforms || []).map((p) => ({
-      name: typeof p === "string" ? p : p.name,
-      success: typeof p === "string" ? true : p.success !== false,
-    })),
-    time: formatTime(item.created_at || item.createdAt || item.publishedAt),
-  }),
+  // 透传引用观察入口所需字段：publish_url / has_publish_url / platform /
+  // platform_post_id（后端 /publishing/list 返回 platform 为单数字符串，
+  // 这里兼容 platforms 数组与 platform 单值两种形态，见 P1-9-FE 报告）。
+  transform: (item) => {
+    const platformSource = (item.platforms || []).length
+      ? item.platforms
+      : item.platform
+        ? [{ name: item.platform, success: item.status !== "error" }]
+        : [];
+    return {
+      id: item.id,
+      title: item.title || item.content?.substring(0, 30) || "未命名内容",
+      platforms: (platformSource).map((p) => ({
+        name: typeof p === "string" ? p : p.name,
+        success: typeof p === "string" ? true : p.success !== false,
+      })),
+      time: formatTime(item.created_at || item.createdAt || item.publishedAt),
+      publish_url: item.publish_url || "",
+      has_publish_url: item.has_publish_url === true,
+      platform_post_id: item.platform_post_id || "",
+    };
+  },
 });
 const {
   items: historyItems,
@@ -614,6 +628,19 @@ const handleViewAllHistory = () => {
   router.push({
     path: "/content-library",
     query: { type: "published" },
+  });
+};
+
+/**
+ * 跳转引用观察（只做入口跳转，不在发布页发起引用检查）。
+ * 带上真实 URL 与标题，供 CitationTracker 预填「引用观察」表单。
+ * ⛔ 这里绝不调用 observeCitation / checkCitation。
+ */
+const handleObserveCitation = (entry) => {
+  if (!entry?.showEntry) return;
+  router.push({
+    path: "/geo/citation-tracker",
+    query: { url: entry.url, title: entry.title },
   });
 };
 
