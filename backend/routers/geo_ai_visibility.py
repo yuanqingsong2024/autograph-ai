@@ -195,6 +195,8 @@ async def get_ai_tracker(
             "id": r["id"],
             "status": r["status"],
             "trigger": r["trigger"],
+            "provider": r.get("provider"),
+            "model": r.get("model"),
             "expected": r["expected"],
             "completed": r["completed"],
             "failed": r["failed"],

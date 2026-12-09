@@ -436,6 +436,180 @@ def test_f02_f03_manual_run_and_boolean_brands(api_client: TestClient) -> None:
     assert run_detail["status"] == "succeeded"
 
 
+# =============================================================================
+# P1-5-BE：AI-VIS 采样后回填 run 级 provider/model
+# =============================================================================
+
+
+class ProviderSearchAdapter(FakeSearchAdapter):
+    """模拟真实 adapter 的返回体：raw_response 同时携带 provider 键。
+
+    与 FakeSearchAdapter 的差异：raw_response 里额外带 "provider"（模拟
+    openai_adapter 等返回 {"provider": "openai", "model": ...} 的真实形态），
+    用于验证 provider 也随采样结果被回填。
+    """
+
+    def __init__(self, *, provider: Optional[str] = "openai", model: str = "kimi-k3.1-pro") -> None:
+        super().__init__()
+        self._provider = provider
+        self._model = model
+
+    async def search(self, query: str, brand_name: str, context: dict | None = None) -> AISearchResult:
+        result = await super().search(query, brand_name, context)
+        # 在父类返回的 raw_response 上追加 provider（不反推，仅回放真实返回体字段）
+        raw = dict(result.raw_response)
+        if self._provider is not None:
+            raw["provider"] = self._provider
+        # dataclass 不可变字段用 object.__setattr__ 规避（仅测试替身）
+        object.__setattr__(result, "raw_response", raw)
+        object.__setattr__(result, "model", self._model)
+        return result
+
+
+def test_p1_5_backfills_provider_model_after_sampling(api_client: TestClient) -> None:
+    """采样执行后 run.provider/.model 回填真实值，且经 API 暴露。
+
+    验收点：
+    - 回填发生在 process_ai_visibility_run 内（实际采样之后），非创建时。
+    - model 取自 adapter 的 AISearchResult.model；provider 取自 raw_response["provider"]。
+    - run.platform 保持原语义（不被塞模型名，仍为 None）。
+    - run 行 / /runs 列表 / recent_runs / trend 均暴露 provider/model。
+    """
+    ctx = build_brand_and_frozen_set(api_client)
+    created = create_tracker(api_client, ctx)
+    tracker_id = created["tracker"]["id"]
+
+    resp = api_client.post(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/runs", json={"purpose": "ad_hoc"})
+    assert resp.status_code == 202, resp.text
+    run_id = resp.json()["data"]["run"]["id"]
+
+    # 创建时 provider/model 均为空（现状：置空，worker 从不回填）
+    session = _session_from_client(api_client)
+    run_row = session.query(GEOSamplingRun).filter(GEOSamplingRun.id == run_id).one()
+    assert run_row.provider is None and run_row.model is None
+
+    # 模拟 worker 执行（adapter 返回 provider=openai / model=kimi-k3.1-pro）
+    execute_run(api_client, tracker_id, run_id, ProviderSearchAdapter())
+
+    # 回填后：run 行有真实值；platform 保持 None（不被塞模型名）
+    session.expire_all()
+    run_row = session.query(GEOSamplingRun).filter(GEOSamplingRun.id == run_id).one()
+    assert run_row.model == "kimi-k3.1-pro"
+    assert run_row.provider == "openai"
+    assert run_row.platform is None, "platform 不应被塞入模型名/供应商名"
+
+    # /runs 列表暴露 provider/model
+    runs = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/runs").json()["data"]
+    row = next(r for r in runs["runs"] if r["id"] == run_id)
+    assert row["model"] == "kimi-k3.1-pro"
+    assert row["provider"] == "openai"
+
+    # tracker 详情 recent_runs 暴露 provider/model
+    detail = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}").json()["data"]
+    recent = next(r for r in detail["recent_runs"] if r["id"] == run_id)
+    assert recent["model"] == "kimi-k3.1-pro"
+    assert recent["provider"] == "openai"
+
+    # trend.runs[] 暴露 provider/model
+    trend = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/trend?days=30").json()["data"]
+    trend_run = next(r for r in trend["runs"] if r["run_id"] == run_id)
+    assert trend_run["model"] == "kimi-k3.1-pro"
+    assert trend_run["provider"] == "openai"
+    assert_no_forbidden_phrases(trend)
+
+
+def test_p1_5_provider_absent_stays_empty_no_fabrication(api_client: TestClient) -> None:
+    """返回体缺 provider 键时：model 回填、provider 如实留空（不反推/不编造）。"""
+    ctx = build_brand_and_frozen_set(api_client)
+    created = create_tracker(api_client, ctx)
+    tracker_id = created["tracker"]["id"]
+
+    resp = api_client.post(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/runs", json={"purpose": "ad_hoc"})
+    run_id = resp.json()["data"]["run"]["id"]
+
+    # provider=None：真实返回体无该键，只回填 model
+    execute_run(api_client, tracker_id, run_id, ProviderSearchAdapter(provider=None))
+
+    session = _session_from_client(api_client)
+    session.expire_all()
+    run_row = session.query(GEOSamplingRun).filter(GEOSamplingRun.id == run_id).one()
+    assert run_row.model == "kimi-k3.1-pro", "model 应从 AISearchResult.model 回填"
+    assert run_row.provider is None, "provider 不可得时必须留空，不得用模型名反推"
+
+
+def test_p1_5_existing_empty_runs_not_backfilled(api_client: TestClient) -> None:
+    """存量 run（provider/model 为空的行）不被迁移/回填假值。
+
+    直接插入一个 status 已终结、无采样的 run，确认 _trend_runs 读取它时
+    原样输出 None，不做任何猜测回填。
+    """
+    ctx = build_brand_and_frozen_set(api_client)
+    created = create_tracker(api_client, ctx)
+    tracker_id = created["tracker"]["id"]
+
+    session = _session_from_client(api_client)
+    from datetime import datetime, timezone as _tz, timedelta as _td
+    from backend.models.geo_trusted_models import GEOAIObservation
+
+    now = datetime.now(_tz.utc)
+    stale = GEOSamplingRun(
+        user_id=1,
+        campaign_id=ctx["campaign_id"],
+        question_set_id=ctx["question_set_id"],
+        question_set_version=1,
+        set_hash="deadbeef" * 8,
+        source_type="model_api",
+        provider=None,
+        platform=None,
+        model=None,
+        sample_label="manual_import",
+        purpose="ad_hoc",
+        status="succeeded",
+        window_start=now - _td(days=1),
+        window_end=now,
+        config_hash="c" * 64,
+        request_hash="r" * 64,
+        config_snapshot={"ai_visibility": {"tracker_id": tracker_id}},
+        total_count=0,
+        succeeded_count=0,
+        failed_count=0,
+    )
+    session.add(stale)
+    session.flush()
+    stale_id = stale.id
+
+    # 存量 run 关联一条已完成观测（使其出现在 trend 的 run 列表里），
+    # 但 provider/model 仍为空 —— 模拟「历史已终结 run」的真实形态。
+    session.add(
+        GEOAIObservation(
+            user_id=1,
+            run_id=stale_id,
+            tracker_id=tracker_id,
+            prompt_id=1,
+            question_id=1,
+            engine="own_model_api",
+            status="completed",
+            answer_status="answered",
+            brand_mentioned=True,
+            brand_rank=1,
+            citation_count=1,
+            parse_quality="structured",
+            parser_version=1,
+        )
+    )
+    session.commit()
+
+    # trend 读取该存量 run：provider/model 原样 None，不被回填
+    trend = api_client.get(f"/api/v1/geo-promotion/ai-trackers/{tracker_id}/trend?days=30").json()["data"]
+    trend_run = next(r for r in trend["runs"] if r["run_id"] == stale_id)
+    assert trend_run["model"] is None
+    assert trend_run["provider"] is None
+
+    session.expire_all()
+    row = session.query(GEOSamplingRun).filter(GEOSamplingRun.id == stale_id).one()
+    assert row.provider is None and row.model is None, "存量空行不得被回填假值"
+
+
 def test_f04_results_filters(api_client: TestClient) -> None:
     """结果支持 engine/topic/brand_scope 过滤 + 无答案只计 coverage。"""
     ctx = build_brand_and_frozen_set(api_client)
