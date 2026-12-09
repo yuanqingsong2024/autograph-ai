@@ -165,21 +165,30 @@
                   <span>各维度得分</span>
                 </div>
               </template>
+              <!-- 来源说明：本页分数来自 GEO 站点审计分析器，≠ 可引用性评分（对齐 EEATChecklist 先例） -->
+              <div class="dimension-source-disclaimer">
+                <el-icon><InfoFilled /></el-icon>
+                <span>{{ GEO_AUDIT_SOURCE_DISCLAIMER }}</span>
+              </div>
               <div class="dimension-scores">
                 <div class="dimension-item">
-                  <span class="dimension-label">实体密度</span>
+                  <span class="dimension-label">{{ GEO_DIMENSION_LABELS.eeat }}</span>
+                  <span class="dimension-source-note" v-if="dimensionSourceNote('eeat')">{{ dimensionSourceNote('eeat') }}</span>
                   <el-progress :percentage="auditResult.summary.dimension_avgs.eeat" :color="getScoreColor(auditResult.summary.dimension_avgs.eeat)" />
                 </div>
                 <div class="dimension-item">
-                  <span class="dimension-label">引用友好度</span>
+                  <span class="dimension-label">{{ GEO_DIMENSION_LABELS.answerability }}</span>
+                  <span class="dimension-source-note" v-if="dimensionSourceNote('answerability')">{{ dimensionSourceNote('answerability') }}</span>
                   <el-progress :percentage="auditResult.summary.dimension_avgs.answerability" :color="getScoreColor(auditResult.summary.dimension_avgs.answerability)" />
                 </div>
                 <div class="dimension-item">
-                  <span class="dimension-label">结构化程度</span>
+                  <span class="dimension-label">{{ GEO_DIMENSION_LABELS.structure }}</span>
+                  <span class="dimension-source-note" v-if="dimensionSourceNote('structure')">{{ dimensionSourceNote('structure') }}</span>
                   <el-progress :percentage="auditResult.summary.dimension_avgs.structure" :color="getScoreColor(auditResult.summary.dimension_avgs.structure)" />
                 </div>
                 <div class="dimension-item">
-                  <span class="dimension-label">可读性</span>
+                  <span class="dimension-label">{{ GEO_DIMENSION_LABELS.readability }}</span>
+                  <span class="dimension-source-note" v-if="dimensionSourceNote('readability')">{{ dimensionSourceNote('readability') }}</span>
                   <el-progress :percentage="auditResult.summary.dimension_avgs.readability" :color="getScoreColor(auditResult.summary.dimension_avgs.readability)" />
                 </div>
               </div>
@@ -217,6 +226,17 @@
                     <el-tag type="info" size="small" plain>
                       {{ item.dimension_label }}
                     </el-tag>
+                    <!-- 代理维度加来源说明：可答性(E-E-A-T)由引用分/实体分代理 -->
+                    <el-tag
+                      v-if="isProxyDimension(item.dimension)"
+                      type="warning"
+                      size="small"
+                      effect="plain"
+                    >代理</el-tag>
+                    <span
+                      class="fix-item-proxy-note"
+                      v-if="fixlistDimensionProxyNote(item.dimension)"
+                    >{{ fixlistDimensionProxyNote(item.dimension) }}</span>
                     <span class="fix-item-impact">影响 {{ item.affected_pages }} / {{ item.pages_analyzed }} 个页面</span>
                   </div>
                   <div class="fix-item-message">{{ item.message }}</div>
@@ -362,8 +382,29 @@ import {
   exportAuditReport
 } from '@/api/modules/geoAudit'
 import PageHeader from '@/components/PageHeader.vue'
+import {
+  GEO_DIMENSION_LABELS,
+  GEO_DIMENSION_SOURCE_NOTES,
+  GEO_FIXLIST_DIMENSION_PROXY_NOTES,
+  GEO_AUDIT_SOURCE_DISCLAIMER,
+} from './geoSiteAuditConstants'
 
 const router = useRouter()
+
+/** 维度条来源标注（代理关系）：answerability/eeat 为代理项，返回其来源说明文案 */
+function dimensionSourceNote(key: string): string {
+  return GEO_DIMENSION_SOURCE_NOTES[key] ?? ''
+}
+
+/** 修复清单维度是否为代理维度（answerability=citation_score、eeat=entity_score） */
+function isProxyDimension(dimension: string): boolean {
+  return dimension in GEO_FIXLIST_DIMENSION_PROXY_NOTES
+}
+
+/** 修复清单维度标签旁的代理说明：仅代理维度（answerability/eeat）返回文案 */
+function fixlistDimensionProxyNote(dimension: string): string {
+  return GEO_FIXLIST_DIMENSION_PROXY_NOTES[dimension] ?? ''
+}
 
 // 页面头部统计
 const headerStats = computed(() => [
@@ -706,6 +747,33 @@ function getUrlPath(url: string): string {
   width: 100px;
   font-size: 14px;
   color: #666;
+}
+
+/* 维度条旁的代理来源标注：不干扰读数，仅小字提示来源 */
+.dimension-source-note {
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: #909399;
+  white-space: nowrap;
+}
+
+/* 修复清单代理维度的「代理」徽标旁的来源说明小字 */
+.fix-item-proxy-note {
+  font-size: 12px;
+  color: #909399;
+}
+
+/* 来源说明一句话：本页分数来自 GEO 站点审计分析器，≠ 可引用性评分 */
+.dimension-source-disclaimer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #909399;
+  background: #f5f7fa;
+  border-radius: 4px;
 }
 
 .dimension-item :deep(.el-progress) {
