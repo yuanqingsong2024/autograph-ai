@@ -18,6 +18,7 @@ from pathlib import Path
 import os
 import sys
 import logging
+import asyncio
 from datetime import datetime
 from typing import Any
 import json
@@ -264,6 +265,36 @@ async def lifespan(app: FastAPI):
         startup_logger.info("生产环境跳过 create_all，请先执行 alembic upgrade head")
         validate_production_migrations()
     
+    # 启动采样队列后台运行器（BE-3/C-S4 根因修复）
+    # 必须无条件启动（放在热门话题调度器的 SKIP_SCHEDULER / early-return 之前）：
+    # 此前 run_sampling_worker 只在 __main__ 调用，应用启动从不拾取 queued 运行，
+    # 导致采样/追踪器运行永久「排队中」（幽灵运行）。
+    _sampling_queue_task = None
+    _sampling_queue_stop = None
+    try:
+        from backend.workers.sampling_queue_runner import is_worker_enabled, sampling_queue_loop
+
+        if is_worker_enabled():
+            _sampling_queue_stop = asyncio.Event()
+            _sampling_queue_task = asyncio.create_task(sampling_queue_loop(_sampling_queue_stop))
+            startup_logger.info("✅ 采样队列后台运行器已启动（拾取 queued 运行 + 幽灵回收）")
+        else:
+            startup_logger.info("采样队列后台运行器未启用（SAMPLING_WORKER_ENABLED 关闭）")
+    except Exception as e:
+        startup_logger.error("⚠️ 采样队列后台运行器启动失败: %s", e, exc_info=True)
+
+    async def _stop_sampling_queue() -> None:
+        """停止采样队列运行器（early-return 与最终清理共用）。"""
+        if _sampling_queue_stop is not None:
+            _sampling_queue_stop.set()
+        if _sampling_queue_task is not None:
+            _sampling_queue_task.cancel()
+            try:
+                await _sampling_queue_task
+            except asyncio.CancelledError:
+                pass
+            startup_logger.info("采样队列后台运行器已停止")
+
     # 初始化热门话题后台调度器
     scheduler = None
     unified_adapter = None
@@ -280,6 +311,7 @@ async def lifespan(app: FastAPI):
 
         if os.getenv("SKIP_SCHEDULER"):
             startup_logger.info("Skipping scheduler initialization (SKIP_SCHEDULER is set)")
+            await _stop_sampling_queue()
             yield
             return
 
@@ -287,6 +319,7 @@ async def lifespan(app: FastAPI):
         # 需要后台定时刷新时显式设置 TRENDING_SCHEDULER_ENABLED=1。
         if os.getenv("TRENDING_SCHEDULER_ENABLED", "").strip().lower() not in ("1", "true", "yes", "on"):
             startup_logger.info("热门话题后台调度器未启用（设置 TRENDING_SCHEDULER_ENABLED=1 开启），启动不访问外部数据源")
+            await _stop_sampling_queue()
             yield
             return
 
@@ -340,6 +373,9 @@ async def lifespan(app: FastAPI):
 
     # 关闭时的清理工作
     startup_logger.info("应用正在关闭，开始清理资源...")
+
+    # 停止采样队列后台运行器
+    await _stop_sampling_queue()
 
     # 停止后台调度器
     if scheduler:
