@@ -7,7 +7,7 @@
           <div class="header-left">
             <h1 class="page-title">
               <el-icon class="title-icon"><Aim /></el-icon>
-              GEO 可引用性评分
+              可引用性评分
             </h1>
             <p class="page-subtitle">评估内容被 AI 搜索引擎引用的可能性（Citability Score）</p>
           </div>
@@ -164,8 +164,11 @@
                   </div>
                   <div class="score-label">Citability Score</div>
                   <div class="score-meta">
-                    字数: {{ result.word_count }} | 
+                    字数: {{ result.word_count }} 字（后端口径） |
                     可引用句: {{ result.quotable_sentences?.length || 0 }}
+                  </div>
+                  <div class="score-formula" data-testid="citability-score-formula">
+                    总分 = 各维贡献分之和 = {{ contributionFormula }}
                   </div>
                 </div>
               </div>
@@ -233,11 +236,11 @@
                       {{ getPriorityLabel(suggestion.priority) }}
                     </el-tag>
                     <el-tag
-                      v-if="suggestion.impact"
+                      v-if="formatImpactPercent(suggestion.impact)"
                       size="small"
                       effect="plain"
                     >
-                      影响: {{ (suggestion.impact * 100).toFixed(0) }}%
+                      影响: {{ formatImpactPercent(suggestion.impact) }}
                     </el-tag>
                   </div>
                 </template>
@@ -463,6 +466,7 @@ import { geoScore, type GEOScoreResult, type GEOBreakdown } from '@/api/modules/
 import { geoSchema, type GenerateSchemaRequest } from '@/api/modules/geoSchema';
 import { tryTakeHandoff } from '@/utils/handoff';
 import SchemaGeneratorDrawer from '@/components/SchemaGeneratorDrawer.vue';
+import { formatImpactPercent, sumContributions, hasExplicitDateSignal } from './citabilityDisplay';
 
 const router = useRouter();
 
@@ -673,6 +677,14 @@ const breakdownItems = computed(() => {
   return items;
 });
 
+// C-S7：总分算式（可直接在页面验证）= 各维【原始贡献分】之和（后端口径）
+// 注意：后端 total 不是「权重% × 维度百分比」，各维 score 已是贡献分（满分 30/25/20/15/10）
+const contributionFormula = computed(() => {
+  if (!breakdownItems.value.length) return '—';
+  const parts = breakdownItems.value.map(it => `${it.name} ${it.score}`);
+  return `${parts.join(' + ')} = ${sumContributions(breakdownItems.value)}`;
+});
+
 // 提取事实字段
 function extractFacts(dimData: any): string[] {
   if (!dimData) return [];
@@ -695,10 +707,20 @@ function extractFacts(dimData: any): string[] {
 // 排序后的建议
 const sortedSuggestions = computed(() => {
   if (!result.value?.suggestions) return [];
-  
+
   const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
-  
-  return [...result.value.suggestions].sort((a, b) => {
+
+  return [...result.value.suggestions]
+    .filter((s: any) => {
+      // C-S7：无日期的粘贴文本不得判「已 365 天未更新」。
+      // 后端在缺 date_modified 时把 days_since 默认为 365 并据此生成新鲜度建议；
+      // 前端在确认本次输入不含任何日期信号时屏蔽该建议（后端口径修复归 BE-4）。
+      if (s.category === 'freshness' && !hasExplicitDateSignal(inputText.value)) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
     // 先按优先级排序
     const priorityDiff = (priorityOrder[a.priority] || 2) - (priorityOrder[b.priority] || 2);
     if (priorityDiff !== 0) return priorityDiff;

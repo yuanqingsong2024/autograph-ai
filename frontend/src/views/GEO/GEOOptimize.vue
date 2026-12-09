@@ -699,7 +699,7 @@ const router = useRouter();
 // 页面头部统计
 const headerStats = computed(() => [
   { value: geoStore.platforms.length, label: '支持平台', type: 'primary' },
-  { value: result.value?.optimized_score || '-', label: '优化后得分', type: 'success' },
+  { value: result.value?.optimized_score || '-', label: '预计优化后得分', type: 'success' },
 ]);
 
 // 表单数据
@@ -973,21 +973,26 @@ const timelinessColor = computed(() => {
   const status = enhancement.value?.timeliness?.status;
   const colors: Record<string, string> = {
     fresh: "#10b981",
+    aging: "#f59e0b",
     stale: "#f59e0b",
     outdated: "#ef4444",
+    // unknown：内容无任何日期信号，无法判定时效（C-M2），用中性灰而非误判色
+    unknown: "#909399",
   };
-  return colors[status ?? "fresh"] ?? "#10b981";
+  return colors[status ?? "unknown"] ?? "#909399";
 });
 
-// 时效性状态中文
+// 时效性状态中文（C-M2：技术字段名走文案映射，unknown/aging 补中文）
 const timelinessLabel = computed(() => {
   const status = enhancement.value?.timeliness?.status;
   const labels: Record<string, string> = {
     fresh: "内容新鲜",
+    aging: "部分内容开始过时",
     stale: "部分内容可能过时",
     outdated: "内容已过期",
+    unknown: "无日期信号，无法判定",
   };
-  return labels[status ?? "fresh"] ?? status;
+  return labels[status ?? "unknown"] ?? status;
 });
 
 // 权威性等级颜色

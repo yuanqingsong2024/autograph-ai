@@ -415,13 +415,13 @@ const routes = [
           icon: "Aim",
         },
       },
-      // E-E-A-T 真清单
+      // E-E-A-T 评估（C-M1：浏览器标题 = 侧边栏 = 页内标题，去语义不清的「真清单」）
       {
         path: "geo/eeat",
         name: "GeoEEATChecklist",
         component: GeoEEATChecklist,
         meta: {
-          title: "E-E-A-T 真清单",
+          title: "E-E-A-T 评估",
           icon: "Checked",
         },
       },

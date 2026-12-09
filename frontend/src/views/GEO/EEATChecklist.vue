@@ -3,7 +3,7 @@
     <div class="page-track page-track--wide">
       <div class="checklist-container">
         <PageHeader
-          title="E-E-A-T 真清单"
+          title="E-E-A-T 评估"
           subtitle="结构化检测内容质量，四维度评分 + 清单追踪"
           :icon="Checked"
           :compact="true"
