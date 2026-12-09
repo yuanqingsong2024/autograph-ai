@@ -150,8 +150,7 @@
                 class="ai-visibility-results__run-detail"
                 data-testid="run-detail"
               >
-                运行 #{{ selectedRun.id }} 已于
-                {{ formatShortTime(selectedRun.created_at) }} 完成
+                {{ runDetailText }}
               </span>
             </div>
 
@@ -409,6 +408,8 @@ import {
 import { listBrands, listQuestionSets } from "@/api/modules/geo_trusted";
 import {
   SCHEDULE_LABELS,
+  ENGINE_LABELS,
+  RUN_STATUS_LABELS,
   CALIBER_CARD_TITLE,
   CALIBER_CARD_POINTS,
   CALIBER_SAMPLE_SIZE_LABEL,
@@ -670,7 +671,8 @@ function onTrendDaysChange(value: number): void {
 }
 
 function runOptionLabel(r: TrackerRow): string {
-  const statusText = "已完成";
+  //运行状态走文案映射，不硬编码「已完成」：失败/进行中的运行不得谎报已完成（C-S9）
+  const statusText = RUN_STATUS_LABELS[r.status] ?? r.status;
   const triggerText =
     r.trigger === "scheduled"
       ? "定时"
@@ -679,6 +681,21 @@ function runOptionLabel(r: TrackerRow): string {
         : "手动";
   return `运行 #${r.id} │ ${statusText}(${triggerText}) │ ${formatShortTime(r.created_at)} │ 完成 ${r.completed}/${r.expected}`;
 }
+
+// C-S9：正文口径与头部下拉同源（同一 RUN_STATUS_LABELS 映射），
+// 失败/进行中的运行不得谎报「完成」，避免头部与正文互相矛盾。
+const runDetailText = computed(() => {
+  const r = selectedRun.value;
+  if (!r) return "";
+  const statusText = RUN_STATUS_LABELS[r.status] ?? r.status;
+  const triggerText =
+    r.trigger === "scheduled"
+      ? "定时"
+      : r.trigger === "baseline"
+        ? "基线"
+        : "手动";
+  return `运行 #${r.id} ${statusText}(${triggerText}) ${formatShortTime(r.created_at)} 完成 ${r.completed}/${r.expected}`;
+});
 
 function averagePosition(s: BrandSummary): string {
   if (s.position_count <= 0) return "暂无";

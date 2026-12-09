@@ -150,10 +150,11 @@ const totalNeutral = computed(() => trend.value.reduce((sum, t) => sum + (t.neut
 
 async function loadBrands() {
   try {
+    // 统一响应解包：拦截器已按 success===false reject，resolve 即成功，直接读 data。
+    // ⛔ 不判 res.code===200 —— BaseResponse 无 code 字段（实测 backend/models/schemas.py），
+    // 该判定恒 false 会导致数据永不加载（同 BE-7 发现的口径）。
     const res = await brandTracking.getTracked()
-    if (res.code === 200) {
-      brands.value = res.data?.brands || []
-    }
+    brands.value = res.data?.brands || []
   } catch (error) {
     console.error('加载品牌失败:', error)
   }
@@ -167,10 +168,9 @@ function selectBrand(brand: any) {
 async function loadTrend() {
   if (!selectedBrand.value) return
   try {
+    // 同 loadBrands：resolve 即成功，直接读 data（⛔ res.code===200 恒 false）
     const res = await brandTracking.getTrend(selectedBrand.value.id, trendDays.value)
-    if (res.code === 200) {
-      trend.value = res.data?.trend || []
-    }
+    trend.value = res.data?.trend || []
   } catch (error) {
     console.error('加载趋势失败:', error)
   }

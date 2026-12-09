@@ -231,10 +231,12 @@
           </el-form-item>
 
           <el-form-item v-if="!isEdit" label="创建后立即启用">
-            <el-switch v-model="form.enabled" data-testid="field-enabled" />
-            <span class="ai-tracker-drawer__switch-hint"
-              >创建后按周期自动运行</span
-            >
+            <el-switch
+              v-model="form.enabled"
+              :aria-label="form.enabled ? '创建后立即启用：已开启' : '创建后立即启用：已关闭'"
+              data-testid="field-enabled"
+            />
+            <span class="ai-tracker-drawer__switch-hint" data-testid="field-enabled-status">{{ form.enabled ? "已开启" : "已关闭" }}，创建后按周期自动运行</span>
           </el-form-item>
 
           <!-- 编辑模式：已跟踪问题 -->
@@ -743,6 +745,10 @@ async function submit(): Promise<void> {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
   cursor: pointer;
+  // C-G7：抽屉底部「每月」选项曾被截断——补 box-sizing 让 padding 计入宽度，
+  // 并允许文案换行，避免最后一项（每月）在固定高度/宽度下被裁掉。
+  box-sizing: border-box;
+  width: 100%;
 
   &--selected {
     border-color: #667eea;

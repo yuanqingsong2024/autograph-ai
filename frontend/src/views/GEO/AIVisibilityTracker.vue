@@ -203,9 +203,11 @@
                     :model-value="row.enabled"
                     size="small"
                     :loading="togglingId === row.id"
+                    :aria-label="row.enabled ? '暂停追踪器' : '启用追踪器'"
                     data-testid="toggle-enabled"
                     @update:model-value="toggleEnabled(row, $event)"
                   />
+                  <span class="ai-visibility-tracker__switch-label" data-testid="toggle-enabled-label">{{ row.enabled ? "启用中" : "已暂停" }}</span>
                 </div>
               </template>
             </el-table-column>
@@ -661,6 +663,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.ai-visibility-tracker__switch-label {
+  margin-left: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .ai-visibility-tracker__pagination {
