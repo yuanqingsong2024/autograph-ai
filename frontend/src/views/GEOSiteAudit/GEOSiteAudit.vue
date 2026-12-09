@@ -118,7 +118,7 @@
                     <el-icon><Cpu /></el-icon>
                   </div>
                   <div class="overview-info">
-                    <div class="overview-value">{{ auditResult.summary.overall_geo_score }}</div>
+                    <div class="overview-value">{{ auditResult.summary.avg_geo_score }}</div>
                     <div class="overview-label">GEO 总分</div>
                   </div>
                 </div>
@@ -127,7 +127,7 @@
                     <el-icon><Document /></el-icon>
                   </div>
                   <div class="overview-info">
-                    <div class="overview-value">{{ auditResult.summary.analyzed_pages }}/{{ auditResult.summary.total_pages }}</div>
+                    <div class="overview-value">{{ auditResult.summary.pages_analyzed }}/{{ auditResult.summary.total_pages }}</div>
                     <div class="overview-label">分析页面</div>
                   </div>
                 </div>
@@ -153,19 +153,19 @@
               <div class="dimension-scores">
                 <div class="dimension-item">
                   <span class="dimension-label">实体密度</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.entity" :color="getScoreColor(auditResult.summary.dimension_scores.entity)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.eeat" :color="getScoreColor(auditResult.summary.dimension_avgs.eeat)" />
                 </div>
                 <div class="dimension-item">
                   <span class="dimension-label">引用友好度</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.citation" :color="getScoreColor(auditResult.summary.dimension_scores.citation)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.answerability" :color="getScoreColor(auditResult.summary.dimension_avgs.answerability)" />
                 </div>
                 <div class="dimension-item">
                   <span class="dimension-label">结构化程度</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.structure" :color="getScoreColor(auditResult.summary.dimension_scores.structure)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.structure" :color="getScoreColor(auditResult.summary.dimension_avgs.structure)" />
                 </div>
                 <div class="dimension-item">
                   <span class="dimension-label">可读性</span>
-                  <el-progress :percentage="auditResult.summary.dimension_scores.readability" :color="getScoreColor(auditResult.summary.dimension_scores.readability)" />
+                  <el-progress :percentage="auditResult.summary.dimension_avgs.readability" :color="getScoreColor(auditResult.summary.dimension_avgs.readability)" />
                 </div>
               </div>
             </el-card>
@@ -208,15 +208,15 @@
                   <div class="fix-item-evidence" v-if="item.evidence_pages?.length">
                     <span class="evidence-label">证据页面：</span>
                     <el-link
-                      v-for="(page, pIdx) in item.evidence_pages"
+                      v-for="(pageUrl, pIdx) in item.evidence_pages"
                       :key="pIdx"
-                      :href="page.url"
+                      :href="pageUrl"
                       target="_blank"
                       type="primary"
                       :underline="false"
                       class="evidence-link"
                     >
-                      {{ page.title || getUrlPath(page.url) }}
+                      {{ getUrlPath(pageUrl) }}
                     </el-link>
                   </div>
                   <div class="fix-item-actions">
@@ -353,7 +353,7 @@ const router = useRouter()
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: auditResult.value?.summary?.overall_geo_score || '-', label: 'GEO 得分', type: 'success' },
+  { value: auditResult.value?.summary?.avg_geo_score ?? '-', label: 'GEO 得分', type: 'success' },
 ]);
 
 // 表单数据
@@ -395,7 +395,7 @@ async function handleAudit() {
     }
     const response = await geoAuditApi.auditWebsite(request)
     auditResult.value = response.data
-    ElMessage.success(`审计完成，共分析 ${response.data.summary.analyzed_pages} 个页面`)
+    ElMessage.success(`审计完成，共分析 ${response.data.summary.pages_analyzed} 个页面`)
   } catch (error: any) {
     ElMessage.error(error.response?.data?.detail || '审计失败')
   } finally {

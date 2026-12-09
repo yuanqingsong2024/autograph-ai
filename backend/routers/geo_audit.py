@@ -138,11 +138,19 @@ async def audit_website_geo(
             "data": {
                 "summary": {
                     "pages_analyzed": report.analyzed_pages,
+                    "total_pages": report.total_pages,
                     "pages_failed": report.total_pages - report.analyzed_pages,
                     "avg_geo_score": round(report.overall_geo_score, 1),
                     "dimension_avgs": {
                         "structure": round(report.avg_structure_score, 1),
                         "answerability": round(report.avg_citation_score, 1),  # 用引用分代理可答性
+                        "eeat": round(report.avg_entity_score, 1),  # 用实体分代理 E-E-A-T
+                        "readability": round(report.avg_readability_score, 1),
+                    },
+                    # 严重问题数口径：fix_list 中 priority == "high" 的条目数
+                    # （与 /report PDF 分支 issues_critical 同口径；非页面级 issue 统计）
+                    "issues_summary": {
+                        "critical": sum(1 for f in fix_list if f.get("priority") == "high"),
                     },
                 },
                 "fix_list": fix_list,
