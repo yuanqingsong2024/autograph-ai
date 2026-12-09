@@ -15,6 +15,7 @@ from datetime import datetime
 import logging
 
 from .base_storage import BaseStorage
+from .size_utils import format_size
 from .exceptions import (
     StorageException,
     StorageFileNotFoundError,
@@ -398,6 +399,7 @@ class LocalStorage(BaseStorage):
                 'total_files': file_count,
                 'total_size_bytes': total_size,
                 'total_size_mb': round(total_size / (1024 * 1024), 2),
+                'total_size_human': format_size(total_size),
                 'healthy': self.is_healthy()
             }
         except Exception as e:

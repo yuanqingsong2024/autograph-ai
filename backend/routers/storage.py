@@ -7,11 +7,56 @@ from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional, Dict, Any
 from datetime import datetime
 import logging
+import os
 
 from backend.middleware.auth_middleware import get_current_user
+from backend.services.storage.size_utils import format_size as _format_size
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+# 存储后端类型的可读标签（供文件列表「存储」列展示，不暴露技术字段名）
+_STORAGE_TYPE_LABELS: Dict[str, str] = {
+    "local": "本地存储",
+    "minio": "MinIO 对象存储",
+}
+
+
+def _storage_label(storage_type: Optional[str]) -> str:
+    """把存储后端类型码翻译成可读文案，未知类型原样兜底。"""
+    if not storage_type:
+        return "未知存储"
+    return _STORAGE_TYPE_LABELS.get(storage_type, storage_type)
+
+
+def format_size(num_bytes: Optional[int]) -> str:
+    """带单位可读大小；实现统一收敛在 size_utils，路由层引用避免重复。"""
+    return _format_size(num_bytes)
+
+
+def _normalize_file_record(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """把存储后端返回的原始文件信息规范化为前端可直接渲染的字段。
+
+    前端 StorageConfig.vue 文件列表列绑定的是 name / size / storage，
+    而后端原来只返回 file_path / size(裸字节) / storage_type，
+    导致文件名列、存储列空白、大小列是无单位裸数字。
+    这里统一补齐 name（文件名）、storage（可读存储位置）、size（带单位），
+    同时保留原始 file_path / size_bytes / storage_type 以兼容旧消费方。
+    """
+    file_path = str(raw.get("file_path") or raw.get("object_name") or "")
+    size_bytes = raw.get("size", raw.get("file_size"))
+    storage_type = raw.get("storage_type")
+    return {
+        "name": os.path.basename(file_path) or file_path,
+        "size": format_size(size_bytes),
+        "size_bytes": size_bytes,
+        "storage": _storage_label(storage_type),
+        "storage_type": storage_type,
+        "file_path": file_path,
+        "last_modified": raw.get("last_modified"),
+        "url": raw.get("url"),
+    }
 
 # 全局存储管理器实例
 _storage_manager = None
@@ -381,14 +426,25 @@ async def list_storage_files(
     """
     try:
         storage_manager = get_storage_manager()
-        files = storage_manager.list_files(prefix=prefix, limit=limit)
-        
+        raw_files = storage_manager.list_files(prefix=prefix, limit=limit)
+        files = [_normalize_file_record(f) for f in raw_files]
+
         logger.info(f"Listed {len(files)} files with prefix '{prefix}'")
-        
+
+        # 汇总与文件列表同源：直接由上面同一组 normalized 记录算出，
+        # 保证「文件数 / 占用空间」与下方文件清单可对账。
+        total_size_bytes = sum(int(f.get("size_bytes") or 0) for f in files)
+        summary = {
+            "file_count": len(files),
+            "total_size_bytes": total_size_bytes,
+            "total_size_human": format_size(total_size_bytes),
+        }
+
         return {
             "success": True,
             "timestamp": datetime.utcnow().isoformat(),
             "files": files,
+            "summary": summary,
             "count": len(files),
             "prefix": prefix,
             "limit": limit
