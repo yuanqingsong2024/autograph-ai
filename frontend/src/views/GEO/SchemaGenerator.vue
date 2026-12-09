@@ -74,13 +74,18 @@
 
                 <h4>入口链接</h4>
                 <div class="entry-links">
-                  <el-button
-                    type="primary"
-                    link
-                    @click="goToKeywords"
+                  <el-tooltip
+                    content="问题地图（GEO 问题地图）：在「SEO 优化 → 关键词」页的 Tab，按问题意图聚合 AI 用户常见提问，可据此挑选内容选题"
+                    placement="top"
                   >
-                    去问题地图挑选问题 →
-                  </el-button>
+                    <el-button
+                      type="primary"
+                      link
+                      @click="goToKeywords"
+                    >
+                      去「GEO 问题地图」挑选问题 →
+                    </el-button>
+                  </el-tooltip>
                   <el-button
                     type="primary"
                     link

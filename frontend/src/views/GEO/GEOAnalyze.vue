@@ -208,6 +208,11 @@
                     </el-tag>
                   </div>
                 </div>
+                <!-- C-M3：平台分区分度说明——后端仅分高/中/低三档，阈值较粗，
+                     同档内分数差异请以具体分值为准 -->
+                <div class="platform-tier-note" data-testid="platform-tier-note">
+                  等级为粗分档（高 ≥85 / 中 ≥70 / 低 &lt;70）；同档内以具体分数区分优劣。
+                </div>
               </div>
             </el-card>
 
@@ -216,12 +221,12 @@
               <template #header>
                 <div class="sub-header">
                   <span class="sub-title">优化建议</span>
-                  <span class="suggestion-count">{{ result.suggestions.length }} 条建议</span>
+                  <span class="suggestion-count">{{ dedupedSuggestions.length }} 条建议</span>
                 </div>
               </template>
               <div class="suggestions-list">
                 <div
-                  v-for="(suggestion, index) in result.suggestions"
+                  v-for="(suggestion, index) in dedupedSuggestions"
                   :key="index"
                   class="suggestion-item"
                   :class="`priority-${suggestion.priority}`"
@@ -309,6 +314,24 @@ function handleReset() {
   };
   geoStore.resetResult();
 }
+
+// 建议去重（C-G5：删除 [ARTICLE] 占位、合并同一建议的多种表述）
+const dedupedSuggestions = computed(() => {
+  const list = result.value?.suggestions || [];
+  const seen = new Set<string>();
+  const out: typeof list = [];
+  for (const s of list) {
+    // 归一化签名：去掉 [ARTICLE] 等占位符与空白后按语义去重
+    const sig = `${s.category ?? ''}|${(s.message ?? s.action ?? '')
+      .replace(/\[[A-Z]+\]/g, '')
+      .replace(/\s+/g, '')
+      .slice(0, 40)}`;
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    out.push(s);
+  }
+  return out;
+});
 
 // 得分环样式
 function scoreRingStyle(score: number) {
@@ -525,6 +548,14 @@ function priorityLabel(priority: string): string {
 }
 
 /* 平台卡片 */
+.platform-tier-note {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--el-color-info);
+  line-height: 1.5;
+}
+
 .platform-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
