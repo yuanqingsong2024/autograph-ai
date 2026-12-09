@@ -26,6 +26,36 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+# P1-9-BE：「真实已发布 URL」平台白名单 + 判定函数（后端统一判定，前端只读字段）
+#
+# 为什么是白名单而非「URL 形态」判定：
+#   头条/小红书的 publisher 在发布成功后返回的是**创作中心管理页**地址
+#   （https://mp.toutiao.com/profile_v4/graphic/articles、
+#     https://creator.xiaohongshu.com/creator/notes），
+#   它们同样是 https:// 开头——仅凭形态判不出来，必须按平台判定。
+#   这两个地址是平台侧工作台，不是「这一篇内容」的地址，因此不得当内容链接返回前端。
+#   微信 publisher 所有路径 url 恒为 None，无 URL。
+# 只有微博返回可直达的内容详情页 URL（https://weibo.com/{uid}/{bid} 或
+#   https://m.weibo.cn/status/{idstr}），故当前白名单仅含 weibo。
+# 待后续某平台真正产出内容详情页 URL 时，再评估加入（口径如需产品拍板另议）。
+REAL_PUBLISH_URL_PLATFORMS = {"weibo"}
+
+
+def _has_real_publish_url(platform: Optional[str], publish_url: Optional[str]) -> bool:
+    """判定一条发布记录是否拥有「真实内容 URL」。
+
+    规则（三者必须同时成立）：
+      1. URL 非空；
+      2. 平台在 REAL_PUBLISH_URL_PLATFORMS 白名单内；
+      3. URL 以 http:// 或 https:// 开头。
+    不满足任意一条即 False；绝不把 platform_post_id 拼成 URL。
+    """
+    if not platform or not publish_url:
+        return False
+    if platform not in REAL_PUBLISH_URL_PLATFORMS:
+        return False
+    return publish_url.startswith("http://") or publish_url.startswith("https://")
+
 
 @router.get("/health")
 async def health_check(current_user: dict = Depends(get_current_user)):
@@ -180,10 +210,13 @@ async def publish_content(
         )
         _org_id = _org_rows[0]["organization_id"] if _org_rows else None
 
+        # P1-9-BE 修正：历史 bug 把 publish_url 实参错位传给 response_data 列（URL 从未落库）。
+        # 现将 publish_url 落到独立列；response_data 语义为 publisher 原始响应快照，
+        # 当前发布流程未采集原始响应 → 传 None（不写语义不明的错位值）。
         insert_query = """
             INSERT INTO publish_records
-            (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
+            (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, publish_url, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, CURRENT_TIMESTAMP)
         """
 
         db_manager.execute_update(
@@ -196,7 +229,8 @@ async def publish_content(
                 platform_post_id,
                 publish_status,
                 error_message,
-                publish_url,
+                None,  # response_data：原始响应快照占位，非 URL
+                publish_url,  # P1-9-BE：真实 URL 落到独立列
             ],
         )
 
@@ -326,10 +360,11 @@ async def batch_publish_content(
                 )
                 _org_id = _org_rows[0]["organization_id"] if _org_rows else None
 
+                # P1-9-BE 修正：同单条入口，publish_url 落独立列，response_data 传 None（非 URL）。
                 insert_query = """
                     INSERT INTO publish_records
-                    (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP)
+                    (user_id, organization_id, content_id, platform, platform_post_id, status, publish_time, error_message, response_data, publish_url, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, CURRENT_TIMESTAMP)
                 """
                 db_manager.execute_update(
                     insert_query,
@@ -341,7 +376,8 @@ async def batch_publish_content(
                         platform_post_id,
                         publish_status,
                         error_message,
-                        publish_url,
+                        None,  # response_data：原始响应快照占位，非 URL
+                        publish_url,  # P1-9-BE：真实 URL 落到独立列
                     ],
                 )
             except Exception as db_err:
@@ -389,7 +425,8 @@ async def get_publish_list(
         # 获取发布记录
         list_query = """
             SELECT pr.id, pr.content_id, pr.platform, gc.title, pr.status,
-                   pr.publish_time, pr.platform_post_id, pr.error_message, pr.created_at
+                   pr.publish_time, pr.platform_post_id, pr.error_message, pr.created_at,
+                   pr.publish_url
             FROM publish_records AS pr
             LEFT JOIN generated_contents AS gc ON gc.id = pr.content_id
             WHERE pr.user_id = ?
@@ -404,6 +441,7 @@ async def get_publish_list(
         # 转换为前端期望的格式
         items = []
         for record in records:
+            real_url = record.get("publish_url") or None
             items.append(
                 {
                     "id": record["id"],
@@ -412,7 +450,14 @@ async def get_publish_list(
                     "platform": record["platform"],
                     "status": record["status"],
                     "published_time": record.get("publish_time") or record.get("published_at"),
-                    "publish_url": record.get("platform_post_id") or record.get("publish_url"),
+                    # P1-9-BE：返回真实 URL；不再拿 platform_post_id 冒充 URL
+                    "publish_url": real_url,
+                    # 后端统一判定「是否拥有真实内容 URL」（平台白名单 + URL 非空 + http(s) 前缀）
+                    "has_publish_url": _has_real_publish_url(
+                        record.get("platform"), real_url
+                    ),
+                    # platform_post_id 语义不变（就是帖子 ID），仍正常返回
+                    "platform_post_id": record.get("platform_post_id"),
                     "error_message": record["error_message"],
                     "created_at": record["created_at"],
                 }
