@@ -566,14 +566,27 @@ async function handleStartAudit() {
         target_keywords: form.target_keywords.length > 0 ? form.target_keywords : undefined,
       });
       
-      if (res.data.code === 0 || res.data.code === 200) {
-        currentAudit.value = res.data.data;
-        ElMessage.success('审计任务已启动');
-        startStatusPolling();
-        loadHistory();
-      } else {
-        ElMessage.error(res.data.message || '启动审计失败');
-      }
+      currentAudit.value = {
+        id: res.data.report_id,
+        url: res.data.url,
+        domain: res.data.domain,
+        status: res.data.status,
+        total_pages: 0,
+        analyzed_pages: 0,
+        seo_score_avg: 0,
+        geo_score_avg: 0,
+        issues: {
+          critical: 0,
+          warning: 0,
+          suggestion: 0,
+        },
+        started_at: null,
+        completed_at: null,
+        error_message: null,
+      };
+      ElMessage.success('审计任务已启动');
+      startStatusPolling();
+      loadHistory();
     } catch (error: any) {
       ElMessage.error(error.response?.data?.message || '启动审计失败');
     } finally {
@@ -597,14 +610,12 @@ function startStatusPolling() {
     const auditId = currentAudit.value.id;
     try {
       const res = await websiteAudit.getStatus(auditId);
-      if (res.data.code === 0 || res.data.code === 200) {
-        const newAudit = res.data.data;
-        if (newAudit) {
-          currentAudit.value = newAudit;
-          // 自动加载报告当完成时
-          if (['completed', 'partial'].includes(newAudit.status)) {
-            await loadReport();
-          }
+      const newAudit = res.data;
+      if (newAudit) {
+        currentAudit.value = newAudit;
+        // 自动加载报告当完成时
+        if (['completed', 'partial'].includes(newAudit.status)) {
+          await loadReport();
         }
       }
     } catch (error) {
@@ -627,9 +638,7 @@ async function loadReport() {
   loadingReport.value = true;
   try {
     const res = await websiteAudit.getReport(currentAudit.value.id);
-    if (res.data.code === 0 || res.data.code === 200) {
-      report.value = res.data.data;
-    }
+    report.value = res.data;
   } catch (error) {
     console.error('加载报告失败', error);
   } finally {
@@ -655,10 +664,8 @@ async function loadPages() {
       order: pageOrder.value as any,
     });
     
-    if (res.data.code === 0 || res.data.code === 200) {
-      pages.value = res.data.data.items;
-      pagesTotal.value = res.data.data.total;
-    }
+    pages.value = res.data.pages;
+    pagesTotal.value = res.data.pagination.total;
   } catch (error) {
     console.error('加载页面列表失败', error);
   } finally {
@@ -671,9 +678,7 @@ async function loadHistory() {
   historyLoading.value = true;
   try {
     const res = await websiteAudit.getHistory({ page_size: 10 });
-    if (res.data.code === 0 || res.data.code === 200) {
-      history.value = res.data.data.items;
-    }
+    history.value = res.data.reports;
   } catch (error) {
     console.error('加载历史失败', error);
   } finally {
@@ -713,10 +718,8 @@ async function handlePageRowClick(row: PageAuditResult) {
   
   try {
     const res = await websiteAudit.getPageDetail(currentAudit.value.id, row.id);
-    if (res.data.code === 0 || res.data.code === 200) {
-      pageDetail.value = res.data.data;
-      pageDetailVisible.value = true;
-    }
+    pageDetail.value = res.data;
+    pageDetailVisible.value = true;
   } catch (error) {
     console.error('加载页面详情失败', error);
   }
