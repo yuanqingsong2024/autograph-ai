@@ -6,7 +6,7 @@
     <!-- 页面标题 -->
     <div class="page-title-bar">
       <h1>AI 引用追踪</h1>
-      <p class="page-desc">基于公开网页检索（Jina Reader 代理）做引用线索检测。各平台 <code>supports_citation_check</code> 目前均为 false，并非各平台官方引用接口。结果仅供参考。</p>
+      <p class="page-desc">通过公开网页检索观察你的内容是否被 AI 平台引用。受平台能力限制，结果为观察线索，仅供参考。</p>
     </div>
 
     <!-- Playbook 使用说明 -->
@@ -16,7 +16,7 @@
           <div class="playbook-section">
             <h4>能做什么</h4>
             <ul>
-              <li>通过网页检索（Jina Reader）观察你的内容是否被 AI 引用</li>
+              <li>通过公开网页检索观察你的内容是否被 AI 引用</li>
               <li>记录观察到的引用片段和位置</li>
               <li>人工标记验证：提供证据链接确认某平台确实引用了你的内容</li>
             </ul>
@@ -40,8 +40,8 @@
           <div class="playbook-section">
             <h4>无 API Key 时</h4>
             <ul>
-              <li>若未配置 Jina Reader API Key，观察请求可能返回 503 错误</li>
-              <li>此时请配置有效的 Jina API Key 后重试</li>
+              <li>若检索服务暂时不可用，观察请求可能返回 503 错误</li>
+              <li>此时请联系管理员确认检索服务配置后重试</li>
             </ul>
           </div>
         </div>
@@ -241,6 +241,15 @@
                   <div v-if="row.citation_snippet" class="snippet-text">
                     {{ row.citation_snippet }}
                   </div>
+                  <span v-else class="text-muted">-</span>
+                </template>
+              </el-table-column>
+              <!-- C-S5：错误行必须给出原因，不能只标「错误」而无解释 -->
+              <el-table-column prop="error_message" label="错误原因" min-width="180">
+                <template #default="{ row }">
+                  <span v-if="row.status === 'error'" class="error-reason">
+                    {{ row.error_message || '检测失败' }}
+                  </span>
                   <span v-else class="text-muted">-</span>
                 </template>
               </el-table-column>
@@ -566,6 +575,8 @@ interface CheckResultRow {
   platform_name: string
   was_cited: boolean
   status: 'cited' | 'not_cited' | 'scanned' | 'error'
+  /** 该行检测失败的原因（后端 error_message）；仅 status='error' 行有值 */
+  error_message?: string
   method?: string
   citation_position?: number
   citation_relevance?: number
@@ -694,6 +705,7 @@ function applyCheckResult(data: CitationCheckData): void {
       platform_name: r.platform_name,
       was_cited: r.was_cited,
       status: r.error_message ? 'error' : r.was_cited ? 'cited' : 'not_cited',
+      error_message: r.error_message,
       method: r.methodology?.method,
       citation_position: r.citation_position,
       citation_relevance: r.citation_relevance,
@@ -716,6 +728,7 @@ function applyCheckResult(data: CitationCheckData): void {
         platform_name: single.platform_name,
         was_cited: single.was_cited,
         status: single.error_message ? 'error' : 'scanned',
+        error_message: single.error_message,
         method: single.methodology?.method,
         citation_position: single.citation_position,
         citation_relevance: single.citation_relevance,
@@ -775,7 +788,13 @@ async function handleCheck() {
 
     if (res.data) {
       applyCheckResult(res.data)
-      if (isFree.value) {
+      // C-S5：「错误」与「已完成」不得并存——只要有 error 行就不发成功 toast，
+      // 改发带原因的错误提示（原因取自后端 error_message）。
+      const errorRows = checkResults.value.filter((r) => r.status === 'error')
+      if (errorRows.length > 0) {
+        const reason = errorRows[0].error_message || '检测失败'
+        ElMessage.error(`检测未成功：${reason}`)
+      } else if (isFree.value) {
         ElMessage.success(`已完成 ${platformPayload.platforms[0]} 单平台检测`)
       } else {
         ElMessage.success(
@@ -1273,6 +1292,11 @@ html.dark .page-desc code {
 
 .text-muted {
   color: var(--el-text-color-placeholder);
+}
+
+.error-reason {
+  color: var(--el-color-danger);
+  font-size: 13px;
 }
 
 .tracks-toolbar {
