@@ -16,7 +16,15 @@
         <div class="meta-bar" v-if="!loading">
           <div class="meta-item">
             <el-icon><Clock /></el-icon>
-            <span>数据更新：{{ lastUpdated || '加载中...' }}</span>
+            <span>数据更新：{{ dataUpdateText }}</span>
+            <!-- C-S6：加载失败/超时时给重试入口 -->
+            <el-button
+              v-if="loadFailed || loadTimedOut"
+              link
+              type="primary"
+              size="small"
+              @click="loadData"
+            >重试</el-button>
           </div>
           <div class="meta-item" v-if="totalSampleSize > 0">
             <el-icon><Document /></el-icon>
@@ -47,7 +55,10 @@
             </div>
             <div class="summary-meta">
               <span class="meta-label">GEO 可见度综合评分</span>
-              <span class="meta-sub" v-if="totalSampleSize === 0">暂无足够样本</span>
+              <!-- C-S6：0.0 分必须区分「真实无数据」还是「加载失败」，二者不可混同 -->
+              <span class="meta-sub" v-if="loadFailed">加载失败，请点上方「重试」</span>
+              <span class="meta-sub" v-else-if="loadTimedOut">加载超时，请点上方「重试」</span>
+              <span class="meta-sub" v-else-if="totalSampleSize === 0">暂无足够样本（真实无数据）</span>
             </div>
           </el-card>
 
@@ -247,6 +258,19 @@ const timeRange = ref('30')
 const lastUpdated = ref('')
 const totalSampleSize = ref(0)
 const geoTrend = ref(0) // 较上周变化百分比
+// C-S6：区分「加载失败」与「真实无数据」；并做加载超时兜底 + 重试
+const loadFailed = ref(false)
+const loadTimedOut = ref(false)
+// C-S6：加载超时（12s）兜底——避免「数据更新：加载中...」永不消失
+const LOAD_TIMEOUT_MS = 12000
+
+const dataUpdateText = computed(() => {
+  if (loading.value) return '加载中...'
+  if (loadTimedOut.value) return '加载超时'
+  if (loadFailed.value) return '加载失败'
+  if (!lastUpdated.value) return '暂无数据更新记录'
+  return lastUpdated.value
+})
 
 const eeat = reactive({
   experience: 0,
@@ -327,7 +351,8 @@ async function loadPlatforms() {
   loadingPlatforms.value = true
   try {
     const res = await geoDashboard.getPlatforms()
-    if (res.code === 200) {
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功（修 C-S6 全 0）
+    if (res) {
       platforms.value = (res.data?.platforms || res.data || []).map((p: any) => ({
         platform: p.platform,
         mentioned: p.mentioned || 0,
@@ -351,7 +376,8 @@ async function loadMentions() {
   loadingMentions.value = true
   try {
     const res = await geoDashboard.getMentions(10)
-    if (res.code === 200) {
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功
+    if (res) {
       mentions.value = res.data?.mentions || []
     }
   } catch (error) {
@@ -369,12 +395,23 @@ function formatTime(time: string): string {
 
 async function loadData() {
   loading.value = true
+  loadFailed.value = false
+  loadTimedOut.value = false
+  // C-S6：超时兜底——12s 仍未返回则标记超时，避免「加载中...」永不消失
+  const timeoutId = setTimeout(() => {
+    if (loading.value) {
+      loadTimedOut.value = true
+      loading.value = false
+    }
+  }, LOAD_TIMEOUT_MS)
   try {
     const [overviewRes] = await Promise.all([
       geoDashboard.getOverview(),
     ])
 
-    if (overviewRes.code === 200) {
+    // BaseResponse 无 code 字段（仅 success/message/data），拦截器已 reject 失败
+    // ⇒ 到此即成功。原 `overviewRes.code === 200` 恒 false ⇒ 概览永远不渲染（C-S6 根因）。
+    if (overviewRes) {
       const data = overviewRes.data
       Object.assign(summary, data?.summary || {})
       if (data?.eeat_average) {
@@ -399,8 +436,11 @@ async function loadData() {
 
     await Promise.all([loadPlatforms(), loadMentions()])
   } catch (error) {
+    // C-S6：加载失败必须与「真实无数据」区分（此处为真实失败）
+    loadFailed.value = true
     console.error('加载 GEO 数据失败:', error)
   } finally {
+    clearTimeout(timeoutId)
     loading.value = false
   }
 }
