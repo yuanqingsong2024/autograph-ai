@@ -250,17 +250,22 @@ async def get_ai_models(current_user: dict = Depends(get_current_user)):
         )
         if providers:
             provider_by_key = {row["provider_key"]: row for row in providers}
-            provider_ids = [row["id"] for row in providers]
+            provider_ids = {row["id"] for row in providers}
+            # ⛔ 不使用 PG 专有语法 `= ANY(:pids)`：SQLite 无 ANY 函数（实测
+            # `no such function: ANY`），会使本地/dev SQLite 环境的 /ai/models 直接 500。
+            # 改为一次取全表 + Python 侧按 provider_id 过滤（供应商模型数量很小），
+            # 保证 SQLite 与 PostgreSQL 两种方言行为一致。
             models_rows = db_manager.execute_query(
                 """
                 SELECT id, provider_id, model_id, display_name, is_enabled,
                        is_default, default_temperature, created_at, updated_at
                 FROM ai_provider_models
-                WHERE provider_id = ANY(:pids)
                 ORDER BY sort_order ASC, id ASC
                 """,
-                {"pids": provider_ids},
             ) or []
+            models_rows = [
+                row for row in models_rows if row.get("provider_id") in provider_ids
+            ]
 
             models = []
             default_model = None
