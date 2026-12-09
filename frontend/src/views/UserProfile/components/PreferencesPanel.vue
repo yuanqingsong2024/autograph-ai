@@ -117,6 +117,7 @@ import { createLogger } from "@/utils/logger";
 const log = createLogger("PreferencesPanel");
 import { ref, watch, nextTick } from "vue";
 import { ElMessage } from "element-plus";
+import api from "@/api";
 import { useUserStore } from "@/stores/user";
 import { useReducedMotion } from "@/composables/useReducedMotion";
 import {
@@ -204,22 +205,35 @@ const applyAnimationPreference = (enabled) => {
 const savePreferences = async () => {
   saving.value = true;
   try {
-    // Apply all preferences
+    // 先真实持久化到后端，失败就不动本地（D-S2：禁止先报成功）
+    const payload = {
+      theme: localPreferences.value.theme,
+      language: localPreferences.value.language,
+      animationsEnabled: localPreferences.value.animationsEnabled,
+      notifications_email: localPreferences.value.notifications.email,
+      notifications_in_app: localPreferences.value.notifications.inApp,
+    };
+    const resp = await api.user.updatePreferences(payload);
+    if (resp && resp.success === false) {
+      ElMessage.error(resp.message || "保存失败，请重试");
+      return;
+    }
+
+    // 后端已确认落库（后端内部有重读校验，不一致会抛错），再应用本地
     applyTheme(localPreferences.value.theme);
     applyLanguage(localPreferences.value.language);
     applyAnimationPreference(localPreferences.value.animationsEnabled);
 
-    // Save to user store
     userStore.saveUserData("preferences", localPreferences.value);
-
-    // Emit update
     emit("update:preferences", localPreferences.value);
 
     await nextTick();
     ElMessage.success("偏好设置已保存");
   } catch (error) {
     log.error("保存偏好设置失败:", error);
-    ElMessage.error("保存失败，请重试");
+    ElMessage.error(
+      "保存失败：" + (error?.response?.data?.detail || error?.message || "请重试"),
+    );
   } finally {
     saving.value = false;
   }
