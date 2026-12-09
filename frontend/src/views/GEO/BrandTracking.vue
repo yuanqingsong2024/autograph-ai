@@ -154,7 +154,10 @@ async function loadBrands() {
     // ⛔ 不判 res.code===200 —— BaseResponse 无 code 字段（实测 backend/models/schemas.py），
     // 该判定恒 false 会导致数据永不加载（同 BE-7 发现的口径）。
     const res = await brandTracking.getTracked()
-    brands.value = res.data?.brands || []
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功（修 C-G6 列表恒空）
+    if (res) {
+      brands.value = res.data?.brands || []
+    }
   } catch (error) {
     console.error('加载品牌失败:', error)
   }
@@ -170,7 +173,10 @@ async function loadTrend() {
   try {
     // 同 loadBrands：resolve 即成功，直接读 data（⛔ res.code===200 恒 false）
     const res = await brandTracking.getTrend(selectedBrand.value.id, trendDays.value)
-    trend.value = res.data?.trend || []
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功
+    if (res) {
+      trend.value = res.data?.trend || []
+    }
   } catch (error) {
     console.error('加载趋势失败:', error)
   }

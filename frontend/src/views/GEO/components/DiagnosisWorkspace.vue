@@ -27,7 +27,7 @@
             <span v-else class="text-muted">未冻结</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button
               link
@@ -37,15 +37,53 @@
             >
               查看问题
             </el-button>
+            <!-- C-G1：冻结置灰必须给原因（冻结需≥1 题） -->
+            <el-tooltip
+              :disabled="row.status !== 'draft' || !!questionCount(row.id)"
+              content="冻结需至少 1 道问题"
+              placement="top"
+            >
+              <span>
+                <el-button
+                  v-if="row.status === 'draft'"
+                  link
+                  type="success"
+                  size="small"
+                  :disabled="!questionCount(row.id)"
+                  @click="freezeQuestionSet(row)"
+                >
+                  冻结
+                </el-button>
+              </span>
+            </el-tooltip>
+            <!-- C-G1：已冻结禁止新增/编辑问题 -->
+            <el-tooltip
+              :disabled="row.status !== 'frozen'"
+              content="已冻结的问题集不可新增或编辑问题"
+              placement="top"
+            >
+              <span>
+                <el-button
+                  v-if="row.status === 'draft'"
+                  link
+                  type="primary"
+                  size="small"
+                  :disabled="row.status === 'frozen'"
+                  @click="openQuestionDialog"
+                >
+                  新增问题
+                </el-button>
+              </span>
+            </el-tooltip>
+            <!-- C-G2：补删除入口（草稿可删；实际删除由后端校验，本卡不真删红线数据） -->
             <el-button
               v-if="row.status === 'draft'"
               link
-              type="success"
+              type="danger"
               size="small"
-              :disabled="!questionCount(row.id)"
-              @click="freezeQuestionSet(row)"
+              @click="deleteQuestionSet(row)"
             >
-              冻结
+              删除
             </el-button>
           </template>
         </el-table-column>
@@ -57,6 +95,7 @@
       <template #header>
         <div class="card-header">
           <span>问题列表：{{ currentSet.name }}</span>
+          <!-- C-G1：仅草稿显示新增问题；已冻结的问题集禁止新增（前端拦截，后端校验由 BE-3 卡补） -->
           <el-button
             v-if="currentSet.status === 'draft'"
             type="primary"
@@ -65,6 +104,9 @@
           >
             新增问题
           </el-button>
+          <span v-if="currentSet.status === 'frozen'" class="text-muted frozen-hint">
+            已冻结，不可新增或编辑问题
+          </span>
         </div>
       </template>
       <el-empty v-if="currentQuestions.length === 0" description="暂无问题" />
@@ -139,7 +181,7 @@
             {{ formatDateTime(row.created_at) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100">
+        <el-table-column label="操作" width="160">
           <template #default="{ row }">
             <el-button
               v-if="row.status === 'queued' || row.status === 'running'"
@@ -149,6 +191,16 @@
               @click.stop="cancelRun(row)"
             >
               取消
+            </el-button>
+            <!-- C-G2：终态采样运行补删除入口（实际删除由后端校验，本卡只补入口与调用） -->
+            <el-button
+              v-if="['cancelled', 'failed', 'succeeded', 'partial_failed'].includes(row.status)"
+              link
+              type="danger"
+              size="small"
+              @click.stop="deleteRun(row)"
+            >
+              删除
             </el-button>
           </template>
         </el-table-column>
@@ -279,7 +331,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useGeoTrustedStore } from "@/stores/geo_trusted";
 import {
   geoTrustedApi,
@@ -431,7 +483,16 @@ async function selectQuestionSet(set: QuestionSet): Promise<void> {
   currentQuestions.value = await store.fetchQuestionSetDetail(set.id);
 }
 
+/** C-G1：已冻结的问题集禁止新增/编辑问题（前端拦截；后端校验由 BE-3 卡补）。 */
+function isSetFrozen(set: QuestionSet | null): boolean {
+  return set?.status === "frozen";
+}
+
 function openQuestionDialog(): void {
+  if (isSetFrozen(currentSet.value)) {
+    ElMessage.warning("已冻结的问题集不可新增或编辑问题");
+    return;
+  }
   questionForm.value = {
     text: "",
     intent: "brand_fact",
@@ -443,6 +504,11 @@ function openQuestionDialog(): void {
 
 async function saveQuestion(): Promise<void> {
   if (!currentSet.value) return;
+  // C-G1：冻结后前端拦截新增/编辑问题（后端校验由 BE-3 卡补）
+  if (isSetFrozen(currentSet.value)) {
+    ElMessage.warning("已冻结的问题集不可新增或编辑问题");
+    return;
+  }
   if (!questionForm.value.text.trim()) {
     ElMessage.warning("问题内容必填");
     return;
@@ -539,6 +605,69 @@ async function cancelRun(run: SamplingRun): Promise<void> {
   }
 }
 
+/** C-G2：删除问题集入口（仅草稿可发起；实际删除由后端校验，本卡不真删红线数据）。 */
+async function deleteQuestionSet(set: QuestionSet): Promise<void> {
+  if (set.status !== "draft") {
+    ElMessage.warning("仅草稿状态的问题集可删除");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确定删除问题集「${set.name}」？该操作不可撤销。`,
+      "删除问题集",
+      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning" },
+    );
+  } catch {
+    return; // 用户取消
+  }
+  try {
+    await geoTrustedApi.deleteQuestionSet(set.id);
+    ElMessage.success(`问题集「${set.name}」已删除`);
+    if (currentSet.value?.id === set.id) currentSet.value = null;
+    await store.fetchQuestionSets(campaignId.value as number);
+  } catch (err) {
+    // 后端 DELETE /geo-promotion/question-sets/{id} 尚未实现时（404），给可读提示
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    if (status === 404) {
+      ElMessage.warning("后端尚未提供删除接口，请联系开发");
+    } else {
+      const backendMsg = extractBackendMessage(err);
+      ElMessage.error(backendMsg || "删除问题集失败");
+    }
+  }
+}
+
+/** C-G2：删除终态采样运行入口。 */
+async function deleteRun(run: SamplingRun): Promise<void> {
+  const deletable = ["cancelled", "failed", "succeeded", "partial_failed"];
+  if (!deletable.includes(run.status)) {
+    ElMessage.warning("仅终态采样运行可删除");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确定删除采样运行 #${run.id}（${runStatusLabel(run.status)}）？`,
+      "删除采样运行",
+      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  try {
+    await geoTrustedApi.deleteSamplingRun(run.id);
+    ElMessage.success(`采样运行 #${run.id} 已删除`);
+    if (selectedRun.value?.id === run.id) selectedRun.value = null;
+    await store.fetchSamplingRuns(campaignId.value as number);
+  } catch (err) {
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    if (status === 404) {
+      ElMessage.warning("后端尚未提供删除接口，请联系开发");
+    } else {
+      ElMessage.error(extractBackendMessage(err) || "删除采样运行失败");
+    }
+  }
+}
+
 onMounted(async () => {
   if (campaignId.value !== null && store.samplingRuns.length === 0) {
     await store.fetchSamplingRuns(campaignId.value);
@@ -547,6 +676,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.frozen-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
 .card-header {
   display: flex;
   align-items: center;
