@@ -139,7 +139,11 @@ async function save() {
     ElMessage.success("品牌配置已保存");
   } catch (e) {
     // 后端 422 会带 detail；axios 拦截器可能 reject 成普通 Error
-    const detail = e?.response?.data?.detail ||
+    const detail = e?.response?.data?.detail || e?.message || "未知错误";
+    ElMessage.error(`保存失败：${detail}`);
+    log.error("保存品牌配置失败:", e);
+  } finally {
+    saving.value = false;
   }
 }
 
