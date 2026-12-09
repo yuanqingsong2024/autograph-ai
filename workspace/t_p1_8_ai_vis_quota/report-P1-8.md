@@ -11,7 +11,7 @@
 - `pricing.json`（第 354 行，唯一事实源）
 - `backend/tests/unit/test_p1_8_ai_vis_quota.py`（新增）
 - 产出：`workspace/t_p1_8_ai_vis_quota/report-P1-8.md`（本文件）
-- 辅助脚本（不进 git）：`workspace/t_p1_8_ai_vis_quota/probe_state.py`、`mutate_surgical.py`
+- 证据脚本（已入 git）：`workspace/t_p1_8_ai_vis_quota/probe_state.py`（事实源探针）、`mutate_surgical.py`（外科式变异，不重排整文件）
 
 ## API / 行为变化
 - **生效口径**：免费档用户每月（自然月）AI 可见度采样上限从「不限（-1）」变为「3 次」。
