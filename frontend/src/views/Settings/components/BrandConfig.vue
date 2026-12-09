@@ -12,7 +12,6 @@
       <el-form-item label="品牌网址" prop="domain">
         <el-input v-model="form.domain" placeholder="请输入品牌网址（如 https://www.yourbrand.com）" />
       </el-form-item>
-      </el-form-item>
       <el-form-item>
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </el-form-item>
