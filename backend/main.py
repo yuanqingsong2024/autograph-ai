@@ -311,7 +311,11 @@ async def lifespan(app: FastAPI):
 
         if os.getenv("SKIP_SCHEDULER"):
             startup_logger.info("Skipping scheduler initialization (SKIP_SCHEDULER is set)")
-            await _stop_sampling_queue()
+            # ⛔ 不停止采样队列运行器：SKIP_SCHEDULER 的语义是「不启动会主动打外部 API
+            # 的定时任务」（热门话题/趋势刷新）。采样队列 worker 只处理**用户主动发起**的
+            # 采样/追踪器运行，不主动访问外部站点；若在此处把它停掉，测试版
+            # （SKIP_SCHEDULER=true）会重新出现 C-S4「运行永久排队中」。
+            # 若确需关闭采样 worker，请用独立的 SAMPLING_WORKER_ENABLED=0。
             yield
             return
 
@@ -319,7 +323,7 @@ async def lifespan(app: FastAPI):
         # 需要后台定时刷新时显式设置 TRENDING_SCHEDULER_ENABLED=1。
         if os.getenv("TRENDING_SCHEDULER_ENABLED", "").strip().lower() not in ("1", "true", "yes", "on"):
             startup_logger.info("热门话题后台调度器未启用（设置 TRENDING_SCHEDULER_ENABLED=1 开启），启动不访问外部数据源")
-            await _stop_sampling_queue()
+            # 同上：热门话题调度器关闭 ≠ 采样队列 worker 关闭（见 SKIP_SCHEDULER 分支注释）
             yield
             return
 
