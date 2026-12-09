@@ -223,13 +223,16 @@ def build_fix_list(
         group["rank_reason"].append(f"dimension_gap={dimension_gap:.1f}")
 
         # 构建 fix_list 条目
+        _dim = group["dimension"]
         fix_item = {
             "issue_key": issue_key,
             "type": group["type"],
             "priority": group["priority"],
             "message": group["message"],
             "action": group["action"],
-            "dimension": group["dimension"],
+            "dimension": _dim,
+            # 中文标签取自现成 DIMENSION_LABELS，未知维度回退到原始键（不新造标签）
+            "dimension_label": DIMENSION_LABELS.get(_dim, _dim) if _dim else "",
             "dimension_avg": group["dimension_avg"],
             "affected_pages": affected_count,
             "pages_analyzed": total_pages,

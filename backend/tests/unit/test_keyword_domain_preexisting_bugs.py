@@ -639,6 +639,8 @@ def test_geo_audit_website_error_path_refunds_quota_exactly_once(
         overall_geo_score = 80.0
         avg_structure_score = 80.0
         avg_citation_score = 80.0
+        avg_entity_score = 80.0
+        avg_readability_score = 80.0
 
     async def _ok(self, url=None, max_pages=50, content_type=None, target_platforms=None):
         return _FakeReport()
