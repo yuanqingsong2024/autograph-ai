@@ -19,7 +19,7 @@
 | **S7b** | GEO Brief | 可保存/编辑/导出/转创作中心生成 | `pytest + 人工` | ☐ |
 | **S8** | E-E-A-T | Dashboard 无 72.5/78.3 等样例分；`/geo/eeat` 真检测出四维 | `pytest（防假）+ e2e` | ☐ |
 | **S9** | Schema 生成 | 输出可 `json.loads`；`<script type="application/ld+json">` 合法 | `pytest + e2e` | ☐ |
-| **S10** | 生成后清单 | 创作中心生成成功后页面可见发布前检查清单 | `vitest + 人工` | ☐ |
+| **S10** | 生成后清单 | 创作中心生成成功后页面可见发布前检查清单；**发布弹窗（创作中心发布步骤 `PublishingTab.vue`）选定带正文的内容后同样复用该清单可见**（P1-10，只提示不拦截：有 `fail` 项时「立即发布」按钮仍可点） | `vitest + 人工` | ☐ |
 | **S11** | 引用监测 | 响应含 `methodology`/`source_type`/`claim_level`；无「官方引用」措辞 | `pytest`（mock 网络） | ☐ |
 | **S12** | GEOChat | 真 `/chat/message` 响应；断网报错而非假数据 | 人工 | ☐ |
 | **S13** | 发布平台 | 仅 wechat/weibo/xiaohongshu/toutiao；无知乎发布选项 | `pytest` | ☐ |

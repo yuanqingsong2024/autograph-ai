@@ -85,6 +85,24 @@
       </transition>
     </div>
 
+    <!-- P1-10: 发布前检查清单（复用 PostGenerateChecklist，只提示不拦截） -->
+    <!-- 选定内容后显示；检测失败由组件自带逻辑降级为「需人工确认」 -->
+    <PostGenerateChecklist
+      v-if="selectedContentForChecklist && selectedContentForChecklist.content"
+      :content-id="selectedContentForChecklist.id"
+      :title="selectedContentForChecklist.title"
+      :content="selectedContentForChecklist.content"
+    />
+    <!-- 正文未就绪：明确说明，不静默通过、不显示「全部通过」 -->
+    <el-alert
+      v-else-if="form.contentId && !selectedContentForChecklist?.content"
+      type="info"
+      :closable="false"
+      show-icon
+      title="正文未就绪，暂不检测"
+      data-testid="publish-checklist-content-not-ready"
+    />
+
     <!-- 按平台显示进度 - 需求 8.3, 8.4 -->
     <transition name="slide-fade">
       <div v-if="publishingStatus.length > 0" class="publishing-progress">
@@ -222,6 +240,11 @@ import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import PublishingHistoryList from "./PublishingHistoryList.vue";
 import { useHistoryList } from "../composables/useHistoryList";
 
+// P1-10: 发布前检查清单（懒加载，复用现有组件，只提示不拦截）
+const PostGenerateChecklist = defineAsyncComponent(
+  () => import("@/components/PostGenerateChecklist.vue"),
+);
+
 const emit = defineEmits(["publish-complete"]);
 const router = useRouter();
 const workflowStore = useWorkflowStore();
@@ -270,6 +293,19 @@ const {
 // 计算属性
 const canPublish = computed(() => {
   return form.value.contentId && form.value.platforms.length > 0;
+});
+
+/**
+ * P1-10: 当前选定内容（用于发布前清单）
+ * 复用 loadAvailableContents 已拉到的 content 字段；
+ * 仅在 contentId + content 都就绪时渲染清单，否则走「正文未就绪」说明。
+ * 注意：清单不参与 canPublish / handlePublish —— 只提示、不拦截。
+ */
+const selectedContentForChecklist = computed(() => {
+  if (!form.value.contentId) return null;
+  return (
+    availableContents.value.find((c) => c.id === form.value.contentId) || null
+  );
 });
 
 const successCount = computed(() => {
