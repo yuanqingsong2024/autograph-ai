@@ -282,12 +282,28 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     }
   }
 
-  function showCrawlerConfig(platformId) {
+  async function showCrawlerConfig(platformId) {
     const platform = crawlerPlatforms.value.find((p) => p.id === platformId);
     if (!platform) return;
     crawlerConfigDialog.platformId = platformId;
     crawlerConfigDialog.platformName = platform.name;
-    crawlerConfigDialog.config = { rate_limit: 10, cache_ttl: 300 };
+    // D-S2：打开弹窗时先读后端持久化值，不再硬编码 {10,300}。
+    // 旧实现每次都用固定默认值，即使上次保存过也会显示 10/300。
+    let initial = { rate_limit: 10, cache_ttl: 300 };
+    try {
+      const resp = await service.get(
+        `/data-collection/crawler/config/${platformId}`,
+      );
+      if (resp?.status === "success" && resp.data) {
+        initial = {
+          rate_limit: resp.data.rate_limit ?? 10,
+          cache_ttl: resp.data.cache_ttl ?? 300,
+        };
+      }
+    } catch (e) {
+      log.warn(`读取平台 ${platformId} 配置失败，使用默认值:`, e);
+    }
+    crawlerConfigDialog.config = { ...initial };
     crawlerConfigDialog.visible = true;
   }
 
@@ -305,12 +321,29 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
       );
       if (response?.status === "success") {
         ElMessage.success(response.message || "配置保存成功");
+        // D-S2：保存后立刻读回后端持久化值，把 dialog.config 同步为「真实落库值」，
+        // 避免下次打开弹窗又显示旧默认值（这是走查里「重开仍为 10」的触发面）。
+        try {
+          const reread = await service.get(
+            `/data-collection/crawler/config/${platformId}`,
+          );
+          if (reread?.status === "success" && reread.data) {
+            crawlerConfigDialog.config = {
+              rate_limit: reread.data.rate_limit ?? config.rate_limit,
+              cache_ttl: reread.data.cache_ttl ?? config.cache_ttl,
+            };
+          }
+        } catch (e) {
+          log.warn("保存后重读配置失败（不影响已保存）:", e);
+        }
         await loadCrawlerStats(true);
       } else {
         ElMessage.error(response.message || "配置保存失败");
       }
     } catch (error) {
-      ElMessage.error("保存配置失败: " + (error.message || "未知错误"));
+      const detail =
+        error?.response?.data?.detail || error?.message || "未知错误";
+      ElMessage.error("保存配置失败: " + detail);
     }
   }
 
