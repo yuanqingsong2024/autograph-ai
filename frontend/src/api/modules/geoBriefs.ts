@@ -9,7 +9,8 @@ import { service } from "../client";
 export interface BriefQuestion {
   id: string
   text: string
-  source: 'keyword_expand' | 'manual' | 'question_set'
+  // 后端 source 为自由 str；枚举列出已知值。ai_inferred = AI 推测追问（未经搜索数据验证）。
+  source: 'keyword_expand' | 'manual' | 'question_set' | 'ai_inferred'
   notes?: string
   order: number
 }

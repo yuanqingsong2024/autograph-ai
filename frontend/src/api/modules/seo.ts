@@ -251,4 +251,14 @@ export const seoKeywords = {
   // 关键词扩展（问题地图）
   expand: (seedKeyword: string, maxResults = 50, language: 'zh' | 'en' = 'zh') =>
     service.post('/keywords/expand', { seed_keyword: seedKeyword, max_results: maxResults, language }),
+
+  // F10: AI 推测追问（后端 POST /api/v1/keywords/questions/fanout）
+  // 走 service（client.ts 拦截器）：成功返回后端响应体 {success, data}，
+  // 失败 reject axios error —— 后端 detail 须读 error.response?.data?.detail。
+  fanoutQuestions: (params: {
+    seed_keyword: string
+    clusters: string[]
+    existing_questions: string[]
+    max_per_cluster?: number
+  }) => service.post('/keywords/questions/fanout', params),
 }
