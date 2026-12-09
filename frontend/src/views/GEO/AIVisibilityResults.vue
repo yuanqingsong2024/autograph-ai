@@ -482,7 +482,7 @@ const campaignName = computed(() => {
   return campaign?.name ?? "—";
 });
 const enginesText = computed(() =>
-  (tracker.value?.engines ?? []).map((e) => e).join(", "),
+  (tracker.value?.engines ?? []).map((e) => ENGINE_LABELS[e] ?? e).join(", "),
 );
 const topics = computed(() => tracker.value?.topics ?? []);
 const coveragePercent = computed(() => {
