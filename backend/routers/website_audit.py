@@ -103,12 +103,20 @@ def validate_url(url: str) -> str:
     try:
         parsed = urlparse(url)
         if not parsed.scheme or not parsed.netloc:
-            raise ValueError("无效的 URL 格式")
+            raise ValueError("缺少协议（http:// 或 https://）或域名")
         if parsed.scheme not in ('http', 'https'):
-            raise ValueError("仅支持 HTTP/HTTPS 协议")
+            raise ValueError("仅支持 HTTP/HTTPS 协议，请以 http:// 或 https:// 开头")
         return parsed.geturl()
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"URL 格式错误: {e}")
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error_code": "INVALID_WEBSITE_URL",
+                "message": f"网址格式不正确：{e}。请输入完整的网址，例如 https://example.com",
+            },
+        )
 
 
 def run_audit_task(report_id: int):
@@ -177,7 +185,15 @@ async def start_audit(
     if existing:
         raise HTTPException(
             status_code=400,
-            detail=f"该网站有进行中的审计任务 (ID: {existing.id})"
+            detail={
+                "error_code": "AUDIT_ALREADY_RUNNING",
+                "message": (
+                    f"该网站已有进行中的审计任务 (ID: {existing.id}，"
+                    f"状态：{existing.status})。"
+                    "请等待当前任务完成后再启动新的审计，"
+                    "或在历史列表中删除未完成的任务。"
+                ),
+            },
         )
 
     # 创建审计报告记录

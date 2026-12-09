@@ -4,7 +4,7 @@ GEO 仪表盘 API
 提供 GEO 整体数据概览。
 F1 E-E-A-T 真清单与 Dashboard 去假 [AG-OPT-004]
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
 try:
@@ -171,20 +171,28 @@ async def get_eeat_analysis(
 
 @router.post("/check-brand", response_model=BaseResponse)
 async def check_brand_mention(
-    brand_name: str,
-    platform: str,
+    brand_name: str = Query(..., min_length=1, description="品牌名称"),
+    platform: str = Query(..., description="平台 ID（all/doubao/wenxin/qwen）"),
     current_user: dict = Depends(get_current_user)
 ):
     """
     检查品牌在 AI 平台被引用情况
 
-    该功能暂不可用，返回 501
+    该功能暂不可用（501）。detail 携带可读 reason 与建议替代路径，
+    供前端 toast 直接渲染（避免 [object Object]）。
     """
     raise HTTPException(
         status_code=501,
         detail={
             "success": False,
             "error_code": "FEATURE_NOT_AVAILABLE",
-            "message": "品牌提及检测功能正在开发中",
+            "message": "「AI 平台引用检测」正在开发中，暂不可用。",
+            "reason": "品牌提及检测功能正在开发中，尚未上线",
+            "suggestion": (
+                "请改用「引用检查」页面 (/geo/citation-tracker)："
+                "选择品牌内容 → 选择 AI 平台 → 开始检测。"
+                "若需快速验证品牌可见度，可在 /geo/ai-visibility 新建追踪器。"
+            ),
+            "alternative_route": "/geo/citation-tracker",
         }
     )
