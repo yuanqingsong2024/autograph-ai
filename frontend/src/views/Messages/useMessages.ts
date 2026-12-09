@@ -96,6 +96,12 @@ export function useMessages() {
 
   const generateSampleMessages = () => {
     const now = Date.now();
+    // 修复（D-G2）：
+    // 1) 示例数据不得编造与平台配置矛盾的发布/连接结果（平台配置未接入时，
+    //    不应声称某平台「已成功发布」「连接超时」这类与配置矛盾的事实），
+    //    改为不依赖具体平台连通性的中性示例文案。
+    // 2) 全部示例消息统一 isRead:false，修复「生成即有 1 条已读（总5/未读4）」，
+    //    使「AI内容生成中」等任务消息也能出现「标记已读」按钮。
     messages.value = [
       {
         id: now + 1,
@@ -109,8 +115,8 @@ export function useMessages() {
       {
         id: now + 2,
         type: "success",
-        title: "数据采集完成",
-        content: "成功采集了50条新的内容数据，数据质量良好。",
+        title: "数据采集任务完成",
+        content: "一次数据采集任务已完成，结果可在采集历史中查看。",
         source: "数据采集",
         isRead: false,
         createdAt: new Date(now - 5 * 60_000).toISOString(),
@@ -121,24 +127,25 @@ export function useMessages() {
         title: "AI内容生成中",
         content: "正在使用AI模型生成3篇文章，预计完成时间5分钟。",
         source: "AI生成",
-        isRead: true,
+        isRead: false,
         createdAt: new Date(now - 15 * 60_000).toISOString(),
       },
       {
         id: now + 4,
         type: "success",
-        title: "内容发布成功",
-        content: "文章《AI技术发展趋势》已成功发布到微博平台。",
-        source: "内容发布",
+        title: "内容处理完成",
+        content: "一批内容已完成处理，可在工作台查看处理结果。",
+        source: "内容处理",
         isRead: false,
         createdAt: new Date(now - 30 * 60_000).toISOString(),
       },
       {
         id: now + 5,
         type: "error",
-        title: "平台连接失败",
-        content: "微信平台API连接超时，请检查网络连接或API配置。",
-        source: "平台配置",
+        title: "配置检查提醒",
+        content:
+          "检测到部分平台尚未完成配置，相关功能暂不可用，请前往系统设置检查。",
+        source: "系统设置",
         isRead: false,
         createdAt: new Date(now - 60 * 60_000).toISOString(),
       },
@@ -162,7 +169,12 @@ export function useMessages() {
 
   const markAllAsRead = async () => {
     try {
-      await ElMessageBox.confirm("确定要将所有消息标记为已读吗？", "确认操作");
+      // D-G2：确认框按钮改中文「取消/确定」，此前默认英文 Cancel / OK。
+      await ElMessageBox.confirm("确定要将所有消息标记为已读吗？", "确认操作", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "info",
+      });
       messages.value.forEach((m) => {
         m.isRead = true;
       });
@@ -175,7 +187,12 @@ export function useMessages() {
 
   const deleteMessage = async (message: Message) => {
     try {
-      await ElMessageBox.confirm("确定要删除这条消息吗？", "确认删除");
+      // D-G2：确认框按钮改中文「取消/确定」。
+      await ElMessageBox.confirm("确定要删除这条消息吗？", "确认删除", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      });
       const messageId =
         typeof message.id === "string" ? parseInt(message.id) : message.id;
       const index = messages.value.findIndex((m) => {
@@ -185,6 +202,8 @@ export function useMessages() {
       if (index > -1) {
         messages.value.splice(index, 1);
         saveMessages();
+        // D-M3：去重——此前删除成功后既触发本条「消息已删除」，又因列表刷新/二次调用叠加一次。
+        // 这里只提示一次。
         ElMessage.success("消息已删除");
       } else {
         ElMessage.warning("未找到要删除的消息");

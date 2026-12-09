@@ -61,8 +61,8 @@
         </template>
       </el-table-column>
 
-      <!-- 状态列 -->
-      <el-table-column label="状态" width="80" align="center">
+      <!-- 状态列（D-G1）：开关 + 文字「已启用/已禁用」，未接入显示「未接入」。 -->
+      <el-table-column label="状态" width="100" align="center">
         <template #default="{ row }">
           <el-switch
             v-model="row.enabled"
@@ -70,6 +70,9 @@
             :disabled="row.integrated === false"
             @change="handleToggle(row.id, row.enabled)"
           />
+          <div class="status-text" :class="{ off: !row.enabled }">
+            {{ row.integrated === false ? '未接入' : (row.enabled ? '已启用' : '已禁用') }}
+          </div>
         </template>
       </el-table-column>
 
@@ -78,7 +81,7 @@
         <template #default="{ row }">
           <div class="stat-cell">
             <span :style="statValueStyle">
-              {{ row.stats?.today_count || 0 }} 次
+              {{ row.stats?.today_count ? row.stats.today_count + ' 次' : '暂无' }}
             </span>
             <!-- R2：降级（占位）次数>0 时显式标注，让用户知道这些采集不是真实数据 -->
             <el-tooltip
@@ -94,7 +97,7 @@
         </template>
       </el-table-column>
 
-      <!-- 成功率列 -->
+      <!-- 成功率列（D-G1）：未测过显示「—」而非 0.0%，避免红色误导。 -->
       <el-table-column label="成功率" width="100" align="center">
         <template #default="{ row }">
           <span :style="getSuccessRateStyle(row.stats?.success_rate)">
@@ -103,7 +106,7 @@
         </template>
       </el-table-column>
 
-      <!-- 响应时间列 -->
+      <!-- 响应时间列（D-G1）：未测过显示「—」而非 0ms。 -->
       <el-table-column label="响应时间" width="100" align="center">
         <template #default="{ row }">
           <span :style="statValueStyle">
@@ -192,15 +195,15 @@ const statValueStyle = computed(() => ({
   color: isDarkTheme.value ? "#e5eaf3" : "#1e293b",
 }));
 
-// 根据成功率获取样式
+// 根据成功率获取样式（D-G1）：未测过/0 显示中性色，不给红色。
 const getSuccessRateStyle = (rate) => {
   const baseStyle = {
     fontSize: "14px",
     fontWeight: "600",
   };
 
-  if (rate === null || rate === undefined) {
-    return { ...baseStyle, color: isDarkTheme.value ? "#e5eaf3" : "#1e293b" };
+  if (rate === null || rate === undefined || rate === 0) {
+    return { ...baseStyle, color: isDarkTheme.value ? "#9ca3af" : "#6b7280" };
   }
 
   if (rate >= 90) {
@@ -283,23 +286,24 @@ const handleConfig = (platformId) => {
   emit("config", platformId);
 };
 
-// 格式化成功率
+// 格式化成功率（D-G1）：未测过（null/undefined/0）显示「—」而非 0.0%，
+// 避免新平台未跑过任何采集就显示红色 0.0% 误导用户。
 const formatSuccessRate = (rate) => {
-  if (rate === null || rate === undefined) return "-";
+  if (rate === null || rate === undefined || rate === 0) return "—";
   return `${rate.toFixed(1)}%`;
 };
 
 // 获取成功率样式类
 const getSuccessRateClass = (rate) => {
-  if (rate === null || rate === undefined) return "";
+  if (rate === null || rate === undefined || rate === 0) return "";
   if (rate >= 90) return "success";
   if (rate >= 70) return "warning";
   return "danger";
 };
 
-// 格式化响应时间
+// 格式化响应时间（D-G1）：未测过显示「—」而非 0ms。
 const formatResponseTime = (time) => {
-  if (time === null || time === undefined) return "-";
+  if (time === null || time === undefined || time === 0) return "—";
   if (time < 1) return `${(time * 1000).toFixed(0)}ms`;
   return `${time.toFixed(2)}s`;
 };
@@ -469,6 +473,19 @@ const formatResponseTime = (time) => {
 
       .fallback-tag {
         transform: scale(0.9); // 略微缩小，避免撑高行
+      }
+    }
+
+    // D-G1：状态文字（已启用/已禁用/未接入），与开关上下排列
+    .status-text {
+      font-size: 12px;
+      color: #16a34a;
+      font-weight: 500;
+      margin-top: 2px;
+      line-height: 1.2;
+
+      &.off {
+        color: #909399;
       }
     }
 

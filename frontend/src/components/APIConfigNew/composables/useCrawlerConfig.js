@@ -169,9 +169,10 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         : `/data-collection/crawler/disable/${platformId}`;
       const response = await service.post(endpoint);
       if (response?.status === "success") {
+        // D-G1：提示用平台显示名，不直接吐 platformId（未翻译代码）。
         ElMessage.success(
           response.message ||
-            `${platformId} 爬虫已${enabled ? "启用" : "禁用"}`,
+            `${target?.name || platformId} 爬虫已${enabled ? "启用" : "禁用"}`,
         );
       } else {
         const platform = crawlerPlatforms.value.find(
@@ -287,7 +288,14 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     if (!platform) return;
     crawlerConfigDialog.platformId = platformId;
     crawlerConfigDialog.platformName = platform.name;
-    crawlerConfigDialog.config = { rate_limit: 10, cache_ttl: 300 };
+    // 修复（D-S2①）：此前硬编码 { rate_limit:10, cache_ttl:300 }，
+    // 即便后端已持久化别的值，重开弹窗仍显示默认 10 ⇒「保存了却没变」的假象。
+    // 打开时优先回读后端返回的该平台现有配置（statistics 携带 rate_limit/cache_ttl 时）。
+    const stats = platform.stats || {};
+    crawlerConfigDialog.config = {
+      rate_limit: stats.rate_limit ?? platform.config?.rate_limit ?? 10,
+      cache_ttl: stats.cache_ttl ?? platform.config?.cache_ttl ?? 300,
+    };
     crawlerConfigDialog.visible = true;
   }
 
@@ -304,7 +312,20 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         },
       );
       if (response?.status === "success") {
-        ElMessage.success(response.message || "配置保存成功");
+        // 修复（D-S2①）：保存后用后端回传的真实值回读校验，
+        // 并同步到 platform.config，保证下次打开弹窗显示持久化后的值而非默认值。
+        const saved = response.data || {};
+        const platform = crawlerPlatforms.value.find((p) => p.id === platformId);
+        if (platform) {
+          platform.config = {
+            rate_limit: saved.rate_limit ?? config.rate_limit,
+            cache_ttl: saved.cache_ttl ?? config.cache_ttl,
+          };
+        }
+        ElMessage.success(
+          response.message ||
+            `配置已保存（频率 ${saved.rate_limit ?? config.rate_limit}/分钟，缓存 ${saved.cache_ttl ?? config.cache_ttl} 秒）`,
+        );
         await loadCrawlerStats(true);
       } else {
         ElMessage.error(response.message || "配置保存失败");

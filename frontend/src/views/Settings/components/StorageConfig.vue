@@ -101,10 +101,10 @@
           description="暂无文件"
           :image-size="60"
         />
-        <el-table v-else :data="fileData.files.slice(0, 20)" size="small" border>
+        <el-table v-else :data="fileRows" size="small" border>
           <el-table-column prop="name" label="文件名" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="size" label="大小" width="100" />
-          <el-table-column prop="storage" label="存储" width="100" />
+          <el-table-column prop="storage" label="存储" width="120" />
+          <el-table-column prop="size" label="大小" width="110" />
         </el-table>
       </el-card>
 
@@ -151,6 +151,33 @@ const statRows = computed(() => {
   }
   return rows;
 });
+
+// 文件列表行：后端返回 { file_path, size(字节), storage_type }，
+// 与表格绑定的 name/storage/size 字段名不一致且 size 无单位（D-S3）。
+// 这里做显式映射 + 带单位格式化，与上方「使用统计」同源（同一份 files/stats）。
+const fileRows = computed(() => {
+  const files = fileData.value?.files || [];
+  return files.slice(0, 20).map((f, idx) => {
+    const path = f.file_path ?? f.name ?? f.filename ?? '';
+    const fileName = String(path).split('/').pop() || path || `未命名文件 ${idx + 1}`;
+    return {
+      name: fileName,
+      fullPath: path,
+      storage: f.storage_type || f.storage || f.backend || '-',
+      size: formatBytes(f.size ?? f.size_bytes ?? f.file_size),
+    };
+  });
+});
+
+// 字节 → 带单位可读大小
+function formatBytes(bytes) {
+  if (bytes == null || isNaN(Number(bytes))) return '-';
+  const n = Number(bytes);
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 async function loadAll() {
   loading.value = true;

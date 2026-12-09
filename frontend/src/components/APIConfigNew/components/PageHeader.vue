@@ -73,7 +73,8 @@ defineProps({
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  /* D-S6：原渐变 #667eea 端对白字对比约 3.9:1（<4.5），整体压深一档保证达标。 */
+  background: linear-gradient(135deg, #4f5fd0 0%, #5b3a8c 100%);
   opacity: 0.95;
 }
 

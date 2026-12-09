@@ -48,15 +48,19 @@
                 <span>v{{ row.current_version ?? '-' }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="更新时间" prop="updated_at" width="170" />
+            <el-table-column label="更新时间" prop="updated_at" width="170">
+              <template #default="{ row }">
+                <span class="update-time">{{ formatTime(row.updated_at) }}</span>
+              </template>
+            </el-table-column>
           </el-table>
 
-          <el-empty v-else description="暂无品牌档案">
-            <el-button type="primary" @click="openCreateDialog">
-              <el-icon><Plus /></el-icon>
-              创建第一个品牌档案
-            </el-button>
-          </el-empty>
+          <!-- 空态（D-G9）：重复的「创建第一个品牌档案」入口只留一个——顶部页眉已有「新建品牌档案」主按钮，
+               空态不再重复放一个同级入口，只补一句指引说明。 -->
+          <el-empty
+            v-else
+            description="暂无品牌档案，点击右上角「新建品牌档案」开始创建"
+          />
         </el-card>
 
         <!-- 详情 + 版本时间线 -->
@@ -511,13 +515,13 @@ const handleSubmit = async () => {
   saving.value = true;
   try {
     if (dialogMode.value === "create") {
-      // 后端 create 仅接受 name，内容需在创建后通过发布版本提交
-      const createRes = await brandProfiles.create({ name: form.value.name });
+      // D-G3 修复：创建时一并提交初始内容（后端 create 已支持初始字段），
+      // v1 即为真实资料；不再「create 空 v1 → 再 publish 补内容 → 凭空多出 v2」。
+      const createRes = await brandProfiles.create({ ...payload });
       const id = createRes.data?.id;
       if (id === undefined || id === null) {
         throw new Error("创建档案未返回 id");
       }
-      await brandProfiles.publish(id, payload);
       ElMessage.success("品牌档案创建成功");
     } else {
       if (!selectedProfile.value) return;
