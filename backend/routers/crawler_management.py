@@ -355,8 +355,8 @@ def _save_platform_config(platform: str, config: Dict[str, Any]) -> None:
             db_manager.execute_update(
                 "INSERT INTO system_settings "
                 "(setting_key, setting_value, setting_type, description, is_active, created_at, updated_at) "
-                "VALUES (?, ?, 'json', ?, 1, ?, ?)",
-                [key, value, f"爬虫平台 {platform} 的运行配置", now, now],
+                "VALUES (?, ?, 'json', ?, ?, ?, ?)",
+                [key, value, f"爬虫平台 {platform} 的运行配置", True, now, now],
             )
     except Exception as e:
         raise RuntimeError(f"平台 {platform} 配置写入数据库失败: {str(e)}") from e
