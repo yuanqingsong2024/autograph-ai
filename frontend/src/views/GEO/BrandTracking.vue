@@ -151,7 +151,8 @@ const totalNeutral = computed(() => trend.value.reduce((sum, t) => sum + (t.neut
 async function loadBrands() {
   try {
     const res = await brandTracking.getTracked()
-    if (res.code === 200) {
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功（修 C-G6 列表恒空）
+    if (res) {
       brands.value = res.data?.brands || []
     }
   } catch (error) {
@@ -168,7 +169,8 @@ async function loadTrend() {
   if (!selectedBrand.value) return
   try {
     const res = await brandTracking.getTrend(selectedBrand.value.id, trendDays.value)
-    if (res.code === 200) {
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功
+    if (res) {
       trend.value = res.data?.trend || []
     }
   } catch (error) {
