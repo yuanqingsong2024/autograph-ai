@@ -168,3 +168,36 @@ Test Files  62 passed (62)
 2. **若要 `/check` 真正消费 `content_url`**：属后端改动，需在 `CitationCheckRequest` 加字段。前端已就绪透传。
 3. **不建议**把 `getPublishHistory`（`/publishing/history`，死路径）一并清理——超出本卡范围，且涉及未挂载组件，留给专门的技术债卡。
 4. **未部署线上**（留给编排方）。未提交（等待编排方决定是否合并 BE 后一并处理）。
+
+---
+
+## 11. 上游落地后的独立复验（本轮 · 2026-12-09 18:20）
+
+> 本节为父任务 `P1-9-BE`（commit `d94c01fd`）**已 completed 之后**，由新 run 对「§0–§9 的实现」做的独立复验，不依赖上一次 run 的自述。
+
+### 11.1 与 BE 字段的实测核对
+- BE 提交 `d94c01fd`：`feat(publish): publish_records 新增真实 URL 列 publish_url + has_publish_url 统一判定 (P1-9-BE)`。
+- 前端 `PublishingTab.vue` transform（第 272–274 行）读取 `item.publish_url` / `item.has_publish_url === true` / `item.platform_post_id`，**字段名与 BE 契约逐字一致** ⇒ **BE 落地后前端无需再改**，卡片正文「以 BE 实测为准、写明差异」的核验结论为：**无字段名差异**。
+
+### 11.2 typecheck / vitest 实跑（本轮）
+```
+# npm run typecheck（node v22.23.1）
+typecheck exit: 0
+
+# npx vitest run（两个新测试文件 + 受影响 citationPlatformTier 回归）
+Test Files  3 passed (3)
+     Tests  22 passed (22)      # = 14 个 P1-9 新用例 + 8 个 citationPlatformTier 回归
+```
+
+### 11.3 变异测试复验（本轮重做）
+- **变异**：将 `publishCitationEntry.js` 的 `const showEntry = hasFlag && url.length > 0;` 弱化为 `const showEntry = url.length > 0;`（「publish_url 非空即显示」）。
+- **变异后**：`Tests  14 failed (14)` —— 全部新用例打红（头条/小红书管理页 URL 非空被错误放行、容错降级、变异探针均失败）。
+- **还原**：`git checkout --` 还原该文件，`git status` 干净、第 82 行恢复 `hasFlag && url.length > 0`；重跑 ⇒ `22 passed`。
+
+> 结论：显示开关确实由 `has_publish_url` 布尔把关，非「URL 非空即显示」；变异 ⇒ 打红，还原 ⇒ 全绿，复验成立。
+
+### 11.4 不在发布页发起引用检查（本轮 grep 复核）
+- `PublishingTab.vue` / `PublishingHistoryList.vue` 中 `observeCitation|checkCitation` 命中数 = **1**，且为注释（`PublishingTab.vue:637`「⛔ 这里绝不调用 observeCitation / checkCitation」），**无任何调用**。
+
+### 11.5 本轮复验结论
+实现（commit `14332dc0`）在父任务落地后**无需改动**，验收标准逐条复核通过（详见 §9 自查 + 本节实测）。前端半完成，待编排方合并。
