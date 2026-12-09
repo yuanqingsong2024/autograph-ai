@@ -40,6 +40,7 @@ vi.mock("@/api/modules/geoBriefs", () => ({
 
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ query: {}, path: "/seo/keywords" }),
 }));
 
 // 保留 element-plus 真实模块（模板需要组件解析），只 spy ElMessage 捕获提示

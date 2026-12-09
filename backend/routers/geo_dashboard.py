@@ -4,7 +4,7 @@ GEO 仪表盘 API
 提供 GEO 整体数据概览。
 F1 E-E-A-T 真清单与 Dashboard 去假 [AG-OPT-004]
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 
 try:
@@ -94,39 +94,28 @@ async def get_geo_platforms(
     """
     获取支持的 AI 搜索平台列表
 
-    仅返回平台清单，不含写死的检测时间
+    仅返回平台清单，不含写死的检测时间。
+    平台清单与 /api/v1/geo/platforms（全枚举 15 个）同源：
+    本接口是前端 Monitor.vue 用的轻量视图，只取 id/name/provider/status 四字段；
+    status 取值：essential→active、recommended→active、extended→coming_soon。
+    这样避免下拉只有 3 个国内平台而全枚举有 15 个的不一致。
     """
-    return BaseResponse(
-        message="获取成功",
-        data={
-            "platforms": [
-                {
-                    "id": "doubao",
-                    "name": "豆包",
-                    "provider": "字节跳动",
-                    "status": "active",
-                },
-                {
-                    "id": "wenxinyiyan",
-                    "name": "文心一言",
-                    "provider": "百度",
-                    "status": "active",
-                },
-                {
-                    "id": "tongyi",
-                    "name": "通义千问",
-                    "provider": "阿里云",
-                    "status": "active",
-                },
-                {
-                    "id": "kimi",
-                    "name": "Kimi",
-                    "provider": "月之暗面",
-                    "status": "coming_soon",
-                },
-            ]
+    from backend.routers.geo import list_platforms as _geo_all_platforms
+
+    all_platforms_resp = await _geo_all_platforms(current_user)
+    all_platforms = all_platforms_resp.data.get("platforms", [])
+    tier_to_status = {"essential": "active", "recommended": "active", "extended": "coming_soon"}
+    platforms = [
+        {
+            "id": p["id"],
+            "name": p["name"],
+            "provider": p["provider"],
+            "status": tier_to_status.get(p.get("tier"), "coming_soon"),
+            "region": p.get("region"),
         }
-    )
+        for p in all_platforms
+    ]
+    return BaseResponse(message="获取成功", data={"platforms": platforms})
 
 
 @router.get("/eeat-analysis", response_model=BaseResponse)
@@ -171,20 +160,66 @@ async def get_eeat_analysis(
 
 @router.post("/check-brand", response_model=BaseResponse)
 async def check_brand_mention(
-    brand_name: str,
-    platform: str,
+    brand_name: str = Query(..., min_length=1, description="品牌名称"),
+    platform: str = Query("all", description="平台 ID（all/doubao/wenxin/qwen）"),
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    检查品牌在 AI 平台被引用情况
+    """检查品牌在 AI 平台被引用情况（BE-2 C-S1 真实实现）。
 
-    该功能暂不可用，返回 501
+    走查现象：点「检查引用」报「操作失败 请求：业务处理失败 详细信息：[object Object]」。
+    真实根因（两层）：
+    1) 本端点原先只是 `raise HTTPException(501, detail={dict})` 的桩 —— 空占位，
+       前端 501 未在 error-handler 状态码表内 ⇒ 落到 BUSINESS_ERROR「业务处理失败」；
+       而 detail 是 dict ⇒ 前端 `String()` 渲染成 `[object Object]`。
+    2) 现改为真实调用 GEOAISearchAdapter 执行一次品牌可见度查询，返回可读结果；
+       失败时抛出可读文字（detail 为字符串），不再回传对象。
     """
-    raise HTTPException(
-        status_code=501,
-        detail={
-            "success": False,
-            "error_code": "FEATURE_NOT_AVAILABLE",
-            "message": "品牌提及检测功能正在开发中",
-        }
+    brand = (brand_name or "").strip()
+    if not brand:
+        raise HTTPException(status_code=400, detail="请输入品牌名称后再检查引用")
+
+    platform_label = {
+        "all": "全部 AI 平台",
+        "doubao": "豆包",
+        "wenxin": "文心一言",
+        "qwen": "通义千问",
+    }.get(platform, platform)
+    query = f"{brand} 是什么？口碑如何？"
+
+    try:
+        from backend.services.geo_search_adapter import get_geo_search_adapter
+
+        adapter = get_geo_search_adapter()
+        result = await adapter.search(query=query, brand_name=brand, context=None)
+    except Exception as exc:  # noqa: BLE001
+        # 可读文字，不含 dict/list
+        raise HTTPException(
+            status_code=502,
+            detail=f"检查引用失败：{platform_label}调用异常（{type(exc).__name__}），请稍后重试或检查 AI 模型配置",
+        )
+
+    # adapter 内部已降级；若结果里带 error 说明真实调用失败，给可读原因
+    if isinstance(result.raw_response, dict) and result.raw_response.get("error"):
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"检查引用失败：{platform_label}未能完成检索，"
+                f"{result.raw_response.get('error')}。请确认已配置可用的 AI 模型"
+            ),
+        )
+
+    return BaseResponse(
+        message="检查完成",
+        data={
+            "brand_name": brand,
+            "platform": platform,
+            "platform_label": platform_label,
+            "query": query,
+            "brand_mentioned": bool(result.brand_mentioned),
+            "brand_rank": result.brand_rank,
+            "has_citation": bool(result.has_citation),
+            "sources": result.sources or [],
+            "answer": result.answer,
+            "model": result.model,
+        },
     )

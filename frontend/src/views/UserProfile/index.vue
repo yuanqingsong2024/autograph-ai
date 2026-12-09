@@ -272,21 +272,33 @@ const handleProfileSave = async (formData) => {
   }
 };
 
-// Handle preferences update
-const handlePreferencesUpdate = async (preferences) => {
+// Handle preferences update（D-S2：真实持久化已在 PreferencesPanel.savePreferences 内完成，
+// 这里只同步父组件状态，避免重复请求）
+const handlePreferencesUpdate = (preferences) => {
+  userPreferences.value = { ...preferences };
+
+  // Apply theme change immediately
+  if (preferences.theme) {
+    document.documentElement.setAttribute("data-theme", preferences.theme);
+  }
+};
+
+// 从后端读回已持久化的偏好（刷新后应保持上次保存的值）
+const loadPreferences = async () => {
   try {
-    await api.user.updatePreferences(preferences);
-    userPreferences.value = { ...preferences };
-
-    // Apply theme change immediately
-    if (preferences.theme) {
-      document.documentElement.setAttribute("data-theme", preferences.theme);
+    const resp = await api.user.getPreferences();
+    if (resp?.success && resp.data) {
+      userPreferences.value = {
+        ...userPreferences.value,
+        ...resp.data,
+        notifications: {
+          ...userPreferences.value.notifications,
+          ...(resp.data.notifications || {}),
+        },
+      };
     }
-
-    ElMessage.success("偏好设置已更新");
   } catch (error) {
-    log.error("更新偏好设置失败:", error);
-    ElMessage.error("更新偏好设置失败");
+    log.error("加载偏好设置失败:", error);
   }
 };
 
@@ -305,6 +317,7 @@ const handlePasswordChangeSuccess = () => {
 onMounted(() => {
   loadStatistics();
   loadActivities();
+  loadPreferences();
 });
 </script>
 

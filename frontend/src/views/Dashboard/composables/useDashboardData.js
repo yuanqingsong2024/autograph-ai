@@ -209,14 +209,20 @@ const setPeriod = async (period) => {
  *
  * 改动前只弹一句「活动数据已刷新」，并没有刷新任何数据（假刷新）。
  * 现在真的重新拉一遍：计数、趋势、平台分布、质量分布同源刷新。
+ * A-G3：补 activitiesRefreshing —— 之前 refreshActivities 用 silent:true，
+ * loading 不会置位，点「刷新」按钮既不转圈也不置灰、也无进行中反馈。
  */
+const activitiesRefreshing = ref(false);
 const refreshActivities = async () => {
+  activitiesRefreshing.value = true;
   try {
     await loadStats({ silent: true });
     safeShowMessage("success", "活动数据已刷新", 3000);
   } catch (error) {
     log.error("刷新活动失败:", error);
     safeShowMessage("error", "刷新活动失败", 5000);
+  } finally {
+    activitiesRefreshing.value = false;
   }
 };
 
@@ -281,6 +287,7 @@ export function useDashboardData() {
     qualityDistribution,
     recentActivities,
     loading,
+    activitiesRefreshing,
     loaded,
     degraded,
     trendPeriod,

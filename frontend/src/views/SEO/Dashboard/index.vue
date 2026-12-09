@@ -87,11 +87,8 @@
                 </div>
               </template>
               <div class="trend-chart">
-                <div class="chart-placeholder">
-                  <el-icon class="chart-icon"><DataLine /></el-icon>
-                  <span>评分趋势图表</span>
-                  <span class="chart-hint">集成 ECharts 或 Chart.js 显示</span>
-                </div>
+                <!-- B-S7：用真实 ECharts 折线图替换开发占位文案 -->
+                <SeoTrendChart :trend="trend" :period="trendPeriod" />
               </div>
             </el-card>
 
@@ -101,19 +98,27 @@
                 <span>评分分布</span>
               </template>
               <div class="distribution-bars">
-                <div
-                  v-for="item in distribution"
-                  :key="item.range"
-                  class="distribution-item"
-                >
-                  <span class="range-label">{{ item.range }}</span>
-                  <el-progress
-                    :percentage="item.percentage"
-                    :stroke-width="12"
-                    :show-text="false"
-                  />
-                  <span class="range-count">{{ item.count }}篇</span>
-                </div>
+                <!-- B-G2：评分分布空态给中文说明，避免「空白卡片」 -->
+                <el-empty
+                  v-if="!distribution.length"
+                  description="暂无评分分布数据"
+                  :image-size="60"
+                />
+                <template v-else>
+                  <div
+                    v-for="item in distribution"
+                    :key="item.range"
+                    class="distribution-item"
+                  >
+                    <span class="range-label">{{ item.range }}</span>
+                    <el-progress
+                      :percentage="item.percentage"
+                      :stroke-width="12"
+                      :show-text="false"
+                    />
+                    <span class="range-count">{{ item.count }}篇</span>
+                  </div>
+                </template>
               </div>
             </el-card>
           </div>
@@ -203,18 +208,26 @@
                 </div>
               </template>
               <div class="keywords-list">
-                <div
-                  v-for="(kw, index) in topKeywords"
-                  :key="index"
-                  class="keyword-item"
-                >
-                  <span class="keyword-rank">{{ index + 1 }}</span>
-                  <span class="keyword-text">{{ kw.keyword }}</span>
-                  <div class="keyword-meta">
-                    <el-tag size="small" type="info">{{ kw.count }} 篇</el-tag>
-                    <span class="keyword-score">{{ kw.avg_score.toFixed(1) }}</span>
+                <!-- B-G2：热门关键词空态给中文说明，避免「空白卡片」 -->
+                <el-empty
+                  v-if="!topKeywords.length"
+                  description="暂无热门关键词"
+                  :image-size="60"
+                />
+                <template v-else>
+                  <div
+                    v-for="(kw, index) in topKeywords"
+                    :key="index"
+                    class="keyword-item"
+                  >
+                    <span class="keyword-rank">{{ index + 1 }}</span>
+                    <span class="keyword-text">{{ kw.keyword }}</span>
+                    <div class="keyword-meta">
+                      <el-tag size="small" type="info">{{ kw.count }} 篇</el-tag>
+                      <span class="keyword-score">{{ kw.avg_score.toFixed(1) }}</span>
+                    </div>
                   </div>
-                </div>
+                </template>
               </div>
             </el-card>
           </div>
@@ -240,13 +253,15 @@ import {
 } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SystemMonitor from '@/components/SystemMonitor.vue'
+import SeoTrendChart from './components/SeoTrendChart.vue'
 import { seoDashboard } from '@/api/modules/seo'
 
 const router = useRouter()
 
 // 数据状态
 const loading = ref(true)
-const trendPeriod = ref('7d')
+// B-S7：trendPeriod 显式限定为 SeoTrendChart 的 period 联合类型，避免模板里 as 断言
+const trendPeriod = ref<'7d' | '30d'>('7d')
 
 // SEO 概览数据
 const overview = reactive({
@@ -319,21 +334,21 @@ async function loadData() {
       seoDashboard.getScoreDistribution()
     ])
 
-    if (overviewRes.code === 200) {
+    if (overviewRes?.success || overviewRes?.code === 200) {
       Object.assign(overview, overviewRes.data?.overview || overviewRes.data)
       trend.value = overviewRes.data?.trend || []
       topKeywords.value = overviewRes.data?.top_keywords || []
     }
 
-    if (alertsRes.code === 200) {
+    if (alertsRes?.success || alertsRes?.code === 200) {
       alerts.value = alertsRes.data?.alerts || []
     }
 
-    if (competitorRes.code === 200) {
+    if (competitorRes?.success || competitorRes?.code === 200) {
       Object.assign(competitorOverview, competitorRes.data || {})
     }
 
-    if (distributionRes.code === 200) {
+    if (distributionRes?.success || distributionRes?.code === 200) {
       distribution.value = distributionRes.data?.distribution || []
     }
   } catch (error) {
@@ -352,6 +367,13 @@ onMounted(() => {
 .seo-dashboard {
   min-height: 100vh;
   padding: var(--page-padding, 12px);
+}
+
+/* B-M1：横幅副标题改深色字（浅色卡片底上的 muted 灰几乎看不清） */
+.seo-dashboard :deep(.header-subtitle),
+.seo-dashboard :deep(.header-subtitle-compact) {
+  color: #1f2937;
+  opacity: 1;
 }
 
 .dashboard-container {

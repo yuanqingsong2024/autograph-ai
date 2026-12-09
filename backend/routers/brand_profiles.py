@@ -21,9 +21,28 @@ router = APIRouter(prefix="/api/v1/brand-profiles", tags=["品牌档案"])
 
 
 class BrandProfileCreateRequest(BaseModel):
-    """创建档案请求"""
+    """创建档案请求。
+
+    D-G3：允许创建时一并携带初始内容，v1 即为真实资料，避免前端
+    「create 空 v1 → 再 publish 补内容 → 凭空多出 v2」。
+    """
     name: str = ""
     organization_id: Optional[int] = None
+    change_note: str = "初始资料填写"
+    one_liner: str = ""
+    what_it_does: str = ""
+    category: str = ""
+    business_model: str = ""
+    target_audience: str = ""
+    personas: List[str] = []
+    pain_points: List[str] = []
+    competitors: List[str] = []
+    differentiators: List[str] = []
+    objections: List[str] = []
+    customer_language: List[str] = []
+    brand_voice: Dict[str, Any] = {}
+    proof_points: List[str] = []
+    goals: Dict[str, Any] = {}
 
 
 class BrandProfileVersionRequest(BaseModel):
@@ -77,10 +96,34 @@ async def create_brand_profile(
         delta=1,
     )
 
+    # D-G3：把初始内容一并传给 service，v1 即携带真实资料，前端无需再 publish 一次。
+    initial_fields = {
+        "one_liner": request.one_liner,
+        "what_it_does": request.what_it_does,
+        "category": request.category,
+        "business_model": request.business_model,
+        "target_audience": request.target_audience,
+        "personas": request.personas,
+        "pain_points": request.pain_points,
+        "competitors": request.competitors,
+        "differentiators": request.differentiators,
+        "objections": request.objections,
+        "customer_language": request.customer_language,
+        "brand_voice": request.brand_voice,
+        "proof_points": request.proof_points,
+        "goals": request.goals,
+    }
+    # 仅在有非空内容时才注入，避免空建档也塞一堆空字段。
+    has_content = any(
+        v not in (None, "", [], {}) for v in initial_fields.values()
+    )
+
     profile = brand_profile_service.create_profile(
         user_id=user_id,
         name=request.name,
         organization_id=request.organization_id,
+        initial_fields=initial_fields if has_content else None,
+        change_note=request.change_note or "初始版本",
     )
     return BaseResponse(message="创建成功", data=profile)
 

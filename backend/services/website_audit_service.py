@@ -256,7 +256,15 @@ class WebsiteAuditService:
                 urls = await discovery.discover_from_homepage()
 
             if not urls:
-                raise Exception("无法发现任何页面")
+                # B-S5：失败原因必须可读且可操作，不能只回「无法发现任何页面」
+                raise WebsiteAuditError(
+                    "无法从该网站发现任何可审计页面。可能原因："
+                    "① 网站没有 sitemap.xml 且首页无法访问；"
+                    "② 网站拦截了自动爬取（防火墙/反爬虫）；"
+                    "③ 网址填写错误。"
+                    "建议：先在浏览器确认能打开该网址，"
+                    "再检查是否已公开 sitemap.xml（https://域名/sitemap.xml）。"
+                )
 
             report.total_pages = len(urls)
             db.commit()

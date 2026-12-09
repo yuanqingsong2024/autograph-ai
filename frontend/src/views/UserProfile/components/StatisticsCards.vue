@@ -27,44 +27,34 @@
       </div>
 
       <div v-else key="content" class="cards-grid">
-        <el-tooltip
+        <article
           v-for="(stat, index) in statisticsData"
           :key="stat.key"
-          :content="stat.tooltip"
-          placement="top"
-          effect="dark"
+          class="stat-card card-hover-lift"
+          :class="`card-enter-stagger-${index + 1}`"
+          :style="{ animationDelay: `${index * 100}ms` }"
+          role="group"
+          :aria-label="`${stat.label}: ${displayValue(stat)}`"
         >
-          <article
-            class="stat-card card-hover-lift"
-            :class="`card-enter-stagger-${index + 1}`"
-            :style="{ animationDelay: `${index * 100}ms` }"
-            role="group"
-            :aria-label="`${stat.label}: ${formatNumber(stat.value)}${stat.trend ? ', 趋势: ' + stat.trend.value : ''}`"
-          >
+          <div class="card-icon" :style="{ background: stat.gradient }">
+            <el-icon :size="24">
+              <component :is="stat.icon" />
+            </el-icon>
+          </div>
+          <div class="card-content">
+            <div class="card-label">{{ stat.label }}</div>
+            <div class="card-value">{{ displayValue(stat) }}</div>
+            <!-- D-G4：空态（值为 0/未知）不再渲染虚假的 +N% 增长。 -->
             <div
-              class="card-icon"
-              :style="{ background: stat.gradient }"
-              aria-hidden="true"
+              v-if="!isEmptyValue(stat) && stat.trend"
+              class="card-trend"
+              :class="stat.trend.type"
             >
-              <i :class="stat.icon"></i>
+              <el-icon :size="12"><component :is="stat.trend.icon" /></el-icon>
+              <span>{{ stat.trend.value }}</span>
             </div>
-            <div class="card-content">
-              <div class="card-label" aria-hidden="true">{{ stat.label }}</div>
-              <div class="card-value" aria-hidden="true">
-                {{ formatNumber(stat.value) }}
-              </div>
-              <div
-                v-if="stat.trend"
-                class="card-trend"
-                :class="stat.trend.type"
-                aria-hidden="true"
-              >
-                <i :class="stat.trend.icon"></i>
-                <span>{{ stat.trend.value }}</span>
-              </div>
-            </div>
-          </article>
-        </el-tooltip>
+          </div>
+        </article>
       </div>
     </transition>
   </section>
@@ -72,7 +62,14 @@
 
 <script setup>
 import { computed, ref, watch, onMounted } from "vue";
-import { ElTooltip } from "element-plus";
+import {
+  DocumentAdd,
+  Upload,
+  Download,
+  CircleCheck,
+  View,
+  ChatDotRound,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   statistics: {
@@ -164,57 +161,72 @@ const statisticsData = computed(() => [
     key: "contentCreated",
     label: "创建内容",
     value: animatedValues.value.contentCreated,
-    icon: "el-icon-document-add",
+    icon: DocumentAdd,
     gradient: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
-    trend: { type: "up", icon: "el-icon-top", value: "+12%" },
+    isPercent: false,
     tooltip: "您已创建的内容总数",
   },
   {
     key: "contentPublished",
     label: "发布内容",
     value: animatedValues.value.contentPublished,
-    icon: "el-icon-upload",
+    icon: Upload,
     gradient: "linear-gradient(135deg, #22c55e 0%, #16a34a 100%)",
-    trend: { type: "up", icon: "el-icon-top", value: "+8%" },
+    isPercent: false,
     tooltip: "已成功发布到平台的内容数量",
   },
   {
     key: "dataCollected",
     label: "收集数据",
     value: animatedValues.value.dataCollected,
-    icon: "el-icon-download",
+    icon: Download,
     gradient: "linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)",
-    trend: { type: "up", icon: "el-icon-top", value: "+15%" },
+    isPercent: false,
     tooltip: "从各平台收集的数据条目数",
   },
   {
     key: "successRate",
     label: "成功率",
     value: animatedValues.value.successRate,
-    icon: "el-icon-success",
+    icon: CircleCheck,
     gradient: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
-    trend: { type: "up", icon: "el-icon-top", value: "+3%" },
+    isPercent: true, // D-G4：成功率补百分号
     tooltip: "内容发布和数据收集的成功率",
   },
   {
     key: "totalViews",
     label: "总浏览量",
     value: animatedValues.value.totalViews,
-    icon: "el-icon-view",
+    icon: View,
     gradient: "linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)",
-    trend: { type: "up", icon: "el-icon-top", value: "+20%" },
+    isPercent: false,
     tooltip: "您的内容获得的总浏览次数",
   },
   {
     key: "engagement",
     label: "互动数",
     value: animatedValues.value.engagement,
-    icon: "el-icon-chat-dot-round",
+    icon: ChatDotRound,
     gradient: "linear-gradient(135deg, #ec4899 0%, #db2777 100%)",
-    trend: { type: "up", icon: "el-icon-top", value: "+5%" },
+    isPercent: false,
     tooltip: "用户与您内容的互动总数（点赞、评论等）",
   },
 ]);
+
+// D-G4：空态判定——数值为 0 或非数字视为「暂无数据」。
+const isEmptyValue = (stat) =>
+  stat.value === null ||
+  stat.value === undefined ||
+  !Number.isFinite(Number(stat.value)) ||
+  Number(stat.value) === 0;
+
+// D-G4：显示值——空态用「—」，成功率补百分号，其余按千分位。
+const displayValue = (stat) => {
+  if (isEmptyValue(stat)) return "—";
+  const n = Number(stat.value);
+  const base = n.toLocaleString("zh-CN");
+  return stat.isPercent ? `${base}%` : base;
+};
 
 const formatNumber = (num) => {
   if (typeof num !== "number") return "0";

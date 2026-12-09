@@ -50,9 +50,11 @@
               <el-icon><Lightning /></el-icon>
             </div>
             <div class="stat-content">
+              <!-- A-G3：补常驻文字标签，仅靠 tooltip 的「AI生成/已发布/草稿」对读屏与未悬停用户不可见 -->
               <span class="stat-number">{{
                 formatNumber(userStats.aiGenerationCount || 0)
               }}</span>
+              <span class="stat-label">AI生成</span>
             </div>
           </div>
         </el-tooltip>
@@ -70,6 +72,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.publishedCount || 0)
               }}</span>
+              <span class="stat-label">已发布</span>
             </div>
           </div>
         </el-tooltip>
@@ -87,6 +90,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.draftCount || 0)
               }}</span>
+              <span class="stat-label">草稿</span>
             </div>
           </div>
         </el-tooltip>
@@ -98,7 +102,12 @@
         trigger="click"
         style="-webkit-app-region: no-drag"
       >
-        <div class="notification-container">
+        <div
+          class="notification-container"
+          role="button"
+          tabindex="0"
+          aria-label="通知"
+        >
           <el-badge
             :value="notificationCount"
             :hidden="notificationCount === 0"
@@ -170,6 +179,9 @@
         <div
           class="theme-switch"
           style="-webkit-app-region: no-drag"
+          role="button"
+          tabindex="0"
+          :aria-label="appStore.isDark ? '切换到浅色主题' : '切换到深色主题'"
           @click="toggleTheme"
         >
           <el-icon>
@@ -188,6 +200,9 @@
         <div
           class="fullscreen-toggle"
           style="-webkit-app-region: no-drag"
+          role="button"
+          tabindex="0"
+          :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
           @click="toggleFullscreen"
         >
           <el-icon>
@@ -213,9 +228,14 @@
           <el-avatar v-else :size="32" class="user-avatar user-avatar-initials">
             {{ userInitials }}
           </el-avatar>
-          <span class="username">{{
-            userStore.userInfo.username || "未登录用户"
-          }}</span>
+          <el-tooltip
+            :content="userStore.userInfo.username || '未登录用户'"
+            placement="bottom"
+            :effect="appStore.isDark ? 'dark' : 'light'"
+            :disabled="!isUsernameTruncated"
+          >
+            <span class="username">{{ userStore.userInfo.username || "未登录用户" }}</span>
+          </el-tooltip>
           <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
@@ -257,7 +277,7 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Navbar");
-import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAppStore } from "@/stores/app";
@@ -295,6 +315,29 @@ const userStore = useUserStore();
 const userInitials = computed(() => {
   const name = String(userStore.userInfo?.username || "未登录用户").trim();
   return Array.from(name)[0]?.toUpperCase() || "U";
+});
+
+// A-M1：用户名被 CSS ellipsis 截断时才启用 tooltip 展示完整名称。
+// 通过比对 scrollWidth 与 clientWidth 判断是否真的发生了截断，避免未截断时也弹 tooltip。
+const isUsernameTruncated = ref(false);
+const measureUsernameTruncation = () => {
+  nextTick(() => {
+    const el = document.querySelector(".user-container .username");
+    isUsernameTruncated.value = !!(
+      el && el.scrollWidth > el.clientWidth + 1
+    );
+  });
+};
+watch(
+  () => userStore.userInfo?.username,
+  () => measureUsernameTruncation(),
+);
+onMounted(() => {
+  measureUsernameTruncation();
+  window.addEventListener("resize", measureUsernameTruncation);
+});
+onUnmounted(() => {
+  window.removeEventListener("resize", measureUsernameTruncation);
 });
 const isFullscreen = ref(false);
 
@@ -498,14 +541,24 @@ const toggleTheme = () => {
   appStore.setTheme(newTheme);
 };
 
-// 切换全屏
-const toggleFullscreen = () => {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen();
-    isFullscreen.value = true;
-  } else {
-    document.exitFullscreen();
+// 切换全屏：全屏 API 在未授权/被拒绝/iframe 受限时会 reject，
+// 必须就地捕获，禁止让 unhandled rejection 冒泡到全局错误边界吞掉整页（D-S1）。
+const toggleFullscreen = async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      isFullscreen.value = true;
+    } else {
+      await document.exitFullscreen();
+      isFullscreen.value = false;
+    }
+  } catch (err) {
+    // 权限降级：不抛出，仅提示用户为何未能全屏
     isFullscreen.value = false;
+    ElMessage.warning(
+      "未能进入全屏：浏览器拒绝了全屏请求（请检查权限或在页面内重试）",
+    );
+    log.warn("全屏切换失败（已降级，不影响页面）:", err);
   }
 };
 
@@ -959,6 +1012,15 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--color-text-primary);
   line-height: 1;
+}
+
+/* 常驻文字标签：让三个计数器无需悬停即可读出含义（D-G8 / A-G3） */
+.stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-secondary, var(--color-text-primary));
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* 隐藏移动端多余的 pill */

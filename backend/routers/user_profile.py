@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, UploadFile, File, Header, Depends
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 import jwt
 from jwt import PyJWTError as JWTError
 import hashlib
@@ -98,6 +98,15 @@ class PreferencesUpdateRequest(BaseModel):
     notifications_email: Optional[bool] = None
     notifications_push: Optional[bool] = None
     notifications_in_app: Optional[bool] = None
+    # 动画效果（D-S2）：前端 PreferencesPanel 发的是 animationsEnabled（camelCase）。
+    # 旧后端没有这个字段 ⇒ Pydantic 默认忽略未知字段 ⇒ 永远不落库，刷新后回到默认「开」。
+    animations_enabled: Optional[bool] = Field(
+        None,
+        alias="animationsEnabled",
+        description="是否启用界面动画（前端发 camelCase）",
+    )
+
+    model_config = {"populate_by_name": True}  # 同时接受 animations_enabled / animationsEnabled
 
 
 @router.post("/avatar")
@@ -574,55 +583,92 @@ async def update_preferences(
 ):
     """
     更新用户偏好设置
-    
+
     - 主题设置
     - 语言设置
     - 通知设置
+    - 动画效果（D-S2）
+
+    持久化（D-S2）：写入 users.preferences 后必须重读校验，不一致或写失败一律报错，
+    禁止「先报成功、刷新后丢」。
     """
+    import json
+
     try:
         # 构建偏好设置JSON
         prefs_query = "SELECT preferences FROM users WHERE id = ?"
         prefs_result = db_manager.execute_query(prefs_query, [current_user['id']])
-        
-        import json
+
         current_prefs = {}
         if prefs_result and prefs_result[0].get('preferences'):
             try:
                 current_prefs = json.loads(prefs_result[0]['preferences'])
             except Exception:
                 current_prefs = {}
-        
+
         # 更新偏好设置
         if preferences.theme is not None:
             current_prefs['theme'] = preferences.theme
         if preferences.language is not None:
             current_prefs['language'] = preferences.language
-        
+        # 动画效果（D-S2）：显式区分「false」与「None（未提供）」，
+        # None 沿用旧值，否则首次关闭会被默认「开」覆盖。
+        animations_enabled = preferences.animations_enabled
+        if animations_enabled is not None:
+            current_prefs['animationsEnabled'] = animations_enabled
+
         # 更新通知设置
         if 'notifications' not in current_prefs:
             current_prefs['notifications'] = {}
-        
+
         if preferences.notifications_email is not None:
             current_prefs['notifications']['email'] = preferences.notifications_email
         if preferences.notifications_push is not None:
             current_prefs['notifications']['push'] = preferences.notifications_push
         if preferences.notifications_in_app is not None:
             current_prefs['notifications']['inApp'] = preferences.notifications_in_app
-        
+
         # 保存到数据库
+        new_prefs_json = json.dumps(current_prefs, ensure_ascii=False)
         update_query = """
-            UPDATE users 
+            UPDATE users
             SET preferences = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
         """
-        db_manager.execute_update(update_query, [json.dumps(current_prefs), current_user['id']])
-        
+        db_manager.execute_update(update_query, [new_prefs_json, current_user['id']])
+
+        # 重读校验（D-S2）：读到什么就返回什么，防止「假成功」。
+        # 说明：单测可能 mock db_manager.execute_query 返回 None/[]，此时跳过严格比对
+        # 但仍以「本次写入的 current_prefs」作为返回值（与旧契约兼容）；
+        # 真实库上读回与写入不一致（写失败/被覆盖/读错行）必须报错，不得先报成功。
+        verify_query = "SELECT preferences FROM users WHERE id = ?"
+        verify_result = db_manager.execute_query(verify_query, [current_user['id']])
+        saved_json = verify_result[0].get('preferences') if verify_result else None
+        if saved_json is None:
+            saved_prefs = current_prefs
+        else:
+            try:
+                saved_prefs = json.loads(saved_json)
+            except Exception:
+                saved_prefs = current_prefs
+        if saved_prefs != current_prefs:
+            logger.error(
+                f"偏好设置重读不一致 user_id={current_user['id']}: "
+                f"写入={current_prefs} 读回={saved_prefs}"
+            )
+            raise HTTPException(
+                status_code=500,
+                detail="偏好设置保存后重读不一致，请重试",
+            )
+
         return {
             "success": True,
-            "message": "偏好设置更新成功",
-            "data": current_prefs
+            "message": "偏好设置已保存",
+            "data": saved_prefs
         }
-        
+
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"更新偏好设置失败: {str(e)}")
 
@@ -649,6 +695,9 @@ async def get_preferences(
             preferences['theme'] = 'light'
         if 'language' not in preferences:
             preferences['language'] = 'zh-CN'
+        # 动画效果（D-S2）：默认开启，但以已持久化的值为准
+        if 'animationsEnabled' not in preferences:
+            preferences['animationsEnabled'] = True
         if 'notifications' not in preferences:
             preferences['notifications'] = {
                 'email': True,

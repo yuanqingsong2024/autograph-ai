@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from autograph_content_sdk.analyzers.chinese_text_stats import count_words_cn, char_count
+
 __all__ = ["GEOCitabilityScorer", "GEOCitabilityResult"]
 
 
@@ -72,7 +74,7 @@ class AuthorityMetrics:
     author_schema: bool
     same_as_links: int
     date_modified: Optional[str]         # ISO 日期
-    days_since_update: int
+    days_since_update: Optional[int]     # 天数；无日期时为 None（不默认 365）
 
 
 @dataclass
@@ -286,7 +288,7 @@ class GEOCitabilityScorer:
 
         # 获取段落文本
         paragraphs = [b.text for b in blocks if b.type == 'paragraph']
-        word_count = len(content.split())
+        word_count = count_words_cn(content)["total_words"]
 
         # 分项评分
         answer_block = self._score_answer_block(heading_pairs, blocks)
@@ -365,6 +367,12 @@ class GEOCitabilityScorer:
                     'dateModified': authority.date_modified,
                     'daysSinceUpdate': authority.days_since_update,
                 },
+                # C-S7：总分必须等于分项求和算式，且随响应返回可展示（等权 5 分项求和，满分 50→映射 100）
+                'formula': (
+                    'total = answerBlock.score + selfContainment.score + structure.score'
+                    ' + statistics.score + authority.score'
+                ),
+                'scoring_scope': 'GEO_Citability',
             },
             suggestions=suggestions,
             quotable_sentences=quotable,
@@ -422,8 +430,9 @@ class GEOCitabilityScorer:
         if not content or len(content) < 30:
             return False
 
-        words = content.split()
-        if len(words) < OPTIMAL_PARAGRAPH_LENGTH[0]:
+        # 中文字符口径：中文 1 字≈1 词，用字符数判断长度（取消英文空格分词依赖）
+        effective_len = count_words_cn(content)["total_words"]
+        if effective_len < OPTIMAL_PARAGRAPH_LENGTH[0]:
             return False
 
         # 检查是否以定义模式开头
@@ -438,7 +447,7 @@ class GEOCitabilityScorer:
         for pattern in QUESTION_PATTERNS:
             if re.search(pattern, heading, re.IGNORECASE):
                 # 问题式标题后的内容更可能是答案
-                if len(words) >= 20:
+                if effective_len >= 20:
                     return True
 
         return False
@@ -465,8 +474,9 @@ class GEOCitabilityScorer:
         total_words = 0
 
         for para in paragraphs:
-            words = para.split()
-            total_words += len(words)
+            # 词数按字符口径（中文按字计）
+            para_words = count_words_cn(para)["total_words"]
+            total_words += para_words
 
             # 计算代词密度
             para_lower = para.lower()
@@ -500,10 +510,10 @@ class GEOCitabilityScorer:
         if len(first_sentence) < 20:
             return False
 
-        # 检查首词是否大写或中文（说明有新的话题）
+        # 检查首词是否代词（中英混排，用 tokenize 而非空格 split）
         if first_sentence and (first_sentence[0].isupper() or '\u4e00' <= first_sentence[0] <= '\u9fff'):
-            # 检查不是代词开头
-            first_word = first_sentence.split()[0] if first_sentence.split() else ''
+            tokens = re.findall(r'[A-Za-z]+|[\u4e00-\u9fff]', first_sentence)
+            first_word = tokens[0] if tokens else ''
             if first_word.lower() not in ['this', 'that', 'these', 'those', 'it', 'he', 'she', 'they']:
                 return True
 
@@ -604,8 +614,8 @@ class GEOCitabilityScorer:
                 if has_source:
                     sourced_claims += 1
 
-        # 计算每500词的数据点数
-        total_words = sum(len(p.split()) for p in paragraphs)
+        # 计算每500词的数据点数（字符口径词数）
+        total_words = sum(count_words_cn(p)["total_words"] for p in paragraphs)
         stats_per_500 = (stats_found / total_words * 500) if total_words > 0 else 0
 
         # 分数计算（5个/500词为满分）
@@ -633,8 +643,8 @@ class GEOCitabilityScorer:
         from datetime import datetime, timezone
 
         author_score = 0
-        freshness_score = 0
-        days_since = 365  # 默认一年
+        freshness_score = 2  # 无日期时中性值，不惩罚也不默认「365天未更新」
+        days_since: Optional[int] = None  # 无 date_modified 时保持 None
 
         # 作者评分
         if author_name and author_name not in ['admin', 'editor', '匿名']:
@@ -648,27 +658,31 @@ class GEOCitabilityScorer:
         elif same_as_links > 0:
             author_score += 1
 
-        # 新鲜度评分
+        # 新鲜度评分（仅有日期时才计算，无日期不判「365天未更新」）
         if date_modified:
             try:
+                # 统一为 UTC aware，避免 naive/aware 相减抛 TypeError 被吞成 None
                 if 'T' in date_modified:
                     modified = datetime.fromisoformat(date_modified.replace('Z', '+00:00'))
+                    if modified.tzinfo is None:
+                        modified = modified.replace(tzinfo=timezone.utc)
                 else:
-                    modified = datetime.strptime(date_modified, '%Y-%m-%d')
+                    modified = datetime.strptime(date_modified, '%Y-%m-%d').replace(tzinfo=timezone.utc)
                 days_since = (datetime.now(timezone.utc) - modified).days
             except Exception:
-                days_since = 365
+                days_since = None
 
-        if days_since <= 30:
-            freshness_score = 5
-        elif days_since <= 90:
-            freshness_score = 4
-        elif days_since <= 180:
-            freshness_score = 3
-        elif days_since <= 365:
-            freshness_score = 2
-        else:
-            freshness_score = 1
+            if days_since is not None:
+                if days_since <= 30:
+                    freshness_score = 5
+                elif days_since <= 90:
+                    freshness_score = 4
+                elif days_since <= 180:
+                    freshness_score = 3
+                elif days_since <= 365:
+                    freshness_score = 2
+                else:
+                    freshness_score = 1
 
         return AuthorityMetrics(
             score=author_score + freshness_score,
@@ -736,9 +750,9 @@ class GEOCitabilityScorer:
                 description=f'代词密度 {sc.pronoun_ratio*100:.0f}% 略高，建议每个段落开头使用完整主语',
             ))
 
-        # 新鲜度建议
+        # 新鲜度建议（仅有真实日期才提示；无日期 days_since_update=None 不提示）
         auth = breakdown['authority']
-        if auth.days_since_update > 90:
+        if auth.days_since_update is not None and auth.days_since_update > 90:
             suggestions.append(GEOSuggestion(
                 category='freshness',
                 priority='low',

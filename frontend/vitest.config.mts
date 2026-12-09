@@ -34,6 +34,12 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // vitest 4（权威工具链）不再自动清空 spy 的调用记录：跨用例 mock.calls 会累加。
+    // 本仓多个 spec（如 keywordsFanout.spec.ts）在 beforeEach 里只 spy/mockImplementation，
+    // 然后断言 mock.calls[0]，隐含「每个用例从零开始」的假设 ⇒ 必须显式开启 clearMocks，
+    // 恢复 vitest 1.6 时代的按用例隔离，否则后执行用例读到前序用例的 toast 文案。
+    // 注：clearMocks 只清调用记录（mockClear 语义），不清实现，不影响 beforeEach 的 mock 注入。
+    clearMocks: true,
     exclude: ['e2e/**', 'node_modules/**'],
     // element-plus 的 ES 产物会 import .css，必须交给 vite 处理，否则 Node 报 Unknown file extension ".css"
     server: { deps: { inline: [/element-plus/] } },

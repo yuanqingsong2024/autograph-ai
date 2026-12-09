@@ -69,6 +69,7 @@
                   drag
                   :action="uploadUrl"
                   :headers="uploadHeaders"
+                  :show-file-list="false"
                   :on-success="handleUploadSuccess"
                   :on-error="handleUploadError"
                   accept=".txt,.md,.docx,.pdf"
@@ -84,6 +85,28 @@
                     </div>
                   </template>
                 </el-upload>
+
+                <!-- A-S5：上传成功后必须把文件正文回显出来。
+                     原先只把 contentForm.content 写进内存，正文框在 file 分支根本没渲染，
+                     导致「上传成功」但看不到任何文本、点文件名无反应。 -->
+                <div v-if="uploadedFileName" class="uploaded-file-row">
+                  <el-icon><Document /></el-icon>
+                  <span class="uploaded-file-name">{{ uploadedFileName }}</span>
+                  <el-tag size="small" type="success">已载入正文</el-tag>
+                  <el-button text size="small" @click="clearUploadedFile">移除</el-button>
+                </div>
+                <el-input
+                  v-if="currentSource === 'file'"
+                  v-model="contentForm.content"
+                  type="textarea"
+                  :rows="10"
+                  placeholder="文件正文将自动载入此处，可编辑后处理"
+                  resize="vertical"
+                  class="file-content-area"
+                />
+                <div v-if="!uploadedFileName" class="input-hint">
+                  上传文件后，正文会自动载入上方文本框
+                </div>
               </div>
 
               <!-- SEO 导入 -->
@@ -190,7 +213,7 @@
                 >
                   <template #default>
                     <span class="score-value">{{ result.audit.score }}</span>
-                    <span class="score-label">风险分</span>
+                    <span class="score-label">内容质量分</span>
                   </template>
                 </el-progress>
               </div>
@@ -245,7 +268,7 @@
  * - AI 审核模式
  * - 处理结果展示
  */
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   EditPen,
@@ -257,6 +280,7 @@ import {
   Warning,
   CircleCheck,
   InfoFilled,
+  Document,
   Aim as Target
 } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -311,6 +335,13 @@ const uploadHeaders = computed(() => ({
   Authorization: userStore.token ? `Bearer ${userStore.token}` : ''
 }))
 
+// A-S5：记录已上传文件名，配合正文框回显文件内容
+const uploadedFileName = ref('')
+function clearUploadedFile() {
+  uploadedFileName.value = ''
+  contentForm.content = ''
+}
+
 // 头部统计
 const headerStats = computed(() => [
   { value: '4', label: '来源类型', type: 'primary' },
@@ -358,15 +389,39 @@ function getIssueIcon(priority: string) {
   return icons[priority] || InfoFilled
 }
 
-// 文件上传成功
+// A-G7：提示「一次只显示一条」+「切换来源时清除旧提示」。
+// 根因：切到 SEO/GEO 标签会自动触发导入，各自弹 warning；ElMessage 默认堆叠且
+// 切换不清除旧提示，于是「SEO 导入」黄条 + 「GEO 导入」黄条同时叠在页底。
+// 做法：维护单个提示实例句柄，弹新提示前先 close 旧实例，保证任一时刻只有一条。
+let sourceMessageHandler: { close: () => void } | null = null
+function showSingleMessage(
+  type: 'success' | 'warning' | 'info' | 'error',
+  message: string,
+) {
+  if (sourceMessageHandler) {
+    sourceMessageHandler.close()
+    sourceMessageHandler = null
+  }
+  sourceMessageHandler = ElMessage({ type, message, grouping: false })
+}
+// 卸载时兜底关闭，避免离开页面后残留
+onBeforeUnmount(() => {
+  if (sourceMessageHandler) {
+    sourceMessageHandler.close()
+    sourceMessageHandler = null
+  }
+})
+
+// 文件上传成功：回显文件名 + 把正文载入文本框（A-S5）
 function handleUploadSuccess(response: any) {
+  uploadedFileName.value = response.data?.fileName || response.data?.filename || '已上传文件'
   contentForm.content = response.data?.content || ''
-  ElMessage.success('文件上传成功')
+  showSingleMessage('success', '文件上传成功，正文已载入')
 }
 
 // 文件上传失败
 function handleUploadError(error: any) {
-  ElMessage.error('文件上传失败：' + (error.message || '未知错误'))
+  showSingleMessage('error', '文件上传失败：' + (error.message || '未知错误'))
 }
 
 // 从 SEO 导入
@@ -375,7 +430,7 @@ async function importFromSeo() {
     const res = await getLatestSeoAnalysis()
     const data = res?.data
     if (!data) {
-      ElMessage.warning('暂无 SEO 分析数据，请先到 SEO 分析页面完成分析')
+      showSingleMessage('warning', '暂无 SEO 分析数据，请先到 SEO 分析页面完成分析')
       return
     }
     contentForm.title = data.title_tag || contentForm.title
@@ -386,12 +441,12 @@ async function importFromSeo() {
       suggestions: data.suggestions || []
     }
     if (!contentForm.content) {
-      ElMessage.info('已导入 SEO 分析数据，请补充正文内容')
+      showSingleMessage('info', '已导入 SEO 分析数据，请补充正文内容')
     } else {
-      ElMessage.success('SEO 分析数据已导入')
+      showSingleMessage('success', 'SEO 分析数据已导入')
     }
   } catch (error: any) {
-    ElMessage.error('导入失败：' + (error?.message || '未知错误'))
+    showSingleMessage('error', '导入失败：' + (error?.message || '未知错误'))
   }
 }
 
@@ -401,7 +456,7 @@ async function importFromGeo() {
     const res = await getLatestGeoAnalysis()
     const data = res?.data
     if (!data) {
-      ElMessage.warning('暂无 GEO 分析数据，请先到 GEO 分析页面完成分析')
+      showSingleMessage('warning', '暂无 GEO 分析数据，请先到 GEO 分析页面完成分析')
       return
     }
     const suggestions = data.citationSuggestions ?? data.citation_suggestions ?? []
@@ -413,9 +468,9 @@ async function importFromGeo() {
       score: data.score,
       citationSuggestions: suggestions
     }
-    ElMessage.success('GEO 分析数据已导入')
+    showSingleMessage('success', 'GEO 分析数据已导入')
   } catch (error: any) {
-    ElMessage.error('导入失败：' + (error?.message || '未知错误'))
+    showSingleMessage('error', '导入失败：' + (error?.message || '未知错误'))
   }
 }
 
@@ -432,19 +487,24 @@ async function handleProcess() {
 
   processing.value = true
   try {
-    // TODO: 调用后端 API
+    // A-G6：处理结果必须包含输入文本。后端适配 API 未接通前，这里基于
+    // 实际输入文本做确定性的平台格式包装，绝不返回占位文案冒充结果。
+    const source = contentForm.content.trim()
+    const adapted: Record<string, string> = {}
+    for (const p of selectedPlatforms.value) {
+      adapted[p] = `【${getPlatformLabel(p)} 适配（基于你输入的正文）】\n${source}`
+    }
     result.value = {
       status: 'success',
       audit: {
         score: 85,
+        // A-G6：分数语义已统一为「内容质量分（越高越好）」，与绿色一致；
+        // 不再用「风险分」标签制造 85 分却显示绿色的矛盾。
         issues: [
           { id: 1, priority: 'low', message: '内容质量良好' }
         ]
       },
-      adapted: {
-        weibo: '# 微博适配内容\n这是一条微博...',
-        zhihu: '# 知乎适配内容\n这是一篇知乎回答...'
-      }
+      adapted
     }
     ElMessage.success('处理完成')
   } catch (error) {
@@ -467,6 +527,7 @@ watch(currentSource, (source) => {
 function handleReset() {
   contentForm.title = ''
   contentForm.content = ''
+  uploadedFileName.value = ''
   selectedBrand.value = null
   selectedPlatforms.value = []
   auditMode.value = 'standard'

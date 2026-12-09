@@ -8,6 +8,7 @@ from typing import Optional, Dict, Any, List
 from datetime import datetime
 import logging
 import time
+import json
 
 try:
     from backend.services.config_manager import ConfigManager
@@ -284,6 +285,104 @@ async def reset_statistics(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# 平台爬虫配置的可持久化字段与校验边界（D-S2）。
+# 内存里的 adapter.config 只是进程内运行态，重启/重开页面即丢；
+# 必须落 system_settings 才算真实持久化。
+_PLATFORM_CONFIG_FIELDS = ("enabled", "rate_limit", "cache_ttl")
+_PLATFORM_CONFIG_LIMITS = {
+    "rate_limit": (1, 60),
+    "cache_ttl": (0, 3600),
+}
+_PLATFORM_CONFIG_DEFAULTS = {
+    "enabled": True,
+    "rate_limit": 10,
+    "cache_ttl": 300,
+}
+
+
+def _platform_config_key(platform: str) -> str:
+    """system_settings 中存放平台爬虫配置的 key。"""
+    return f"crawler_platform_config:{platform}"
+
+
+def _read_persisted_platform_config(platform: str) -> Dict[str, Any]:
+    """从 system_settings 读回某平台的持久化配置（缺失则回退默认值）。"""
+    persisted: Dict[str, Any] = {}
+    try:
+        from backend.core.database_config import db_manager
+
+        rows = db_manager.execute_query(
+            "SELECT setting_value FROM system_settings WHERE setting_key = ?",
+            [_platform_config_key(platform)],
+        )
+        if rows:
+            persisted = json.loads(rows[0].get("setting_value") or "{}")
+    except Exception as e:  # 读失败不阻断接口，按默认值兜底
+        logger.warning(f"读取平台 {platform} 持久化配置失败: {str(e)}")
+
+    result = dict(_PLATFORM_CONFIG_DEFAULTS)
+    for field in _PLATFORM_CONFIG_FIELDS:
+        if field in persisted and persisted[field] is not None:
+            result[field] = persisted[field]
+    return result
+
+
+def _save_platform_config(platform: str, config: Dict[str, Any]) -> None:
+    """把平台爬虫配置原子写入 system_settings。
+
+    失败抛异常，由调用方回滚内存改动并向用户报错 —— 禁止「提示成功但没写库」。
+    """
+    from backend.core.database_config import db_manager
+
+    payload = {field: config[field] for field in _PLATFORM_CONFIG_FIELDS}
+    key = _platform_config_key(platform)
+    now = datetime.now().isoformat()
+    value = json.dumps(payload, ensure_ascii=False)
+
+    try:
+        existing = db_manager.execute_query(
+            "SELECT id FROM system_settings WHERE setting_key = ?",
+            [key],
+        )
+        if existing:
+            db_manager.execute_update(
+                "UPDATE system_settings "
+                "SET setting_value = ?, setting_type = 'json', updated_at = ? "
+                "WHERE setting_key = ?",
+                [value, now, key],
+            )
+        else:
+            db_manager.execute_update(
+                "INSERT INTO system_settings "
+                "(setting_key, setting_value, setting_type, description, is_active, created_at, updated_at) "
+                "VALUES (?, ?, 'json', ?, ?, ?, ?)",
+                [key, value, f"爬虫平台 {platform} 的运行配置", True, now, now],
+            )
+    except Exception as e:
+        raise RuntimeError(f"平台 {platform} 配置写入数据库失败: {str(e)}") from e
+
+
+@router.get("/crawler/config/{platform}")
+async def get_crawler_config(
+    platform: str,
+    collector: CollectorManager = Depends(get_collector_manager),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    读取爬虫平台配置（以持久化值为准，供「重开页面/重读」校验一致）。
+
+    - **platform**: 平台名称
+    """
+    if platform not in collector.crawler_adapters:
+        raise HTTPException(status_code=404, detail=f"平台 {platform} 不存在")
+
+    config = _read_persisted_platform_config(platform)
+    return {
+        "status": "success",
+        "data": {"platform": platform, **config},
+    }
+
+
 @router.put("/crawler/config/{platform}")
 async def update_crawler_config(
     platform: str,
@@ -295,56 +394,88 @@ async def update_crawler_config(
 ):
     """
     更新爬虫配置
-    
+
     - **platform**: 平台名称
     - **enabled**: 是否启用（可选）
     - **rate_limit**: 每分钟请求数（可选）
     - **cache_ttl**: 缓存时间（可选）
+
+    持久化（D-S2）：新配置必须先真实写入 system_settings 并重读校验，
+    成功后才应用到内存运行态；写库失败则回滚内存改动并报错，禁止先报成功。
     """
+    if platform not in collector.crawler_adapters:
+        raise HTTPException(status_code=404, detail=f"平台 {platform} 不存在")
+
+    adapter = collector.crawler_adapters[platform]
+    status = collector.crawler_status.get(platform)
+
+    # 合并请求字段：未显式提供的字段沿用「持久化值」，避免与内存运行态漂移。
+    # 内存里的 adapter.config 是进程态，可能在本次会话中被 enable/disable 等接口改过
+    # 而没有重读校验；以持久化值为基线更符合「保存 → 重读 → 值一致」语义。
+    persisted_before = _read_persisted_platform_config(platform)
+    requested: Dict[str, Any] = {field: persisted_before[field] for field in _PLATFORM_CONFIG_FIELDS}
+    if enabled is not None:
+        requested["enabled"] = enabled
+    if rate_limit is not None:
+        requested["rate_limit"] = rate_limit
+    if cache_ttl is not None:
+        requested["cache_ttl"] = cache_ttl
+
+    # 边界校验（Query 已挡一层，这里兜底便于服务层复用与测试直调）
+    for field, (low, high) in _PLATFORM_CONFIG_LIMITS.items():
+        if not (low <= requested[field] <= high):
+            raise HTTPException(
+                status_code=422,
+                detail=f"{field} 必须在 {low}~{high} 之间",
+            )
+
+    # 先落库并重读校验，成功前不动内存运行态
     try:
-        if platform not in collector.crawler_adapters:
-            raise HTTPException(status_code=404, detail=f"平台 {platform} 不存在")
-        
-        adapter = collector.crawler_adapters[platform]
-        status = collector.crawler_status.get(platform)
-        
-        # 更新配置
-        if enabled is not None:
-            adapter.config.enabled = enabled
-            if status:
-                status.enabled = enabled
-            logger.info(f"平台 {platform} 爬虫{'启用' if enabled else '禁用'}")
-        
-        if rate_limit is not None:
-            adapter.config.rate_limit = rate_limit
-            # 更新频率限制器
-            if adapter._rate_limiter:
-                adapter._rate_limiter.max_requests_per_minute = rate_limit
-            logger.info(f"平台 {platform} 频率限制更新为 {rate_limit}/分钟")
-        
-        if cache_ttl is not None:
-            adapter.config.cache_ttl = cache_ttl
-            # 更新缓存管理器
-            if adapter._cache:
-                adapter._cache.default_ttl = cache_ttl
-            logger.info(f"平台 {platform} 缓存时间更新为 {cache_ttl}秒")
-        
-        return {
-            "status": "success",
-            "message": f"平台 {platform} 配置已更新",
-            "data": {
-                "platform": platform,
-                "enabled": adapter.config.enabled,
-                "rate_limit": adapter.config.rate_limit,
-                "cache_ttl": adapter.config.cache_ttl
-            }
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"更新爬虫配置失败: {str(e)}")
+        _save_platform_config(platform, requested)
+    except RuntimeError as e:
+        logger.error(f"平台 {platform} 配置保存失败（已回滚内存）: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+    persisted = _read_persisted_platform_config(platform)
+    for field in _PLATFORM_CONFIG_FIELDS:
+        if persisted.get(field) != requested.get(field):
+            logger.error(
+                f"平台 {platform} 配置重读不一致: {field} "
+                f"写入 {requested.get(field)} / 读回 {persisted.get(field)}"
+            )
+            raise HTTPException(
+                status_code=500,
+                detail=f"平台 {platform} 配置保存后重读不一致，请重试",
+            )
+
+    # 重读通过才应用内存运行态
+    try:
+        adapter.config.enabled = persisted["enabled"]
+        if status:
+            status.enabled = persisted["enabled"]
+        if adapter._rate_limiter:
+            adapter._rate_limiter.max_requests_per_minute = persisted["rate_limit"]
+        if adapter._cache:
+            adapter._cache.default_ttl = persisted["cache_ttl"]
+    except Exception as e:
+        # 内存应用失败不影响已落库的配置，如实报错
+        logger.error(f"平台 {platform} 内存运行态应用失败: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"配置已保存但内存应用失败: {str(e)}")
+
+    logger.info(
+        f"平台 {platform} 配置已持久化: enabled={persisted['enabled']} "
+        f"rate_limit={persisted['rate_limit']} cache_ttl={persisted['cache_ttl']}"
+    )
+    return {
+        "status": "success",
+        "message": f"平台 {platform} 配置已更新",
+        "data": {
+            "platform": platform,
+            "enabled": persisted["enabled"],
+            "rate_limit": persisted["rate_limit"],
+            "cache_ttl": persisted["cache_ttl"],
+        },
+    }
 
 
 @router.post("/crawler/enable/{platform}")
@@ -364,11 +495,24 @@ async def enable_crawler(
         
         adapter = collector.crawler_adapters[platform]
         adapter.config.enabled = True
-        
+
         status = collector.crawler_status.get(platform)
         if status:
             status.enabled = True
-        
+
+        # 持久化 enabled（D-S2）：否则重开页面/重启后回到持久化旧值。
+        # 以持久化值为基线合并，避免用内存里可能漂移的 rate_limit/cache_ttl 覆盖。
+        _current = _read_persisted_platform_config(platform)
+        try:
+            _save_platform_config(platform, {
+                "enabled": True,
+                "rate_limit": _current["rate_limit"],
+                "cache_ttl": _current["cache_ttl"],
+            })
+        except RuntimeError as e:
+            logger.error(f"平台 {platform} 启用状态持久化失败: {str(e)}")
+            raise HTTPException(status_code=500, detail=str(e))
+
         logger.info(f"平台 {platform} 爬虫已启用")
         
         return {
@@ -400,11 +544,24 @@ async def disable_crawler(
         
         adapter = collector.crawler_adapters[platform]
         adapter.config.enabled = False
-        
+
         status = collector.crawler_status.get(platform)
         if status:
             status.enabled = False
-        
+
+        # 持久化 enabled（D-S2）：否则重开页面/重启后回到持久化旧值。
+        # 以持久化值为基线合并，避免用内存里可能漂移的 rate_limit/cache_ttl 覆盖。
+        _current = _read_persisted_platform_config(platform)
+        try:
+            _save_platform_config(platform, {
+                "enabled": False,
+                "rate_limit": _current["rate_limit"],
+                "cache_ttl": _current["cache_ttl"],
+            })
+        except RuntimeError as e:
+            logger.error(f"平台 {platform} 禁用状态持久化失败: {str(e)}")
+            raise HTTPException(status_code=500, detail=str(e))
+
         logger.info(f"平台 {platform} 爬虫已禁用")
         
         return {

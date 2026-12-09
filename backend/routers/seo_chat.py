@@ -3,18 +3,24 @@ SEO AI 聊天 API 路由
 
 提供对话式 SEO 数据分析接口。
 """
+import logging
+
 from fastapi import APIRouter, Depends, Query, Body, HTTPException
 from pydantic import BaseModel, Field
 
 try:
     from backend.middleware.auth_middleware import get_current_user
+    from backend.core.database import get_db
 except ImportError:
     from middleware.auth_middleware import get_current_user
+    from core.database import get_db
 
 try:
     from backend.services.seo_chatbot import SEOChatbot, message_to_dict
 except ImportError:
     from backend.services.seo_chatbot import SEOChatbot, message_to_dict
+
+logger = logging.getLogger(__name__)
 
 # F6: 配额闸
 from backend.middleware.quota_middleware import require_quota, QuotaInfo
@@ -51,40 +57,72 @@ class ChatResponse(BaseModel):
 async def send_message(
     request: ChatRequest,
     current_user: dict = Depends(get_current_user),
+    db=Depends(get_db),
     # F6: 配额闸
     quota: QuotaInfo = Depends(require_quota(QuotaFeature.GEO_CHAT)),
 ):
     """
-    发送消息并获取 AI 回复
+    发送消息并获取 AI 回复（C-S2 修复：消息先落库再发送）
 
-    支持自然语言查询 SEO 数据，如：
-    - "本周流量是多少？"
-    - "有什么优化建议？"
-    - "生成本周报告"
+    关键行为：
+    - 用户消息**先落库**（发之前），保证发送失败也不丢已发消息；
+    - 发送失败时**保留**用户消息，并返回可读的失败原因（不是 dict/[object Object]）；
+    - 成功时落 AI 回复，前端刷新后消息仍可读回。
     """
-    try:
-        chatbot = SEOChatbot()
-        conversation_id = request.conversation_id or ""
+    from backend.services.geo_chat_persistence import (
+        persist_assistant_reply,
+        persist_user_failure,
+        persist_user_message,
+    )
 
+    user_id = int(current_user.get("id") or 0)
+    chatbot = SEOChatbot()
+    conversation_id = request.conversation_id or ""
+
+    # ① 消息落库后再发（发之前持久化用户消息，杜绝丢消息）
+    session, user_msg = persist_user_message(
+        db,
+        user_id=user_id,
+        message=request.message,
+        conversation_id=conversation_id,
+    )
+
+    # ② 生成回复；失败走保留分支，不清库、不丢用户消息
+    try:
         response = chatbot.chat(
             message=request.message,
             property_url=request.property_url or "",
         )
-
-        data = message_to_dict(response)
-        if conversation_id:
-            data["conversation_id"] = conversation_id
-        else:
-            # 首轮会话：用回复 id 作为会话标识，便于前端续聊
-            data["conversation_id"] = data.get("id") or ""
-
+    except Exception as e:
+        logger.warning("GEO 对话发送失败（已保留用户消息）: %s", e, exc_info=True)
+        failed = persist_user_failure(
+            db,
+            session=session,
+            user_msg=user_msg,
+            error_message=str(e) or "服务暂不可用",
+            error_code="CHAT_SEND_FAILED",
+        )
         return {
-            "success": True,
-            "data": data
+            "success": False,
+            "error": "发送失败：服务暂不可用，已保留你的消息",
+            "data": failed,
+            "conversation_id": session.id,
         }
 
-    except Exception as e:
-        raise HTTPException(status_code=503, detail={"error_code": "CHAT_UNAVAILABLE", "message": str(e)})
+    # ③ 成功：落 AI 回复（chatbot.chat 返回 ChatMessage dataclass，用属性访问）
+    data = persist_assistant_reply(
+        db,
+        session=session,
+        user_msg=user_msg,
+        reply_content=response.content,
+        reply_attachments=response.attachments,
+        reply_id=response.id,
+    )
+    data["conversation_id"] = session.id
+    return {
+        "success": True,
+        "data": data,
+    }
 
 
 @router.post("/batch", response_model=dict)

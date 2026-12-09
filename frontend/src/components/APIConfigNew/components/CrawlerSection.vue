@@ -34,7 +34,8 @@
   margin-bottom: 8px;
   padding: 14px 18px;
   min-height: 56px;
-  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  /* D-S6：亮绿渐变（#38ef7d 端）压白字对比不足，改深绿渐变保证白字 ≥4.5:1。 */
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
   border-radius: 10px;
   color: white;
   box-shadow: 0 3px 12px rgba(17, 153, 142, 0.25);

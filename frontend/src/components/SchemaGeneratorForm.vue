@@ -244,9 +244,16 @@
             <el-button size="small" @click="downloadJson" :icon="Download">
               下载 .json
             </el-button>
+            <!-- C-M3：结果区默认完整展示，可折叠避免长代码占屏 -->
+            <el-button size="small" @click="jsonExpanded = !jsonExpanded">
+              {{ jsonExpanded ? '收起' : '展开全部' }}
+            </el-button>
           </el-button-group>
         </div>
-        <pre class="code-block"><code>{{ result.jsonld_string }}</code></pre>
+        <pre
+          class="code-block"
+          :class="{ 'code-block--expanded': jsonExpanded }"
+        ><code>{{ result.jsonld_string }}</code></pre>
       </div>
 
       <!-- 成功提示 -->
@@ -313,6 +320,8 @@ const formData = ref({
 
 // 结果
 const result = ref<SchemaResult | null>(null)
+// C-M3：JSON-LD 结果区默认完整展示（可折叠）
+const jsonExpanded = ref(true)
 const generateError = ref('')
 
 // 计算属性
@@ -684,6 +693,12 @@ onMounted(() => {
   code {
     color: var(--el-text-color-primary);
   }
+}
+
+/* C-M3：展开态取消高度上限，完整展示 JSON-LD */
+.code-block--expanded {
+  max-height: none;
+  overflow-y: visible;
 }
 
 .generate-error {

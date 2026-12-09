@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Dict, List
 
 from autograph_content_sdk.analyzers.content import ContentAnalyzer
+from autograph_content_sdk.analyzers.chinese_text_stats import count_words_cn
 
 __all__ = ["SEOScorer"]
 
@@ -53,11 +54,22 @@ class SEOScorer:
 
         primary_keywords = self._extract_keywords(content, 5)
 
+        # 权重算式随响应返回，前端可直接展示（验收：总分 = 页面列出的权重算式）
+        weights = {"keyword_density": 0.4, "title_optimization": 0.3, "content_structure": 0.3}
+        formula = (
+            "overall_score = keyword_density * 0.4"
+            " + title_optimization * 0.3"
+            " + content_structure * 0.3"
+        )
         return {
             "overall_score": round(overall_score, 1),
             "keyword_density": round(keyword_density_score, 1),
             "title_optimization": round(title_score, 1),
             "content_structure": round(structure_score, 1),
+            # 口径标注：本分为 SEO 口径（区别于 GEO/综合评分口径），避免同页多分无解释
+            "scoring_scope": "SEO",
+            "weights": weights,
+            "formula": formula,
             "details": {
                 "primary_keywords": primary_keywords,
                 "keyword_count": len(keywords),
@@ -71,7 +83,8 @@ class SEOScorer:
             return 50
 
         content_lower = content.lower()
-        total_words = len(content.split())
+        # 字符口径词数（中英混排），修复中文按空格分词=1词导致关键词密度失真
+        total_words = count_words_cn(content)["total_words"]
         if total_words == 0:
             return 0
 

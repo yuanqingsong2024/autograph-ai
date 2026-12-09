@@ -57,6 +57,40 @@ import OverviewTab from "../components/OverviewTab.vue";
 
 const OBJECT_ORIGINAL_TEXT = ["[object Promise]", "[object Object]"];
 
+/**
+ * 轮询等待异步组件（CostMonitor）真正渲染完成。
+ *
+ * 根因链（并发 flaky）：
+ *   OverviewTab 用 defineLazyComponent 包 CostMonitor（defineAsyncComponent），
+ *   外层再套 <Suspense>。动态 import 的 resolve 在「单文件跑」时远快于固定 sleep，
+ *   但 vitest 4 全量并发跑时 CPU 被 78 个文件抢占，chunk 解析 + 模块求值会被推迟，
+ *   固定 `setTimeout(50)` 返回时 Suspense 仍停在 fallback 骨架屏 ⇒ 断言读到不到「成本监控」。
+ *
+ * 修复思路（不削弱断言）：把「赌一次固定 sleep」换成「轮询到组件真正上屏」——
+ *   每轮 flushPromises 逼出微任务队列，再让出真实宏任务（setTimeout 0）给
+ *   动态 import 的 chunk 求值，直到 wrapper 文本包含目标标记或超时。
+ *   超时仍不出现则放行到断言，由既有的 toContain 断言如实报红（不掩盖真实缺陷）。
+ *
+ * @param wrapper 已 mount 的组件包装器
+ * @param marker  标记异步组件已渲染的目标文本
+ * @param timeoutMs 总超时（默认 2000ms，覆盖并发下的 chunk 解析抖动）
+ */
+async function waitForAsyncContent(
+  wrapper: ReturnType<typeof mount>,
+  marker: string,
+  timeoutMs = 2000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await flushPromises();
+    // 让出真实宏任务：动态 import 的 chunk 解析 / 模块求值发生在宏任务里
+    await new Promise((r) => setTimeout(r, 0));
+    if (wrapper.text().includes(marker)) return;
+  }
+  // 最后一轮 flush，确保即使刚好在 deadline 前完成的渲染也被冲刷到 DOM
+  await flushPromises();
+}
+
 describe("W2 · 概览底部不得渲染 [object Promise]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -67,10 +101,8 @@ describe("W2 · 概览底部不得渲染 [object Promise]", () => {
     const wrapper = mount(OverviewTab, {
       global: { stubs: { "v-chart": true, "el-skeleton": true } },
     });
-    // 让异步组件（CostMonitor）与 onMounted 异步数据全部 settle
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 50));
-    await flushPromises();
+    // 轮询等待异步组件（CostMonitor）与 onMounted 异步数据全部 settle
+    await waitForAsyncContent(wrapper, "成本监控");
 
     const text = wrapper.text();
     for (const bad of OBJECT_ORIGINAL_TEXT) {
@@ -82,9 +114,8 @@ describe("W2 · 概览底部不得渲染 [object Promise]", () => {
     const wrapper = mount(OverviewTab, {
       global: { stubs: { "v-chart": true, "el-skeleton": true } },
     });
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 50));
-    await flushPromises();
+    // 轮询等待 CostMonitor 真正渲染出标题，而非赌一次固定 sleep
+    await waitForAsyncContent(wrapper, "成本监控");
 
     const text = wrapper.text();
     // 成本监控卡片的真实标题（若被渲染成 Promise 原文则此断言失败）

@@ -225,25 +225,138 @@ async def get_ai_config(current_user: dict = Depends(get_current_user)):
 
 @router.get("/ai/models")
 async def get_ai_models(current_user: dict = Depends(get_current_user)):
-    """获取AI模型列表 - 从 ai_model_configs 表读取"""
+    """获取AI模型列表 - 与 AIModelManager 同源（ai_providers + ai_provider_models）。
+
+    BE-1 A-S3 根因：本端点原先只读旧表 ai_model_configs，而真实生效的模型
+    由 AIModelManager 从新架构表 ai_providers（供应商，含 api_key）+
+    ai_provider_models（模型）加载。用户在「设置 → AI 模型」按供应商添加后，
+    旧表仍为空 → 创作中心「配置统计 AI 模型 0/0」恒为 0，与真实配置数不同源。
+
+    现优先从新架构表读取（与 manager 同源），无数据时回退旧表（向后兼容）。
+    provider 目录条目（builtin、api_key 为空）返回 is_configured=False，
+    让「目录里有哪些供应商」与「真正配了 key 可用的供应商」可区分，
+    而不是一律显示 0。
+    """
     try:
-        # 从 ai_model_configs 表获取所有模型配置
-        query = """
-        SELECT id, model_name, display_name, provider, model_type, base_url,
-               max_tokens, temperature, cost_per_1k_tokens, is_default, 
-               is_enabled, is_available, total_requests, total_tokens, 
-               total_cost, last_used_at, created_at, updated_at
-        FROM ai_model_configs 
-        ORDER BY is_default DESC, created_at ASC
-        """
-        
-        result = db_manager.execute_query(query, [])
-        
-        if result:
-            # 转换为前端期望的格式
+        # ── 优先：从新供应商表读取（与 AIModelManager._load_from_database 同源）──
+        providers = db_manager.execute_query(
+            """
+            SELECT id, provider_key, display_name, base_url, is_enabled,
+                   (api_key IS NOT NULL AND api_key <> '') AS has_api_key
+            FROM ai_providers
+            ORDER BY sort_order ASC, id ASC
+            """,
+            [],
+        )
+        if providers:
+            provider_by_key = {row["provider_key"]: row for row in providers}
+            provider_ids = {row["id"] for row in providers}
+            # ⛔ 不使用 PG 专有语法 `= ANY(:pids)`：SQLite 无 ANY 函数（实测
+            # `no such function: ANY`），会使本地/dev SQLite 环境的 /ai/models 直接 500。
+            # 改为一次取全表 + Python 侧按 provider_id 过滤（供应商模型数量很小），
+            # 保证 SQLite 与 PostgreSQL 两种方言行为一致。
+            models_rows = db_manager.execute_query(
+                """
+                SELECT id, provider_id, model_id, display_name, is_enabled,
+                       is_default, default_temperature, created_at, updated_at
+                FROM ai_provider_models
+                ORDER BY sort_order ASC, id ASC
+                """,
+            ) or []
+            models_rows = [
+                row for row in models_rows if row.get("provider_id") in provider_ids
+            ]
+
             models = []
             default_model = None
-            
+            # 先放供应商目录里已配置 key 的模型
+            models_by_provider = {}
+            for row in models_rows:
+                models_by_provider.setdefault(row["provider_id"], []).append(row)
+            for prov in providers:
+                pmodels = models_by_provider.get(prov["id"], [])
+                for m in pmodels:
+                    model = {
+                        "id": m["id"],
+                        "model_name": m["model_id"],
+                        "display_name": m["display_name"],
+                        "provider": prov["provider_key"],
+                        "model_type": m["model_id"],
+                        "base_url": prov.get("base_url"),
+                        "max_tokens": None,
+                        "temperature": m.get("default_temperature"),
+                        "cost_per_1k_tokens": None,
+                        "is_default": bool(m["is_default"]),
+                        "is_enabled": bool(m["is_enabled"]),
+                        "is_available": bool(prov["has_api_key"]),
+                        "is_configured": bool(prov["has_api_key"]),
+                        "total_requests": 0,
+                        "total_tokens": 0,
+                        "total_cost": 0.0,
+                        "last_used_at": None,
+                        "created_at": m.get("created_at"),
+                        "updated_at": m.get("updated_at"),
+                    }
+                    models.append(model)
+                    if m["is_default"] and not default_model:
+                        default_model = m["model_id"]
+            # 目录里尚无模型 / 未配 key 的供应商，作为可配置条目暴露（is_enabled 且无 key）
+            for prov in providers:
+                if prov["provider_key"] == "custom":
+                    continue
+                if not models_by_provider.get(prov["id"]) and not prov["has_api_key"]:
+                    models.append({
+                        "id": f"catalog-{prov['provider_key']}",
+                        "model_name": prov["provider_key"],
+                        "display_name": prov["display_name"],
+                        "provider": prov["provider_key"],
+                        "model_type": None,
+                        "base_url": prov.get("base_url"),
+                        "max_tokens": None,
+                        "temperature": None,
+                        "cost_per_1k_tokens": None,
+                        "is_default": False,
+                        # 未配 key 的目录条目不算「已启用」：前端 enabled 统计按
+                        # is_enabled!==false 过滤，此处给 True 会虚增「已启用」数。
+                        "is_enabled": False,
+                        "is_available": False,
+                        "is_configured": False,
+                        "total_requests": 0,
+                        "total_tokens": 0,
+                        "total_cost": 0.0,
+                        "last_used_at": None,
+                        "created_at": None,
+                        "updated_at": None,
+                    })
+
+            configured_total = len([m for m in models if m.get("is_configured")])
+            return {
+                "success": True,
+                "data": {
+                    "models": models,
+                    "total": configured_total,
+                    "catalog_total": len(models),
+                    "default_model": default_model,
+                }
+            }
+
+        # ── 回退：旧 ai_model_configs 表（向后兼容既有单模型配置）──
+        result = db_manager.execute_query(
+            """
+            SELECT id, model_name, display_name, provider, model_type, base_url,
+                   max_tokens, temperature, cost_per_1k_tokens, is_default,
+                   is_enabled, is_available, total_requests, total_tokens,
+                   total_cost, last_used_at, created_at, updated_at
+            FROM ai_model_configs
+            ORDER BY is_default DESC, created_at ASC
+            """,
+            [],
+        )
+
+        if result:
+            models = []
+            default_model = None
+
             for row in result:
                 model = {
                     "id": row['id'],
@@ -258,6 +371,7 @@ async def get_ai_models(current_user: dict = Depends(get_current_user)):
                     "is_default": bool(row['is_default']),
                     "is_enabled": bool(row['is_enabled']),
                     "is_available": bool(row['is_available']),
+                    "is_configured": True,
                     "total_requests": row['total_requests'],
                     "total_tokens": row['total_tokens'],
                     "total_cost": row['total_cost'],
@@ -266,29 +380,31 @@ async def get_ai_models(current_user: dict = Depends(get_current_user)):
                     "updated_at": row['updated_at']
                 }
                 models.append(model)
-                
+
                 if row['is_default']:
                     default_model = row['model_name']
-            
+
             return {
                 "success": True,
                 "data": {
                     "models": models,
                     "total": len(models),
+                    "catalog_total": len(models),
                     "default_model": default_model
                 }
             }
         else:
-            # 如果没有配置，返回空列表
+            # 无任何配置
             return {
                 "success": True,
                 "data": {
                     "models": [],
                     "total": 0,
+                    "catalog_total": 0,
                     "default_model": None
                 }
             }
-        
+
     except Exception as e:
         logger.error(f"获取AI模型列表异常: {e}")
         raise HTTPException(status_code=500, detail=f"获取AI模型列表失败: {str(e)}")

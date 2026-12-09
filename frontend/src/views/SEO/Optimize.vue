@@ -72,22 +72,15 @@
                       <el-icon><MagicStick /></el-icon>
                       开始优化
                     </el-button>
-                    <el-tooltip
+                    <!-- B-G1：今日已用/上限，与右侧「SEO 配额」面板同源同口径 -->
+                    <el-tag
                       v-if="seoStore.quota"
-                      content="今日剩余优化次数"
-                      placement="top"
+                      :type="seoStore.dailyRemaining > 0 ? 'success' : 'danger'"
+                      size="default"
+                      effect="plain"
                     >
-                      <el-tag
-                        :type="
-                          seoStore.dailyRemaining > 0 ? 'success' : 'danger'
-                        "
-                        size="default"
-                        effect="plain"
-                      >
-                        今日剩余 {{ seoStore.dailyRemaining }} /
-                        {{ seoStore.dailyLimit }}
-                      </el-tag>
-                    </el-tooltip>
+                      今日已用 {{ dailyUsed }} / {{ seoStore.dailyLimit }} 次
+                    </el-tag>
                   </div>
                 </el-form-item>
               </el-form>
@@ -327,8 +320,8 @@
                   <div class="quota-block-header">
                     <span>今日优化</span>
                     <span class="quota-remaining"
-                      >{{ seoStore.dailyRemaining }} /
-                      {{ seoStore.dailyLimit }} 次</span
+                      >{{ dailyUsed }} / {{ seoStore.dailyLimit }} 次 · 剩余
+                      {{ seoStore.dailyRemaining }}</span
                     >
                   </div>
                   <el-progress
@@ -342,8 +335,8 @@
                   <div class="quota-block-header">
                     <span>本月优化</span>
                     <span class="quota-remaining"
-                      >{{ seoStore.monthlyRemaining }} /
-                      {{ seoStore.monthlyLimit }} 次</span
+                      >{{ monthlyUsed }} / {{ seoStore.monthlyLimit }} 次 · 剩余
+                      {{ seoStore.monthlyRemaining }}</span
                     >
                   </div>
                   <el-progress
@@ -468,9 +461,13 @@ const seoStore = useSeoStore();
 const workflowStore = useWorkflowStore();
 
 // 页面头部统计
+// B-G1：header 与右侧「SEO 配额」面板同源——都用 seoStore.dailyRemaining / dailyLimit
 const headerStats = computed(() => [
   {
-    value: seoStore.quota?.daily_remaining ?? "-",
+    value:
+      seoStore.dailyRemaining != null
+        ? `${seoStore.dailyRemaining}/${seoStore.dailyLimit}`
+        : "-",
     label: "今日剩余",
     type: "success",
   },
@@ -503,6 +500,21 @@ const monthlyPercent = computed(() => {
   const remaining = seoStore.monthlyRemaining;
   if (!limit) return 0;
   return Math.round(((limit - remaining) / limit) * 100);
+});
+
+// B-G1：已用次数与「剩余」共用同一份 quota 数据，口径自洽：
+//   已用 = limit - remaining；上限 = limit；剩余 = remaining。
+const dailyUsed = computed(() => {
+  const limit = seoStore.dailyLimit;
+  const remaining = seoStore.dailyRemaining;
+  if (limit == null || remaining == null) return 0;
+  return Math.max(0, limit - remaining);
+});
+const monthlyUsed = computed(() => {
+  const limit = seoStore.monthlyLimit;
+  const remaining = seoStore.monthlyRemaining;
+  if (limit == null || remaining == null) return 0;
+  return Math.max(0, limit - remaining);
 });
 
 const improvementClass = computed(() => {
@@ -610,6 +622,17 @@ function formatTime(iso) {
 <style scoped lang="scss">
 .seo-optimize {
   min-height: 100vh;
+}
+
+/* B-M3：失败 Toast 不遮挡右侧「配额使用情况」卡片、文案不换行挤压。
+   只在本页 .seo-optimize 容器内生效，通过 :deep 影响挂到 body 的 el-message 节点。 */
+.seo-optimize {
+  :deep(.el-message) {
+    max-width: 460px;
+    white-space: nowrap;
+    word-break: keep-all;
+    top: 20px;
+  }
 }
 
 .seo-optimize-container {

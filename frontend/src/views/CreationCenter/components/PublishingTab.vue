@@ -22,6 +22,7 @@
           :disabled="isPublishing"
           :loading="contentLoading"
           filterable
+          no-data-text="暂无内容"
         >
           <el-option
             v-for="content in availableContents"

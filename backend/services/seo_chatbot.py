@@ -34,7 +34,7 @@ class IntentType(Enum):
     """意图类型"""
     QUERY_DATA = "query_data"           # 查询数据
     ANALYZE_TREND = "analyze_trend"     # 分析趋势
-    SUGGEST_OPTIZATION = "suggest_optimization"  # 获取建议
+    SUGGEST_OPTIMIZATION = "suggest_optimization"  # 获取建议
     GENERATE_REPORT = "generate_report"  # 生成报告
     GENERAL = "general"                  # 一般问题
 

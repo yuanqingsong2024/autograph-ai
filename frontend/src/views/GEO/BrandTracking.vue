@@ -150,8 +150,12 @@ const totalNeutral = computed(() => trend.value.reduce((sum, t) => sum + (t.neut
 
 async function loadBrands() {
   try {
+    // 统一响应解包：拦截器已按 success===false reject，resolve 即成功，直接读 data。
+    // ⛔ 不判 res.code===200 —— BaseResponse 无 code 字段（实测 backend/models/schemas.py），
+    // 该判定恒 false 会导致数据永不加载（同 BE-7 发现的口径）。
     const res = await brandTracking.getTracked()
-    if (res.code === 200) {
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功（修 C-G6 列表恒空）
+    if (res) {
       brands.value = res.data?.brands || []
     }
   } catch (error) {
@@ -167,8 +171,10 @@ function selectBrand(brand: any) {
 async function loadTrend() {
   if (!selectedBrand.value) return
   try {
+    // 同 loadBrands：resolve 即成功，直接读 data（⛔ res.code===200 恒 false）
     const res = await brandTracking.getTrend(selectedBrand.value.id, trendDays.value)
-    if (res.code === 200) {
+    // BaseResponse 无 code 字段，拦截器已 reject 失败 ⇒ 到此即成功
+    if (res) {
       trend.value = res.data?.trend || []
     }
   } catch (error) {

@@ -7,7 +7,7 @@
 """
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 try:
@@ -30,22 +30,45 @@ router = APIRouter(prefix="/api/v1/brands", tags=["品牌管理"])
 # =============================================================================
 
 class CreateBrandRequest(BaseModel):
-    """创建品牌请求"""
-    name: str = Field(..., description="品牌名称", min_length=1, max_length=200)
+    """创建品牌请求
+
+    D-S4：品牌名称为必填，不得为空/纯空白（与「添加供应商」一致的必填校验风格）；
+    品牌网址为可选，但一旦提供必须是非空字符串。
+    """
+    name: str = Field(..., description="品牌名称", max_length=200)
     domain: Optional[str] = Field(None, description="品牌域名")
     logo_url: Optional[str] = Field(None, description="Logo URL")
     description: Optional[str] = Field(None, description="品牌简介")
     social_links: Optional[dict] = Field(None, description="社交媒体链接")
 
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("品牌名称不能为空")
+        return v.strip()
+
 
 class UpdateBrandRequest(BaseModel):
-    """更新品牌请求"""
-    name: Optional[str] = Field(None, description="品牌名称")
+    """更新品牌请求
+
+    D-S4：与创建同口径 —— 品牌名称一旦提供不得置空，不得绕过校验清空已有名称。
+    """
+    name: Optional[str] = Field(None, description="品牌名称", max_length=200)
     domain: Optional[str] = Field(None, description="品牌域名")
     logo_url: Optional[str] = Field(None, description="Logo URL")
     description: Optional[str] = Field(None, description="品牌简介")
     social_links: Optional[dict] = Field(None, description="社交媒体链接")
     is_active: Optional[bool] = Field(None, description="是否启用")
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank_if_present(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        if not v.strip():
+            raise ValueError("品牌名称不能为空")
+        return v.strip()
 
 
 # =============================================================================

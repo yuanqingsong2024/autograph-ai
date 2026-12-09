@@ -20,23 +20,33 @@
           </template>
           <el-form inline>
             <el-form-item label="品牌名称">
-              <el-input v-model="checkForm.brand" placeholder="输入品牌名称" style="width: 200px" />
+              <el-input v-model="checkForm.brand" placeholder="输入品牌名称" style="width: 200px" @keyup.enter="checkBrand" />
             </el-form-item>
             <el-form-item label="平台">
               <el-select v-model="checkForm.platform" placeholder="选择平台" style="width: 150px">
                 <el-option label="全部平台" value="all" />
-                <el-option label="豆包" value="doubao" />
-                <el-option label="文心一言" value="wenxin" />
-                <el-option label="通义千问" value="qwen" />
+                <el-option v-for="p in selectablePlatformOptions" :key="p.id" :label="p.label" :value="p.id" />
               </el-select>
             </el-form-item>
             <el-form-item>
-              <el-button type="primary" @click="checkBrand" :loading="checking">
-                <el-icon><Search /></el-icon>
-                检查引用
-              </el-button>
+              <el-tooltip
+                :disabled="!!checkForm.brand.trim()"
+                content="请先输入品牌名称"
+                placement="top"
+              >
+                <span>
+                  <el-button type="primary" :loading="checking" :disabled="!checkForm.brand.trim()" @click="checkBrand">
+                    <el-icon><Search /></el-icon>
+                    检查引用
+                  </el-button>
+                </span>
+              </el-tooltip>
             </el-form-item>
           </el-form>
+          <!-- C-G8：空品牌禁用必须给可见原因，不能只靠 title/tooltip -->
+          <div v-if="!checkForm.brand.trim()" class="check-hint">
+            请先输入品牌名称，再点击「检查引用」。
+          </div>
         </el-card>
 
         <!-- 平台配置 -->
@@ -50,7 +60,18 @@
               </el-button>
             </div>
           </template>
-          <div class="platforms-grid">
+          <!-- C-S8：平台清单加载失败/为空时必须有可见文案，不能留白 -->
+          <el-empty
+            v-if="platforms.length === 0 && !loadingPlatforms"
+            description="暂无可用 AI 平台"
+            :image-size="60"
+          >
+            <el-button size="small" type="primary" @click="loadPlatforms">重新加载</el-button>
+          </el-empty>
+          <div v-else-if="loadingPlatforms" class="loading-placeholder">
+            <el-icon class="is-loading"><Loading /></el-icon> 加载中...
+          </div>
+          <div v-else class="platforms-grid">
             <div
               v-for="p in platforms"
               :key="p.id"
@@ -119,14 +140,32 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Aim, Search, Refresh } from '@element-plus/icons-vue'
+import { Aim, Search, Refresh, Loading } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { ElMessage } from 'element-plus'
 import { geoDashboard } from '@/api/modules/geoDashboard'
+import { extractApiErrorMessage } from '@/utils/api-error'
 
 const checking = ref(false)
+const loadingPlatforms = ref(false)
 const checkResult = ref<any>(null)
-
 const platforms = ref<any[]>([])
+// C-S8：后端不可用/未配置时的兜底平台清单（与后端 /geo-dashboard/platforms 同源，
+// 修 C-S8：原下拉硬编码 doubao/wenxin/qwen，而后端 id 为 wenxinyiyan/tongyi —— id 不匹配）
+const platformFallback = [
+  { id: 'doubao', name: '豆包', provider: '字节跳动', status: 'active' },
+  { id: 'wenxinyiyan', name: '文心一言', provider: '百度', status: 'active' },
+  { id: 'tongyi', name: '通义千问', provider: '阿里云', status: 'active' },
+  { id: 'kimi', name: 'Kimi', provider: '月之暗面', status: 'coming_soon' },
+]
+// 下拉可选项：优先用后端返回（id+name），失败/为空时用兜底清单
+const selectablePlatformOptions = computed(() => {
+  const fromApi = platforms.value
+    .filter((p: any) => p && p.id)
+    .map((p: any) => ({ id: p.id, label: p.name || p.id }))
+  if (fromApi.length > 0) return fromApi
+  return platformFallback.map((p) => ({ id: p.id, label: p.name }))
+})
 
 const checkForm = reactive({
   brand: 'Autograph',
@@ -172,25 +211,46 @@ function getStatusLabel(status: string): string {
 }
 
 async function loadPlatforms() {
+  loadingPlatforms.value = true
   try {
     const res = await geoDashboard.getPlatforms()
-    if (res.code === 200) {
+    // 后端 BaseResponse 无 code 字段（仅 success/message/data），拦截器已在
+    // success===false 时 reject ⇒ 走到此处即成功。原 `res.code === 200` 恒为 false。
+    if (res) {
       platforms.value = res.data?.platforms || []
+    } else {
+      // 非业务码：保留空态并提示，不留白
+      platforms.value = []
+      ElMessage.warning('平台状态加载失败，展示兜底平台清单')
     }
-  } catch (error) {
-    console.error('加载平台失败:', error)
+  } catch {
+    // C-S8：失败时降级到兜底清单，卡片仍有内容；错误提示由拦截器统一弹可读文案
+    platforms.value = []
+  } finally {
+    loadingPlatforms.value = false
   }
 }
 
 async function checkBrand() {
-  if (!checkForm.brand) return
+  if (!checkForm.brand.trim()) {
+    ElMessage.warning('请先输入品牌名称')
+    return
+  }
   checking.value = true
   try {
-    const res = await geoDashboard.checkBrand(checkForm.brand, checkForm.platform)
-    if (res.code === 200) {
+    const res = await geoDashboard.checkBrand(checkForm.brand.trim(), checkForm.platform)
+    // 拦截器已在 success===false / 501 时 reject ⇒ 走到此处即成功（无 code 字段）
+    if (res) {
       checkResult.value = res.data
+      if (!res.data?.mentioned) {
+        ElMessage.info(`未发现「${checkForm.brand.trim()}」的引用`)
+      }
+    } else {
+      // 兜底：拦截器之外的非 200 业务码也给出可读提示
+      ElMessage.error(extractApiErrorMessage(res, '检查引用失败'))
     }
   } catch (error) {
+    // 错误提示由拦截器 showFriendlyError 弹出；此处只确保 loading 复位
     console.error('检查失败:', error)
   } finally {
     checking.value = false

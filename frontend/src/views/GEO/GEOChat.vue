@@ -120,7 +120,7 @@
  * 自然语言查询 SEO/GEO 数据的对话界面
  */
 import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
-import { ElIcon, ElMessage } from 'element-plus'
+import { ElIcon } from 'element-plus'
 import {
   ChatDotRound,
   ChatLineRound,
@@ -133,6 +133,7 @@ import BarChart from '@/components/charts/BarChart.vue'
 import LineChart from '@/components/charts/LineChart.vue'
 import RadarChart from '@/components/charts/RadarChart.vue'
 import { seoChat } from '@/api/modules/seoGrowth'
+import { extractApiErrorMessage } from '@/utils/api-error'
 
 // 消息类型
 interface ChatMessage {
@@ -145,6 +146,30 @@ interface ChatMessage {
     data: any
   }
   suggestions?: string[]
+}
+
+// C-S2：会话草稿持久化（sessionStorage），避免发送失败/刷新后消息丢失
+const CHAT_STORAGE_KEY = 'geo-chat-messages-v1'
+const CHAT_CONV_KEY = 'geo-chat-conversation-id'
+
+function loadPersistedMessages(): ChatMessage[] {
+  try {
+    const raw = sessionStorage.getItem(CHAT_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as ChatMessage[]
+    return Array.isArray(parsed) ? parsed.map(m => ({ ...m, createdAt: new Date(m.createdAt) })) : []
+  } catch {
+    return []
+  }
+}
+
+function persistMessages(list: ChatMessage[]): void {
+  try {
+    // 只保留最近 50 条，避免 sessionStorage 溢出
+    sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(list.slice(-50)))
+  } catch {
+    // 存储失败不阻断对话
+  }
 }
 
 // Props
@@ -162,8 +187,8 @@ const inputMessage = ref('')
 const isLoading = ref(false)
 const isTyping = ref(false)
 const isConnected = ref(false)
-const messages = ref<ChatMessage[]>([])
-const conversationId = ref<string>('')
+const messages = ref<ChatMessage[]>(loadPersistedMessages())
+const conversationId = ref<string>(sessionStorage.getItem(CHAT_CONV_KEY) || '')
 
 // 快捷问题
 const quickActions = [
@@ -213,7 +238,8 @@ async function sendMessage(text?: string) {
     createdAt: new Date()
   }
   messages.value.push(userMessage)
-  
+  persistMessages(messages.value)
+
   // 滚动到底部
   await nextTick()
   scrollToBottom()
@@ -232,7 +258,10 @@ async function sendMessage(text?: string) {
     const assistantMessage: ChatMessage = {
       id: payload.id || `assistant-${Date.now()}`,
       role: 'assistant',
-      content: payload.content || '',
+      // C-S2：content 必须是字符串，非字符串（对象/数组）时序列化，避免渲染层抛错导致主区变空白
+      content: typeof payload.content === 'string'
+        ? payload.content
+        : (payload.content == null ? '' : JSON.stringify(payload.content)),
       createdAt: payload.created_at ? new Date(payload.created_at) : new Date(),
       visualization: undefined,
       suggestions: undefined,
@@ -246,20 +275,20 @@ async function sendMessage(text?: string) {
       }
     }
     messages.value.push(assistantMessage)
+    persistMessages(messages.value)
     if (payload.conversation_id) {
       conversationId.value = payload.conversation_id
+      sessionStorage.setItem(CHAT_CONV_KEY, payload.conversation_id)
     } else if (!conversationId.value) {
       conversationId.value = payload.id || `conv-${Date.now()}`
+      sessionStorage.setItem(CHAT_CONV_KEY, conversationId.value)
     }
   } catch (error: any) {
     console.error('发送消息失败:', error)
     isConnected.value = false
+    // C-S2：失败必须给可读原因，且不得清空主内容区/丢消息
     const errText =
-      error?.response?.data?.detail?.message ||
-      error?.response?.data?.message ||
-      error?.message ||
-      '聊天服务暂时不可用，请稍后重试。'
-    ElMessage.error(errText)
+      extractApiErrorMessage(error, '聊天服务暂时不可用，请稍后重试。')
     const errorMessage: ChatMessage = {
       id: `error-${Date.now()}`,
       role: 'assistant',
@@ -267,6 +296,8 @@ async function sendMessage(text?: string) {
       createdAt: new Date()
     }
     messages.value.push(errorMessage)
+    persistMessages(messages.value)
+    scrollToBottom()
   } finally {
     isLoading.value = false
     isTyping.value = false

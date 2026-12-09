@@ -69,6 +69,8 @@ class GEOErrorCode:
     AI_TRACKER_INVALID_STATE = "GEO_AI_TRACKER_INVALID_STATE"        # 409 其余状态机冲突（如 engines 置空）
     AI_VISIBILITY_UNSUPPORTED = "GEO_AI_VISIBILITY_UNSUPPORTED"      # 422 engines/location/language 用了 P0 不支持枚举
     AI_OBSERVATION_INVALID = "GEO_AI_OBSERVATION_INVALID"            # 422 L2 标注状态非法 / user_verified 缺证据
+    # BE-2（C-S3）：指标计算等未预期服务端错误，不再把底层异常串当文案回传
+    INTERNAL_ERROR = "GEO_INTERNAL_ERROR"
 
 
 # =============================================================================

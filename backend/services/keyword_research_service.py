@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 from urllib.parse import urlparse, quote
 import logging
+import os
 
 import httpx
 
@@ -30,9 +31,21 @@ logger = logging.getLogger(__name__)
 class KeywordResearchService:
     """关键词研究服务"""
 
-    def __init__(self, timeout: int = 30):
+    def __init__(self, timeout: int = 30, allow_related_search: bool | None = None):
+        """关键词研究服务。
+
+        allow_related_search：是否允许「相关搜索」策略访问外部搜索引擎。
+        默认从环境变量 KEYWORD_RESEARCH_ALLOW_NETWORK 读取（缺省允许）。
+        设为 0/false 时只用纯规则策略（语义变体 + 长尾），不产生外部网络请求 ——
+        用于测试/CI 离线环境，也避免高频端点因外部搜索超时而拖慢响应。
+        """
         self.timeout = timeout
         self.jina_base_url = "https://r.jina.ai"
+        if allow_related_search is None:
+            allow_related_search = os.getenv(
+                "KEYWORD_RESEARCH_ALLOW_NETWORK", "1"
+            ).strip().lower() not in ("0", "false", "no", "off")
+        self.allow_related_search = allow_related_search
 
     async def expand_keywords(
         self,
@@ -152,8 +165,15 @@ class KeywordResearchService:
         keyword: str,
         language: str
     ) -> Dict[str, Any]:
-        """从相关搜索扩展关键词"""
+        """从相关搜索扩展关键词。
+
+        allow_related_search=False 时直接返回空结果，不产生任何外部网络请求
+        （离线/CI 环境，或用户显式关闭）。上层意图分布等聚合逻辑不受影响。
+        """
         keywords = []
+
+        if not self.allow_related_search:
+            return {"keywords": []}
 
         try:
             # 使用百度/Google 相关搜索

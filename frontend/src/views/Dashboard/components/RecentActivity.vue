@@ -10,14 +10,22 @@
               最近活动
             </h3>
             <div class="header-actions">
-              <el-button
-                size="small"
-                class="header-action-button"
-                @click="$emit('refresh')"
+              <el-tooltip
+                content="重新拉取最近活动"
+                :disabled="refreshing"
+                placement="top"
               >
-                <el-icon><Refresh /></el-icon>
-                刷新
-              </el-button>
+                <el-button
+                  size="small"
+                  class="header-action-button"
+                  :loading="refreshing"
+                  :disabled="refreshing"
+                  @click="$emit('refresh')"
+                >
+                  <el-icon><Refresh /></el-icon>
+                  刷新
+                </el-button>
+              </el-tooltip>
             </div>
           </div>
         </template>
@@ -210,6 +218,14 @@ const props = defineProps({
    * 仅控制呈现，不影响健康判定口径（顶/底一致性 R3）。
    */
   loading: {
+    type: Boolean,
+    default: false,
+  },
+  /**
+   * A-G3：手动刷新进行中。true ⇒ 「刷新」按钮转圈并置灰，
+   * 避免点「刷新」毫无反馈、也避免并发重复点击。
+   */
+  refreshing: {
     type: Boolean,
     default: false,
   },

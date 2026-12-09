@@ -21,6 +21,20 @@ AI_VISIBILITY_SUPPORTED_ENGINES = ("own_model_api",)
 AI_VISIBILITY_SCHEDULE_INTERVALS = ("daily", "weekly", "monthly")
 AI_VISIBILITY_VERIFICATION_STATUSES = ("unverified", "user_verified", "rejected")
 
+# 引擎技术码 → 可读文案映射（唯一事实源）。
+# 为什么：前端不应直接渲染技术字段名（如 own_model_api），
+# 接口统一附带可读名，前端与接口口径一致、避免未翻译代码外泄。
+AI_VISIBILITY_ENGINE_LABELS: Dict[str, str] = {
+    "own_model_api": "自有模型 API",
+}
+
+
+def ai_visibility_engine_label(engine: Optional[str]) -> str:
+    """返回引擎可读文案；未知引擎兜底为原值，避免出现空文案。"""
+    if not engine:
+        return ""
+    return AI_VISIBILITY_ENGINE_LABELS.get(engine, engine)
+
 
 class AITrackerCreate(BaseModel):
     """创建追踪器（V-01）。"""

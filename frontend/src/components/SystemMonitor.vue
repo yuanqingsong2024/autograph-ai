@@ -25,9 +25,10 @@
         <div class="overview-grid">
           <div class="overview-item">
             <div class="ov-label">CPU 使用率</div>
-            <div class="ov-value">{{ system.cpu ? system.cpu.percent_total.toFixed(1) : '-' }}%</div>
+            <!-- B-G1：CPU 使用率同源计算——左侧百分比和进度条都取 percent_total，进度条用 Math.round 仅影响条宽 -->
+            <div class="ov-value">{{ cpuPercentLabel }}</div>
             <el-progress
-              :percentage="system.cpu ? Math.round(system.cpu.percent_total) : 0"
+              :percentage="cpuPercentRounded"
               :stroke-width="6"
               :color="system.cpu && system.cpu.percent_total > 80 ? '#e74c3c' : '#2ecc71'"
             />
@@ -61,7 +62,13 @@
         <!-- 服务调用表格 -->
         <div class="section">
           <h4 class="section-title">服务调用统计</h4>
-          <el-table :data="serviceRows" size="small" border>
+          <!-- B-G2：只用一套中文空态文案，避免英文 No Data / 中文并存的二层空态 -->
+          <el-table
+            v-if="serviceRows.length"
+            :data="serviceRows"
+            size="small"
+            border
+          >
             <el-table-column prop="service" label="服务" width="130" show-overflow-tooltip />
             <el-table-column prop="endpoint" label="端点" min-width="160" show-overflow-tooltip />
             <el-table-column prop="total" label="调用数" width="90" />
@@ -75,7 +82,7 @@
             <el-table-column prop="avgDuration" label="平均耗时" width="100" />
             <el-table-column prop="totalCost" label="成本" width="100" />
           </el-table>
-          <el-empty v-if="!loading && serviceRows.length === 0" description="暂无服务调用数据" :image-size="60" />
+          <el-empty v-else description="暂无服务调用数据" :image-size="60" />
         </div>
 
         <!-- 告警列表 -->
@@ -85,7 +92,7 @@
           <el-table v-else :data="alerts" size="small" border>
             <el-table-column label="级别" width="100">
               <template #default="{ row }">
-                <el-tag :type="getAlertType(row.level)" size="small">{{ row.level }}</el-tag>
+                <el-tag :type="getAlertType(row.level)" size="small">{{ getAlertLevelLabel(row.level) }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="message" label="消息" min-width="220" show-overflow-tooltip />
@@ -129,9 +136,23 @@ const serviceRows = computed(() => {
   }));
 });
 
+// B-G1：CPU 使用率同源——百分比显示和进度条共用同一个 percent_total
+const cpuPercentLabel = computed(() =>
+  system.value?.cpu ? `${Number(system.value.cpu.percent_total).toFixed(1)}%` : '-',
+);
+const cpuPercentRounded = computed(() =>
+  system.value?.cpu ? Math.round(system.value.cpu.percent_total) : 0,
+);
+
 const getAlertType = (level) => {
   const map = { critical: "danger", warning: "warning", info: "info", error: "danger" };
   return map[String(level).toLowerCase()] || "info";
+};
+
+// B-G1：告警级别中文标签，避免直接渲染英文 level
+const getAlertLevelLabel = (level) => {
+  const map = { critical: "严重", warning: "警告", info: "信息", error: "错误" };
+  return map[String(level).toLowerCase()] || level;
 };
 
 const formatTime = (t) => {

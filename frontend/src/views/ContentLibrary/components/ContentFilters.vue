@@ -1,44 +1,53 @@
 <template>
   <div class="content-filters">
     <div class="filters-row">
-      <!-- 类型筛选 -->
-      <el-select
-        v-model="localFilters.type"
-        placeholder="内容类型"
-        clearable
-        class="filter-select"
-        @change="handleFilterChange"
-      >
-        <el-option label="全部" value="all" />
-        <el-option label="采集数据" value="collected" />
-        <el-option label="生成内容" value="generated" />
-        <el-option label="已发布" value="published" />
-      </el-select>
+      <!-- 类型筛选（A-G8：补常驻标签，不再只靠 placeholder） -->
+      <div class="filter-field">
+        <span class="filter-label">内容类型</span>
+        <el-select
+          v-model="localFilters.type"
+          placeholder="全部类型"
+          clearable
+          class="filter-select"
+          @change="handleFilterChange"
+        >
+          <el-option label="全部" value="all" />
+          <el-option label="采集数据" value="collected" />
+          <el-option label="生成内容" value="generated" />
+          <el-option label="已发布" value="published" />
+        </el-select>
+      </div>
 
-      <!-- 平台筛选 -->
-      <el-select
-        v-model="localFilters.platform"
-        placeholder="平台"
-        clearable
-        class="filter-select"
-        @change="handleFilterChange"
-      >
-        <el-option label="全部平台" value="" />
-        <el-option label="微博" value="weibo" />
-        <el-option label="知乎" value="zhihu" />
-        <el-option label="抖音" value="douyin" />
-      </el-select>
+      <!-- 平台筛选（A-G8：补常驻标签） -->
+      <div class="filter-field">
+        <span class="filter-label">平台</span>
+        <el-select
+          v-model="localFilters.platform"
+          placeholder="全部平台"
+          clearable
+          class="filter-select"
+          @change="handleFilterChange"
+        >
+          <el-option label="全部平台" value="" />
+          <el-option label="微博" value="weibo" />
+          <el-option label="知乎" value="zhihu" />
+          <el-option label="抖音" value="douyin" />
+        </el-select>
+      </div>
 
-      <!-- 日期范围 -->
-      <el-date-picker
-        v-model="localFilters.dateRange"
-        type="daterange"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        class="filter-date"
-        @change="handleFilterChange"
-      />
+      <!-- 日期范围（A-G8：补起止标签，原先只有「至」无起止说明） -->
+      <div class="filter-field">
+        <span class="filter-label">日期范围</span>
+        <el-date-picker
+          v-model="localFilters.dateRange"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          class="filter-date"
+          @change="handleFilterChange"
+        />
+      </div>
 
       <!-- 搜索框 -->
       <el-input
@@ -149,6 +158,19 @@ const handleReset = () => {
 
 .filter-select {
   width: 140px;
+}
+
+/* A-G8：筛选字段带常驻标签的布局 */
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filter-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
 }
 
 .filter-date {

@@ -12,29 +12,53 @@
       :disabled="disabled"
       @click="toggle(platform.value)"
     >
-      <span class="platform-emoji">{{ emojiOf(platform) }}</span>
+      <!-- A-M2：平台图标改用项目图标集（Element Plus），⛔ 不再用 emoji（🔥💡🔍 等） -->
+      <el-icon class="platform-icon"><component :is="iconOf(platform)" /></el-icon>
       <span class="platform-name">{{ platform.label }}</span>
     </button>
   </div>
 </template>
 
 <script setup>
-const PLATFORM_EMOJI = {
-  weibo: "🔥",
-  zhihu: "💡",
-  baidu: "🔍",
-  "36kr": "📱",
-  huxiu: "🐯",
-  sspai: "📲",
-  ithome: "💻",
-  wallstreetcn: "📈",
-  cls: "💹",
-  wechat: "💬",
-  toutiao: "📰",
-  xiaohongshu: "📕",
-  douyin: "🎵",
-  bilibili: "📺",
-  kuaishou: "🎬",
+import {
+  ChatDotRound,
+  Reading,
+  Search,
+  Cellphone,
+  Compass,
+  Promotion,
+  Monitor,
+  TrendCharts,
+  DataLine,
+  ChatLineSquare,
+  Document,
+  Notebook,
+  VideoCamera,
+  Film,
+  VideoPlay,
+  Platform,
+} from "@element-plus/icons-vue";
+
+// A-M2：每个平台映射到一个 Element Plus 图标组件，替代原 emoji。
+// 取值仍优先 platform.icon（若上游显式给出），否则按 value 兜底，最后回落到 Platform。
+// ⚠️ 原兜底用的是 Globe —— @element-plus/icons-vue 并无该导出，import 得到 undefined，
+// 未知平台会渲染成空白图标。改用真实存在且已登记的 Platform。
+const PLATFORM_ICON = {
+  weibo: ChatDotRound,
+  zhihu: Reading,
+  baidu: Search,
+  "36kr": Cellphone,
+  huxiu: Compass,
+  sspai: Promotion,
+  ithome: Monitor,
+  wallstreetcn: TrendCharts,
+  cls: DataLine,
+  wechat: ChatLineSquare,
+  toutiao: Document,
+  xiaohongshu: Notebook,
+  douyin: VideoCamera,
+  bilibili: Film,
+  kuaishou: VideoPlay,
 };
 
 const props = defineProps({
@@ -45,9 +69,8 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue"]);
 
-function emojiOf(platform) {
-  if (platform.emoji) return platform.emoji;
-  return PLATFORM_EMOJI[platform.value] || "🌐";
+function iconOf(platform) {
+  return PLATFORM_ICON[platform.value] || Platform;
 }
 
 function isSelected(value) {

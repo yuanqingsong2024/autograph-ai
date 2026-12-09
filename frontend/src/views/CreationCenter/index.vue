@@ -12,10 +12,10 @@
           <p class="geo-subtitle">数据采集 → AI 生成 → GEO 采样 → 内容发布一站式工作流</p>
         </div>
         <div class="geo-header-right">
-          <!-- 工作流状态：根据品牌词是否填写显示就绪/待设置 -->
-          <span class="geo-live-chip" :class="{ 'is-pending': !workflowStore.collectionState.form.keyword }">
+          <!-- 工作流状态：A-G5 与配置统计同源（configStats + 工作流推进度），不再随单个字段抖动 -->
+          <span class="geo-live-chip" :class="{ 'is-pending': !workflowReady }">
             <span class="geo-live-dot"></span>
-            {{ workflowStore.collectionState.form.keyword ? 'GEO 工作流就绪' : '待完成设置' }}
+            {{ workflowReady ? 'GEO 工作流就绪' : '待完成设置' }}
           </span>
         </div>
       </header>
@@ -90,6 +90,8 @@
                 key="generation"
                 @generation-complete="handleGenerationComplete"
                 @send-to-publishing="handleSendToPublishing"
+                <!-- A-S3：置灰原因「先去采集」跳回采集步 -->
+                @switch-step="setStep"
               />
               <!-- 采样步：显示采样说明 + 引导去侧栏操作 -->
               <div v-else-if="activeStep === 2" key="sampling" class="sampling-guide">
@@ -188,7 +190,26 @@ const FloatingToolbar = defineAsyncComponent(
 const router = useRouter();
 const route = useRoute();
 const workflowStore = useWorkflowStore();
-const { loadAllConfigs, realStats } = useConfigIntegration();
+const { loadAllConfigs, realStats, configStats } = useConfigIntegration();
+
+/**
+ * A-G5：右上状态与配置统计**同源**。
+ *
+ * 缺陷根因：右上状态原来只读 workflowStore.collectionState.form.keyword（关键词填没填），
+ * 而下方配置统计读 useConfigIntegration.configStats（模型/API/平台），二者不同源 ⇒
+ * 状态在「GEO 工作流就绪」与「待完成设置」间来回变化、且与「AI 模型 0/0」矛盾。
+ * 现改由 configStats 派生就绪判定：默认模型 + 至少一个可用 API + 至少一个平台连接 ⇒ 就绪；
+ * 再叠加「已有关键词/数据源/内容」视为工作流推进中。文案不再随单个字段抖动。
+ */
+const workflowReady = computed(() => {
+  const cfg = configStats.value;
+  const cfgReady = cfg.aiModels.hasDefault && cfg.apiServices.configured > 0;
+  const wf = workflowStore.collectionState;
+  const wfProgressed =
+    !!wf.form.keyword ||
+    (Array.isArray(wf.form.platforms) && wf.form.platforms.length > 0);
+  return cfgReady || wfProgressed;
+});
 
 // ==================== 工作流进度条 ====================
 
@@ -513,6 +534,11 @@ html.dark .creation-center.geo-flow,
   margin: 0;
   font-family: var(--geo-font-display);
   font-size: 24px;
+  /* A-G4：标题纵向被裁切（只剩一半）—— h1 无显式行高，继承 body 的紧凑行高时
+     中文字形（含偏旁上下延展）溢出行盒被父级裁切。显式给足行高，并设 flex-shrink:0
+     防 flex 收缩压扁行高。 */
+  line-height: 1.4;
+  flex-shrink: 0;
   font-weight: 700;
   letter-spacing: 0.3px;
   text-align: left;

@@ -87,6 +87,7 @@
 import { ref, computed } from "vue";
 import { Document, Download } from "@element-plus/icons-vue";
 import { useGeoStore } from "@/stores/geo";
+import { ElMessage } from "element-plus";
 import { downloadJson } from "@/utils/download";
 
 const geoStore = useGeoStore();
@@ -115,8 +116,17 @@ async function handleGeneratePdf() {
 }
 
 async function handleGenerateJson() {
-  if (geoStore.analyzeResult) {
-    downloadJson(geoStore.analyzeResult, `geo_report_${Date.now()}.json`);
+  if (!geoStore.analyzeResult) {
+    ElMessage.warning("暂无可导出的分析结果，请先完成 GEO 分析");
+    return;
+  }
+  try {
+    const filename = `geo_report_${Date.now()}.json`;
+    downloadJson(geoStore.analyzeResult, filename);
+    // C-G9：导出必须给成功反馈 + 可见下载（浏览器已触发 .json 文件下载）
+    ElMessage.success(`已导出 ${filename}，请查看浏览器下载`);
+  } catch {
+    ElMessage.error("导出 JSON 失败，请重试");
   }
 }
 </script>

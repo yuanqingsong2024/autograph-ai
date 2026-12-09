@@ -253,6 +253,21 @@ describe("AIVisibilityResults · 无 run 空态", () => {
   });
 });
 
+describe("AIVisibilityResults · C-S9 引擎名文案映射", () => {
+  it("头部引擎名走文案映射：显示「自有模型 API」，不显示技术码 own_model_api", async () => {
+    apiMock.listRuns.mockResolvedValue({ runs: [], total: 0, limit: 20, offset: 0 });
+    const wrapper = shallowMount(AIVisibilityResults, {
+      global: { stubs: pageStubs },
+    });
+    await flushPromises();
+    const meta = wrapper.find('[data-testid="tracker-meta"]');
+    expect(meta.exists()).toBe(true);
+    const metaText = meta.text();
+    expect(metaText).toContain("自有模型 API");
+    expect(metaText).not.toContain("own_model_api");
+  });
+});
+
 describe("AIVisibilityResults · 行级结果 + 覆盖率", () => {
   it("加载最近一次 run 的行级结果与覆盖率摘要", async () => {
     apiMock.listRuns.mockResolvedValue({

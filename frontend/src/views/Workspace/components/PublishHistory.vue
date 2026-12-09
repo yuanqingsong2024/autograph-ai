@@ -153,7 +153,8 @@ async function loadHistory() {
   loading.value = true
   try {
     const res = await getPublishHistory(pageSize)
-    if (res.code === 200 || res.success) {
+    // A-S5/BE-7 情报：后端 BaseResponse 成功字段是 status（不是 code，code 是业务错误码）
+    if (res.status === 'success' || res.success) {
       history.value = res.data?.history || []
       total.value = history.value.length
     }

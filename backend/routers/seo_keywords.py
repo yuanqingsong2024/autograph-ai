@@ -1,4 +1,5 @@
 """SEO keyword endpoints."""
+import logging
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from fastapi import APIRouter, Body, Depends, Query, HTTPException
@@ -9,6 +10,8 @@ from backend.core.database import get_db
 from backend.core.database_config import db_manager
 from backend.models.schemas import BaseResponse
 from backend.models.db_models import SavedKeyword
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/seo/keywords", tags=["关键词研究"])
 
@@ -92,14 +95,94 @@ async def _remove_tracked_keyword(keyword_id: int, user_id: int, db: Session) ->
 # API 端点
 # =============================================================================
 
+async def _expand_keywords_core(seed_keyword: str, limit: int, user_id: int) -> Dict[str, Any]:
+    """关键词发现/研究/建议三个端点的共用内核。
+
+    BE-1 B-S2：此前三个端点是硬编码占位桩（恒返回「provider 未配置」），
+    实际上关键词研究完全不依赖外部 AI provider —— 复用与 /keywords/expand
+    同一套 KeywordResearchService（规则扩展：相关搜索 + 语义 + 长尾），
+    无需任何 API 密钥即可运行。占位桩让功能从未真正可用。
+
+    provider 字段如实标注为 builtin，告知调用方数据来源是内置研究引擎
+    （非外部 AI 供应商），避免「0 provider = 不可用」的误读。
+    """
+    from backend.services.keyword_research_service import KeywordResearchService
+
+    service = KeywordResearchService()
+    result = await service.expand_keywords(
+        seed_keyword=seed_keyword,
+        max_results=limit,
+        user_id=user_id,
+    )
+    return result
+
+
 @router.get("/discover", response_model=BaseResponse)
 async def discover_keywords(seed_keyword: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=200), current_user: dict = Depends(get_current_user)):
-    return BaseResponse(message="关键词发现 provider 未配置", data={"keywords": [], "groups": [], "provider": None})
+    """关键词发现：基于种子词规则扩展 + 按意图分组。"""
+    try:
+        result = await _expand_keywords_core(seed_keyword, limit, _user_id(current_user))
+        keywords = result.get("keywords", [])
+        return BaseResponse(
+            message="关键词发现完成" if keywords else "未发现相关关键词，请尝试其他种子词",
+            data={
+                "keywords": keywords,
+                "groups": result.get("categories", {}),
+                "intent_distribution": result.get("intent_distribution", {}),
+                "provider": "builtin",
+            },
+        )
+    except Exception as e:
+        logger.warning("关键词发现失败: %s", e)
+        return BaseResponse(
+            success=False,
+            message="关键词发现失败：内置研究引擎暂时不可用，请稍后重试；若持续失败请联系管理员检查服务日志",
+            data={"keywords": [], "groups": {}, "provider": None},
+        )
 
 
 @router.get("/research", response_model=BaseResponse)
 async def research_keyword(keyword: str = Query(..., min_length=1), current_user: dict = Depends(get_current_user)):
-    return BaseResponse(message="关键词研究 provider 未配置", data={"keyword": keyword, "basic_info": None, "suggestions": [], "provider": None})
+    """关键词研究：扩展 + 竞争度 + 语义分组。"""
+    try:
+        from backend.services.keyword_research_service import KeywordResearchService
+
+        uid = _user_id(current_user)
+        result = await _expand_keywords_core(keyword, 50, uid)
+
+        # 竞争度分析（尽力而为：SERP 抓取失败时 analyze 返回 data_available=False，不抛错）
+        service = KeywordResearchService()
+        try:
+            difficulty = await service.analyze_keyword_difficulty(keyword)
+        except Exception as de:
+            logger.warning("关键词竞争度分析失败: %s", de)
+            difficulty = None
+
+        # 语义分组（尽力而为）
+        try:
+            grouping = await service.group_keywords(result.get("keywords", []), strategy="semantic")
+        except Exception as ge:
+            logger.warning("关键词分组失败: %s", ge)
+            grouping = {"groups": [], "ungrouped": []}
+
+        return BaseResponse(
+            message="关键词研究完成",
+            data={
+                "keyword": keyword,
+                "basic_info": difficulty,
+                "suggestions": result.get("keywords", []),
+                "groups": grouping.get("groups", []),
+                "intent_distribution": result.get("intent_distribution", {}),
+                "provider": "builtin",
+            },
+        )
+    except Exception as e:
+        logger.warning("关键词研究失败: %s", e)
+        return BaseResponse(
+            success=False,
+            message="关键词研究失败：内置研究引擎暂时不可用，请稍后重试；若持续失败请联系管理员检查服务日志",
+            data={"keyword": keyword, "basic_info": None, "suggestions": [], "provider": None},
+        )
 
 
 @router.get("/track", response_model=BaseResponse)
@@ -154,4 +237,20 @@ async def remove_tracked_keyword(keyword_id: int, current_user: dict = Depends(g
 
 @router.get("/suggestions", response_model=BaseResponse)
 async def get_keyword_suggestions(content: str = Query(..., min_length=1), limit: int = Query(10, ge=1, le=100), current_user: dict = Depends(get_current_user)):
-    return BaseResponse(message="关键词建议 provider 未配置", data={"suggestions": [], "provider": None})
+    """基于内容生成关键词建议：复用内置研究引擎（规则扩展，无需 AI provider）。"""
+    try:
+        # 截断超长 content 作为种子（规则扩展以 content 为主体词，避免超长查询）
+        seed = content.strip()[:40] or content.strip()
+        result = await _expand_keywords_core(seed, limit, _user_id(current_user))
+        suggestions = result.get("keywords", [])[:limit]
+        return BaseResponse(
+            message="关键词建议生成完成" if suggestions else "未能生成关键词建议，请提供更具体的内容",
+            data={"suggestions": suggestions, "provider": "builtin"},
+        )
+    except Exception as e:
+        logger.warning("关键词建议生成失败: %s", e)
+        return BaseResponse(
+            success=False,
+            message="关键词建议生成失败：内置研究引擎暂时不可用，请稍后重试；若持续失败请联系管理员检查服务日志",
+            data={"suggestions": [], "provider": None},
+        )

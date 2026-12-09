@@ -184,10 +184,24 @@ async def upload_content_file(
     上传内容文件并提取文本
 
     支持 txt/md 等纯文本格式直接读取；其他文本格式尝试按 UTF-8 解码。
-    前端工作台通过 el-upload 上传，返回 {content: "提取的文本"}。
+    前端工作台通过 el-upload 上传，返回正文文本供正文框回显。
 
     Returns:
-        {content: str} 提取到的文本内容
+        BaseResponse 形态（success/message/data）。data 含：
+        - content: str         提取到的正文文本（前端回显到正文框）
+        - filename: str        原始文件名
+        - size: int            字节数
+        - content_type: str    MIME 类型
+        - char_count: int      正文字符数（中文按字符计）
+
+    契约（FE-2 卡使用）：
+        POST /api/v1/workspace/upload  (multipart/form-data, field=file)
+        → 200 { "success": true, "message": "文件上传成功",
+                "data": { "content": "...", "filename": "a.txt",
+                          "size": 1234, "content_type": "text/plain",
+                          "char_count": 56 } }
+        → 400 文件名为空 / 内容为空 / 编码无法解析
+        → 413 超过 10MB
     """
     if not file.filename:
         raise HTTPException(status_code=400, detail="未提供文件名")
@@ -207,10 +221,26 @@ async def upload_content_file(
         try:
             content = data.decode("gbk")
         except UnicodeDecodeError:
-            raise HTTPException(status_code=400, detail="无法解析文件编码，请上传 txt/md 文本文件")
+            raise HTTPException(
+                status_code=400,
+                detail="无法解析文件编码，请上传 txt/md 文本文件",
+            )
 
     if not content.strip():
         raise HTTPException(status_code=400, detail="文件内容为空")
 
-    logger.info(f"用户 {current_user['id']} 上传文件 {file.filename}（{len(content)} 字符）")
-    return {"success": True, "message": "文件上传成功", "data": {"content": content}}
+    logger.info(
+        f"用户 {current_user['id']} 上传文件 {file.filename}（{len(content)} 字符）"
+    )
+    return {
+        "success": True,
+        "message": "文件上传成功",
+        "data": {
+            "content": content,
+            "filename": file.filename,
+            "size": len(data),
+            "content_type": file.content_type or "text/plain",
+            # A-S5：中文字数按字符计数（全站口径统一），供前端直接展示
+            "char_count": len(content),
+        },
+    }

@@ -117,6 +117,7 @@ import { createLogger } from "@/utils/logger";
 const log = createLogger("PreferencesPanel");
 import { ref, watch, nextTick } from "vue";
 import { ElMessage } from "element-plus";
+import api from "@/api";
 import { useUserStore } from "@/stores/user";
 import { useReducedMotion } from "@/composables/useReducedMotion";
 import {
@@ -204,22 +205,35 @@ const applyAnimationPreference = (enabled) => {
 const savePreferences = async () => {
   saving.value = true;
   try {
-    // Apply all preferences
+    // 先真实持久化到后端，失败就不动本地（D-S2：禁止先报成功）
+    const payload = {
+      theme: localPreferences.value.theme,
+      language: localPreferences.value.language,
+      animationsEnabled: localPreferences.value.animationsEnabled,
+      notifications_email: localPreferences.value.notifications.email,
+      notifications_in_app: localPreferences.value.notifications.inApp,
+    };
+    const resp = await api.user.updatePreferences(payload);
+    if (resp && resp.success === false) {
+      ElMessage.error(resp.message || "保存失败，请重试");
+      return;
+    }
+
+    // 后端已确认落库（后端内部有重读校验，不一致会抛错），再应用本地
     applyTheme(localPreferences.value.theme);
     applyLanguage(localPreferences.value.language);
     applyAnimationPreference(localPreferences.value.animationsEnabled);
 
-    // Save to user store
     userStore.saveUserData("preferences", localPreferences.value);
-
-    // Emit update
     emit("update:preferences", localPreferences.value);
 
     await nextTick();
     ElMessage.success("偏好设置已保存");
   } catch (error) {
     log.error("保存偏好设置失败:", error);
-    ElMessage.error("保存失败，请重试");
+    ElMessage.error(
+      "保存失败：" + (error?.response?.data?.detail || error?.message || "请重试"),
+    );
   } finally {
     saving.value = false;
   }
@@ -250,10 +264,21 @@ const resetPreferences = () => {
 .form-header {
   margin-bottom: 32px;
   padding: 32px;
+  /* D-G5 / D-S6：浅色渐变底改用深靛蓝文字，保证 ≥4.5:1 对比度；
+     此前页眉「重置默认/保存设置」按钮为白字，压在浅蓝底上近乎看不见。 */
   background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 100%);
   border-radius: 12px;
   border: 1px solid #c7d2fe;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+/* D-G5：页眉操作按钮在浅色底上一律深色字，禁用白字低对比。 */
+.header-actions :deep(.el-button) {
+  color: #3730a3;
+}
+
+.header-actions :deep(.el-button--primary) {
+  color: #ffffff; /* primary 实底按钮保留白字（底色足够深） */
 }
 
 .header-content {
@@ -337,10 +362,15 @@ const resetPreferences = () => {
 
 /* 表单项提示文字 */
 .field-hint {
-  margin-top: 4px;
+  margin-top: 8px; /* D-G5：与开关拉开间距，避免旋钮遮住首字 */
   font-size: 12px;
   color: #6b7280;
   line-height: 1.4;
+}
+
+/* D-G5：开关与标签/提示之间加间距，旋钮不再压住文字。 */
+:deep(.el-switch) {
+  margin-bottom: 6px;
 }
 
 /* Element Plus 组件样式覆盖 */

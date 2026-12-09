@@ -64,6 +64,11 @@ def _assert_no_main_repo_in_syspath() -> None:
 
 _assert_no_main_repo_in_syspath()
 
+# 测试进程默认关闭「关键词研究相关搜索」外部联网：
+# 走查 B-S2 的关键词发现端点是高频接口，测试不应依赖外部搜索可达性，
+# 且避免把网络抖动误判成代码缺陷。需要联网的用例请自行 monkeypatch 打开。
+os.environ.setdefault("KEYWORD_RESEARCH_ALLOW_NETWORK", "0")
+
 # =============================================================================
 # 隔离测试库（QA-1016 R1）：测试不再读写仓库里的 database/autograph_ai.db，
 # 改用会话级临时 SQLite，并按 ORM 模型建全表（含 seo_quota / workspace_analysis_snapshots）。
