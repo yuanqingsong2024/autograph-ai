@@ -5,6 +5,7 @@
 
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { getPlanName } from "@/utils/planNames";
+import { serializeErrorDetail } from "@/utils/api-error";
 import {
   isSessionExpiredError,
   isUnauthenticatedError,
@@ -474,7 +475,12 @@ export function showFriendlyError(
     const serverCode = data?.error_code;
     const serverType = getErrorTypeByServerCode(serverCode);
     errorType = serverType || getErrorTypeByStatus(status ?? 0);
-    customMessage = (data?.detail || data?.message) as string | null;
+    // C-S1 / C-S2 / C-S3：后端 detail 可能是 dict/list（FastAPI 422 校验错误、
+    // 业务路由的 details 对象）。直接 String() 会渲染成 `[object Object]`，
+    // 用户读不出原因 ⇒ 统一走 serializeErrorDetail 转成可读 JSON 文本。
+    customMessage =
+      serializeErrorDetail(data?.detail) ??
+      serializeErrorDetail(data?.message);
     quotaData = data?.data || null;
 
     // A4：401 的两种语义由拦截器打标记区分（见 utils/auth-expiry.ts）。
