@@ -205,18 +205,22 @@
 }
 
 /* 成功色渐变 */
+/* A-G1：原 #11998e→#38ef7d 尾色过浅，白字对比度 <4.5:1。
+   统一压深到深色端，保证与白色标题文字的对比度 ≥4.5:1。 */
 .unified-card-header.gradient-success {
-  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  background: linear-gradient(135deg, #0f766e 0%, #047857 100%);
 }
 
 /* 信息色渐变 */
+/* A-G1：原 #4facfe→#00f2fe 整段偏浅，白字几乎不可读，压深到深蓝。 */
 .unified-card-header.gradient-info {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
 }
 
 /* 警告色渐变 */
+/* A-G1：原 #fa709a→#fee140 尾段近白，压深保证白字可读。 */
 .unified-card-header.gradient-warning {
-  background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+  background: linear-gradient(135deg, #c2410c 0%, #b45309 100%);
 }
 
 /* 危险色渐变 */

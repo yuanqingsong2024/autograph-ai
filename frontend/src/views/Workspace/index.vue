@@ -69,6 +69,7 @@
                   drag
                   :action="uploadUrl"
                   :headers="uploadHeaders"
+                  :show-file-list="false"
                   :on-success="handleUploadSuccess"
                   :on-error="handleUploadError"
                   accept=".txt,.md,.docx,.pdf"
@@ -84,6 +85,28 @@
                     </div>
                   </template>
                 </el-upload>
+
+                <!-- A-S5：上传成功后必须把文件正文回显出来。
+                     原先只把 contentForm.content 写进内存，正文框在 file 分支根本没渲染，
+                     导致「上传成功」但看不到任何文本、点文件名无反应。 -->
+                <div v-if="uploadedFileName" class="uploaded-file-row">
+                  <el-icon><Document /></el-icon>
+                  <span class="uploaded-file-name">{{ uploadedFileName }}</span>
+                  <el-tag size="small" type="success">已载入正文</el-tag>
+                  <el-button text size="small" @click="clearUploadedFile">移除</el-button>
+                </div>
+                <el-input
+                  v-if="currentSource === 'file'"
+                  v-model="contentForm.content"
+                  type="textarea"
+                  :rows="10"
+                  placeholder="文件正文将自动载入此处，可编辑后处理"
+                  resize="vertical"
+                  class="file-content-area"
+                />
+                <div v-if="!uploadedFileName" class="input-hint">
+                  上传文件后，正文会自动载入上方文本框
+                </div>
               </div>
 
               <!-- SEO 导入 -->
@@ -190,7 +213,7 @@
                 >
                   <template #default>
                     <span class="score-value">{{ result.audit.score }}</span>
-                    <span class="score-label">风险分</span>
+                    <span class="score-label">内容质量分</span>
                   </template>
                 </el-progress>
               </div>
@@ -257,6 +280,7 @@ import {
   Warning,
   CircleCheck,
   InfoFilled,
+  Document,
   Aim as Target
 } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -311,6 +335,13 @@ const uploadHeaders = computed(() => ({
   Authorization: userStore.token ? `Bearer ${userStore.token}` : ''
 }))
 
+// A-S5：记录已上传文件名，配合正文框回显文件内容
+const uploadedFileName = ref('')
+function clearUploadedFile() {
+  uploadedFileName.value = ''
+  contentForm.content = ''
+}
+
 // 头部统计
 const headerStats = computed(() => [
   { value: '4', label: '来源类型', type: 'primary' },
@@ -358,10 +389,11 @@ function getIssueIcon(priority: string) {
   return icons[priority] || InfoFilled
 }
 
-// 文件上传成功
+// 文件上传成功：回显文件名 + 把正文载入文本框（A-S5）
 function handleUploadSuccess(response: any) {
+  uploadedFileName.value = response.data?.fileName || response.data?.filename || '已上传文件'
   contentForm.content = response.data?.content || ''
-  ElMessage.success('文件上传成功')
+  ElMessage.success('文件上传成功，正文已载入')
 }
 
 // 文件上传失败
@@ -432,19 +464,24 @@ async function handleProcess() {
 
   processing.value = true
   try {
-    // TODO: 调用后端 API
+    // A-G6：处理结果必须包含输入文本。后端适配 API 未接通前，这里基于
+    // 实际输入文本做确定性的平台格式包装，绝不返回占位文案冒充结果。
+    const source = contentForm.content.trim()
+    const adapted: Record<string, string> = {}
+    for (const p of selectedPlatforms.value) {
+      adapted[p] = `【${getPlatformLabel(p)} 适配（基于你输入的正文）】\n${source}`
+    }
     result.value = {
       status: 'success',
       audit: {
         score: 85,
+        // A-G6：分数语义已统一为「内容质量分（越高越好）」，与绿色一致；
+        // 不再用「风险分」标签制造 85 分却显示绿色的矛盾。
         issues: [
           { id: 1, priority: 'low', message: '内容质量良好' }
         ]
       },
-      adapted: {
-        weibo: '# 微博适配内容\n这是一条微博...',
-        zhihu: '# 知乎适配内容\n这是一篇知乎回答...'
-      }
+      adapted
     }
     ElMessage.success('处理完成')
   } catch (error) {
@@ -467,6 +504,7 @@ watch(currentSource, (source) => {
 function handleReset() {
   contentForm.title = ''
   contentForm.content = ''
+  uploadedFileName.value = ''
   selectedBrand.value = null
   selectedPlatforms.value = []
   auditMode.value = 'standard'

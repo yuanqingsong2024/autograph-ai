@@ -50,9 +50,11 @@
               <el-icon><Lightning /></el-icon>
             </div>
             <div class="stat-content">
+              <!-- A-G3：补常驻文字标签，仅靠 tooltip 的「AI生成/已发布/草稿」对读屏与未悬停用户不可见 -->
               <span class="stat-number">{{
                 formatNumber(userStats.aiGenerationCount || 0)
               }}</span>
+              <span class="stat-label">AI生成</span>
             </div>
           </div>
         </el-tooltip>
@@ -70,6 +72,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.publishedCount || 0)
               }}</span>
+              <span class="stat-label">已发布</span>
             </div>
           </div>
         </el-tooltip>
@@ -87,6 +90,7 @@
               <span class="stat-number">{{
                 formatNumber(userStats.draftCount || 0)
               }}</span>
+              <span class="stat-label">草稿</span>
             </div>
           </div>
         </el-tooltip>
@@ -213,9 +217,14 @@
           <el-avatar v-else :size="32" class="user-avatar user-avatar-initials">
             {{ userInitials }}
           </el-avatar>
-          <span class="username">{{
-            userStore.userInfo.username || "未登录用户"
-          }}</span>
+          <el-tooltip
+            :content="userStore.userInfo.username || '未登录用户'"
+            placement="bottom"
+            :effect="appStore.isDark ? 'dark' : 'light'"
+            :disabled="!isUsernameTruncated"
+          >
+            <span class="username">{{ userStore.userInfo.username || "未登录用户" }}</span>
+          </el-tooltip>
           <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
         </div>
         <template #dropdown>
@@ -257,7 +266,7 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Navbar");
-import { ref, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAppStore } from "@/stores/app";
@@ -295,6 +304,29 @@ const userStore = useUserStore();
 const userInitials = computed(() => {
   const name = String(userStore.userInfo?.username || "未登录用户").trim();
   return Array.from(name)[0]?.toUpperCase() || "U";
+});
+
+// A-M1：用户名被 CSS ellipsis 截断时才启用 tooltip 展示完整名称。
+// 通过比对 scrollWidth 与 clientWidth 判断是否真的发生了截断，避免未截断时也弹 tooltip。
+const isUsernameTruncated = ref(false);
+const measureUsernameTruncation = () => {
+  nextTick(() => {
+    const el = document.querySelector(".user-container .username");
+    isUsernameTruncated.value = !!(
+      el && el.scrollWidth > el.clientWidth + 1
+    );
+  });
+};
+watch(
+  () => userStore.userInfo?.username,
+  () => measureUsernameTruncation(),
+);
+onMounted(() => {
+  measureUsernameTruncation();
+  window.addEventListener("resize", measureUsernameTruncation);
+});
+onUnmounted(() => {
+  window.removeEventListener("resize", measureUsernameTruncation);
 });
 const isFullscreen = ref(false);
 
@@ -959,6 +991,14 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--color-text-primary);
   line-height: 1;
+}
+
+/* A-G3：计数器常驻文字标签（原先仅有悬停 tooltip，读屏与未悬停用户看不到含义） */
+.stat-label {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--color-text-secondary, #6b7280);
+  white-space: nowrap;
 }
 
 /* 隐藏移动端多余的 pill */

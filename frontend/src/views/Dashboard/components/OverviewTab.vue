@@ -125,19 +125,22 @@ const handlePeriodChange = (period) => {
   margin: 0;
 }
 
-/* 交错入场动画 */
+/* 交错入场动画
+   A-G1：原 0.6s + 0.1s×index 延迟会让整页文字在 ~1s 内"发白淡入"，
+   拉长首屏可读时间。这里压缩到 0.25s + 0.04s×index，最大延迟约 0.16s，
+   既保留层级感又让淡入可忽略。 */
 .stagger-enter {
   opacity: 0;
-  transform: translateY(20px);
-  animation: slideInFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform: translateY(12px);
+  animation: slideInFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   /* 根据索引计算延迟 */
-  animation-delay: calc(var(--stagger-index) * 0.1s);
+  animation-delay: calc(var(--stagger-index) * 0.04s);
 }
 
 @keyframes slideInFade {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;

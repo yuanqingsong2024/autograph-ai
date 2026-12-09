@@ -89,7 +89,11 @@
     <!-- API调用统计 -->
     <div class="api-stats-section">
       <h4>API调用统计</h4>
-      <div class="api-stats-list">
+      <!-- A-G2：无调用数据时给中文空状态文案，原先直接渲染空列表 = 标题下空白卡片 -->
+      <div v-if="!apiStats || apiStats.length === 0" class="api-stats-empty">
+        暂无调用数据
+      </div>
+      <div v-else class="api-stats-list">
         <div
           v-for="service in apiStats"
           :key="service.name"
@@ -646,6 +650,14 @@ onMounted(() => {
     margin: 0;
     font-size: 14px;
   }
+}
+
+/* A-G2：API 调用统计无数据时的中文空状态文案样式 */
+.api-stats-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary, #6b7280);
 }
 
 .api-stats-list {

@@ -93,7 +93,7 @@
             @contextmenu="handleContentContextMenu"
           />
 
-          <!-- 空状态 -->
+          <!-- 空状态（A-G8：唯一一套空状态，网格/表格内不再各自渲染，避免插画重复两次） -->
           <div v-if="!loading && items.length === 0" class="empty-state">
             <el-empty description="暂无内容">
               <el-button type="primary" class="ripple-container" @click="goToCreationCenter">

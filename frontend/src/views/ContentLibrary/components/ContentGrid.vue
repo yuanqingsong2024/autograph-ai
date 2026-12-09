@@ -10,11 +10,8 @@
       show-footer
     />
 
-    <div v-else-if="items.length === 0" class="empty-state">
-      <el-empty description="暂无内容" />
-    </div>
-
-    <div v-else class="grid-container">
+    <!-- 空状态：由父级 index.vue 统一渲染，网格内不再重复一份，避免「暂无内容」插画出现两次 -->
+    <div v-else-if="items.length > 0" class="grid-container">
       <ContentCard
         v-for="(item, index) in items"
         :key="item.id"
