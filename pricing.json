@@ -351,7 +351,7 @@
         "eeat_analyze": 2,
         "agent_chat": 10,
         "core_eeat_audit": 2,
-        "ai_visibility_sample": null
+        "ai_visibility_sample": 3
       },
       "pro": {
         "geo_score": -1,
