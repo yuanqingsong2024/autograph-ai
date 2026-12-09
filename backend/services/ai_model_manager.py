@@ -229,6 +229,16 @@ class AIModelManager:
                     self.default_model = list(self.adapters.keys())[0]
                     logger.info(f"默认模型已更改为: {self.default_model}")
     
+    def has_available_model(self) -> bool:
+        """是否有可用 AI 模型（供路由做 503 预检）。
+
+        与 ContentGenerator.has_available_model 同语义：适配器字典非空即认为
+        有可用模型。路由（如 geo.py GEO AI 优化）用它判定「未配置 AI 模型」，
+        若缺失该方法会在调用点抛 AttributeError，被路由的 except 吞掉 →
+        503 守卫永不触发，退化成下游莫名其妙的失败。
+        """
+        return bool(self.adapters)
+
     def get_adapter(self, model: Optional[str] = None) -> AIModelAdapter:
         """
         获取适配器
