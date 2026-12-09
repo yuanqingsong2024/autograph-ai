@@ -10,6 +10,11 @@ import re
 from typing import Any, Dict, List, Optional
 
 from .geo_config import ContentTypeConfig
+from autograph_content_sdk.analyzers.chinese_text_stats import (
+    readability_metrics,
+    extract_entities_mixed,
+    count_words_cn,
+)
 
 __all__ = ["GEOAnalyzer"]
 
@@ -144,6 +149,15 @@ class GEOAnalyzer:
             "content_type": final_content_type or "article",
             "content_type_name": content_type_name,
             "weights": weights,
+            # 权重算式随响应返回，前端可直接展示（验收：总分 = 页面列出的权重算式）
+            "formula": (
+                "total_score = entity_score * {entity}"
+                " + citation_score * {citation}"
+                " + structure_score * {structure}"
+                " + readability_score * {readability}"
+            ).format(**weights),
+            # 口径标注：本分为 GEO 口径（区别于 SEO 口径），避免同页多分无解释
+            "scoring_scope": "GEO",
             "entity_score": entity_analysis,
             "citation_score": citation_analysis,
             "structure_score": structure_analysis,
@@ -154,10 +168,11 @@ class GEOAnalyzer:
         }
 
     def _analyze_entities(self, content: str) -> Dict[str, Any]:
-        """分析实体识别得分"""
-        entities = self.entity_analyzer.extract_entities(content)
+        """分析实体识别得分（中英混排，见 chinese_text_stats.extract_entities_mixed）"""
+        # 用中英混排实体识别，替代旧的纯中文规则（修复英文品牌/AI平台/年份全漏=0）
+        entities = extract_entities_mixed(content)
 
-        # 按类型统计
+        # 按类型统计（brand/date/product/technology/person/location/organization/event）
         entity_types = {
             "person": 0,
             "location": 0,
@@ -165,6 +180,8 @@ class GEOAnalyzer:
             "event": 0,
             "product": 0,
             "technology": 0,
+            "brand": 0,
+            "date": 0,
         }
         for entity in entities:
             entity_type = entity.get("type", "other")
@@ -184,8 +201,8 @@ class GEOAnalyzer:
             issues.append(f"实体数量偏少（{total_entities}个），建议增加")
             score = 50
         else:
-            # 实体密度评分
-            word_count = len(content.split())
+            # 实体密度评分（字符口径词数，修复中文按空格分词=1词导致密度失真）
+            word_count = count_words_cn(content)["total_words"]
             entity_density = total_entities / word_count * 1000 if word_count > 0 else 0
 
             if entity_density >= 30:
@@ -357,15 +374,15 @@ class GEOAnalyzer:
         }
 
     def _analyze_readability(self, content: str, content_type: Optional[str] = None) -> Dict[str, Any]:
-        """分析可读性"""
-        words = content.split()
-        sentences = [s.strip() for s in re.split(r"[。！？.!?\n]", content) if s.strip()]
+        """分析可读性（中英混排字符口径，见 chinese_text_stats）"""
+        metrics = readability_metrics(content)
+        word_count = metrics["word_count"]
+        sentences = metrics["sentence_count"]
 
-        if not words:
+        if word_count == 0:
             return {"score": 0, "level": "unknown", "issues": ["内容为空"]}
 
-        avg_sentence_len = len(words) / len(sentences) if sentences else 0
-        word_count = len(words)
+        avg_sentence_len = metrics["char_count"] / sentences if sentences else 0.0
 
         score = 100
         issues: List[str] = []
@@ -386,24 +403,24 @@ class GEOAnalyzer:
             issues.append(f"存在 {long_paragraphs} 个过长段落，建议拆分")
             score -= 15
 
-        # 平均句子长度（不同内容类型要求不同）
-        max_sentence_len = 30
+        # 平均句子长度（字符口径：字符数 / 句数）
+        max_sentence_len = 50
         if content_type == "post":
-            max_sentence_len = 20  # 短文需要更短的句子
+            max_sentence_len = 35  # 短文需要更短的句子
         elif content_type == "script":
-            max_sentence_len = 25  # 脚本需要适中的句子长度
+            max_sentence_len = 45
 
         if avg_sentence_len > max_sentence_len:
-            issues.append(f"句子过长（平均{avg_sentence_len:.1f}词），建议缩短")
+            issues.append(f"句子过长（平均{avg_sentence_len:.1f}字符/句），建议缩短")
             score -= 20
-        elif avg_sentence_len > max_sentence_len - 5:
-            issues.append(f"句子偏长（平均{avg_sentence_len:.1f}词），建议适当缩短")
+        elif avg_sentence_len > max_sentence_len - 10:
+            issues.append(f"句子偏长（平均{avg_sentence_len:.1f}字符/句），建议适当缩短")
             score -= 10
 
         # 内容长度（根据内容类型调整）
         type_name = "该" if not content_type else ContentTypeConfig.get_config(content_type)["name"]
         if word_count < min_words:
-            issues.append(f"内容过短（{word_count}词），{type_name}类型建议至少{min_words}词")
+            issues.append(f"内容过短（{word_count}字），{type_name}类型建议至少{min_words}字")
             score -= 15
 
         # 术语解释检测
@@ -425,8 +442,10 @@ class GEOAnalyzer:
             "score": max(0, score),
             "level": level,
             "word_count": word_count,
-            "sentence_count": len(sentences),
+            "char_count": metrics["char_count"],
+            "sentence_count": sentences,
             "avg_sentence_length": round(avg_sentence_len, 1),
+            "avg_word_length": metrics["avg_word_length"],
             "term_explanations": term_explanations,
             "issues": issues,
         }
@@ -446,8 +465,8 @@ class GEOAnalyzer:
                 ...
             }
         """
-        # 基础分析
-        word_count = len(content.split())
+        # 基础分析（字符口径词数）
+        word_count = count_words_cn(content)["total_words"]
         has_faq = bool(re.search(r"(?:Q[：:]|问题[：:])", content))
         has_data = bool(re.search(r"\d+%|\d+万|\d+亿", content))
         has_definitions = bool(re.search(r"是指|定义为|即", content))

@@ -228,11 +228,14 @@ async def analyze_geo_score(
         )
 
         # 构建响应
+        # C-S7「影响 500%/1000%/300% 超 100%」根因：impact 语义是「预估提升分数」(0-10)，
+        # 前端误当百分比渲染。后端显式标注单位，前端应按「+N 分」展示，⛔ 不得当百分比。
         suggestions_list = [
             {
                 "category": s.category,
                 "priority": s.priority,
                 "impact": s.impact,
+                "impact_unit": "score_points",
                 "title": s.title,
                 "description": s.description,
                 "example": s.example
@@ -246,6 +249,8 @@ async def analyze_geo_score(
             "grade": result.grade,
             "breakdown": result.breakdown,
             "suggestions": suggestions_list,
+            "impact_unit": "score_points",
+            "impact_note": "impact 为预估提升分数（0-10 分），非百分比；展示请用「+{impact} 分」",
             "quotable_sentences": result.quotable_sentences,
             "analyzed_at": result.analyzed_at,
             "word_count": result.word_count
@@ -340,6 +345,7 @@ async def analyze_text_geo_score(
                 "category": s.category,
                 "priority": s.priority,
                 "impact": s.impact,
+                "impact_unit": "score_points",
                 "title": s.title,
                 "description": s.description,
                 "example": s.example
@@ -353,6 +359,8 @@ async def analyze_text_geo_score(
             "grade": result.grade,
             "breakdown": result.breakdown,
             "suggestions": suggestions_list,
+            "impact_unit": "score_points",
+            "impact_note": "impact 为预估提升分数（0-10 分），非百分比；展示请用「+{impact} 分」",
             "quotable_sentences": result.quotable_sentences,
             "analyzed_at": result.analyzed_at,
             "word_count": result.word_count
