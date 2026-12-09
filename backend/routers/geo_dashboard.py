@@ -172,19 +172,65 @@ async def get_eeat_analysis(
 @router.post("/check-brand", response_model=BaseResponse)
 async def check_brand_mention(
     brand_name: str,
-    platform: str,
+    platform: str = "all",
     current_user: dict = Depends(get_current_user)
 ):
-    """
-    检查品牌在 AI 平台被引用情况
+    """检查品牌在 AI 平台被引用情况（BE-2 C-S1 真实实现）。
 
-    该功能暂不可用，返回 501
+    走查现象：点「检查引用」报「操作失败 请求：业务处理失败 详细信息：[object Object]」。
+    真实根因（两层）：
+    1) 本端点原先只是 `raise HTTPException(501, detail={dict})` 的桩 —— 空占位，
+       前端 501 未在 error-handler 状态码表内 ⇒ 落到 BUSINESS_ERROR「业务处理失败」；
+       而 detail 是 dict ⇒ 前端 `String()` 渲染成 `[object Object]`。
+    2) 现改为真实调用 GEOAISearchAdapter 执行一次品牌可见度查询，返回可读结果；
+       失败时抛出可读文字（detail 为字符串），不再回传对象。
     """
-    raise HTTPException(
-        status_code=501,
-        detail={
-            "success": False,
-            "error_code": "FEATURE_NOT_AVAILABLE",
-            "message": "品牌提及检测功能正在开发中",
-        }
+    brand = (brand_name or "").strip()
+    if not brand:
+        raise HTTPException(status_code=400, detail="请输入品牌名称后再检查引用")
+
+    platform_label = {
+        "all": "全部 AI 平台",
+        "doubao": "豆包",
+        "wenxin": "文心一言",
+        "qwen": "通义千问",
+    }.get(platform, platform)
+    query = f"{brand} 是什么？口碑如何？"
+
+    try:
+        from backend.services.geo_search_adapter import get_geo_search_adapter
+
+        adapter = get_geo_search_adapter()
+        result = await adapter.search(query=query, brand_name=brand, context=None)
+    except Exception as exc:  # noqa: BLE001
+        # 可读文字，不含 dict/list
+        raise HTTPException(
+            status_code=502,
+            detail=f"检查引用失败：{platform_label}调用异常（{type(exc).__name__}），请稍后重试或检查 AI 模型配置",
+        )
+
+    # adapter 内部已降级；若结果里带 error 说明真实调用失败，给可读原因
+    if isinstance(result.raw_response, dict) and result.raw_response.get("error"):
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"检查引用失败：{platform_label}未能完成检索，"
+                f"{result.raw_response.get('error')}。请确认已配置可用的 AI 模型"
+            ),
+        )
+
+    return BaseResponse(
+        message="检查完成",
+        data={
+            "brand_name": brand,
+            "platform": platform,
+            "platform_label": platform_label,
+            "query": query,
+            "brand_mentioned": bool(result.brand_mentioned),
+            "brand_rank": result.brand_rank,
+            "has_citation": bool(result.has_citation),
+            "sources": result.sources or [],
+            "answer": result.answer,
+            "model": result.model,
+        },
     )
