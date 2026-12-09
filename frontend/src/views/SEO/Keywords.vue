@@ -301,6 +301,10 @@
                     生成
                   </el-button>
                   <span class="ai-tip">AI 推测·未验证</span>
+                  <!-- F10: 后端返回的推测免责声明 -->
+                  <span v-if="fanoutDisclaimer" class="ai-disclaimer" data-testid="fanout-disclaimer">
+                    {{ fanoutDisclaimer }}
+                  </span>
                 </div>
 
                 <!-- F10: 按簇显示问题 -->
@@ -611,6 +615,8 @@ const questionStats = ref({
 const collapsedClusters = ref<Set<string>>(new Set())
 const showAiInference = ref(false)
 const aiInferring = ref(false)
+// F10: 后端返回的推测免责声明（用作列表区提示文案）
+const fanoutDisclaimer = ref('')
 
 async function discoverQuestions() {
   if (!questionSeed.value.trim()) return
@@ -685,35 +691,57 @@ function selectCluster(clusterId: string) {
   }
 }
 
-// F10: AI 推测追问
+// F10: AI 推测追问 —— 调用后端 POST /api/v1/keywords/questions/fanout。
+// 契约：成功返回 {success, data:{items:[{cluster,text,source,verified}], disclaimer}}；
+// 失败（503 未配模型 / 502 模型输出无效）必须明确报错且不写入任何兜底示例问题。
 async function inferQuestions() {
   if (!questionClusters.value.length) return
   aiInferring.value = true
   try {
-    // TODO(product): 调用 fanout API
-    // 临时：添加示例问题
-    const newQuestions = [
-      { cluster: 'howto', text: 'GEO 优化第一步做什么？', source: 'ai_inferred' },
-      { cluster: 'definition', text: '生成式引擎优化的核心是什么？', source: 'ai_inferred' }
-    ]
+    // 簇 ID 列表：取当前已加载簇（与后端 FANOUT_CLUSTER_LABELS 同一套），不自造。
+    const clusterIds = questionClusters.value.map(c => c.cluster)
+    // 已有问题文本数组（去重用）：展平所有簇已有问题，传 text 而非 id。
+    const existingQuestions = questionClusters.value.flatMap(c => c.questions.map(q => q.text))
 
-    for (const nq of newQuestions) {
-      const cluster = questionClusters.value.find(c => c.cluster === nq.cluster)
-      if (cluster) {
-        const id = `q-ai-${cluster.questions.length}`
-        cluster.questions.push({
-          id,
-          text: nq.text,
-          source: nq.source
-        })
-      }
+    const res = await seoKeywords.fanoutQuestions({
+      seed_keyword: questionSeed.value,
+      clusters: clusterIds,
+      existing_questions: existingQuestions
+    })
+
+    const data = res?.data
+    const items: any[] = data?.items || []
+    // disclaimer 作为提示文案展示（「由模型推测生成，未经搜索数据验证」）
+    if (data?.disclaimer) fanoutDisclaimer.value = data.disclaimer
+
+    // 逐条写入对应簇；source/text 均取后端返回，不编造文案。
+    let added = 0
+    for (const item of items) {
+      const cluster = questionClusters.value.find(c => c.cluster === item.cluster)
+      if (!cluster) continue
+      cluster.questions.push({
+        id: `q-ai-${cluster.cluster}-${cluster.questions.length}`,
+        text: item.text,
+        source: item.source || 'ai_inferred'
+      })
+      added++
     }
 
-    questionStats.value.ai_inferred_count = newQuestions.length
+    // 统计：AI 推测数 = 各簇 source 为 ai_inferred 的总数（真实统计，非写死）
+    questionStats.value.ai_inferred_count = questionClusters.value.reduce(
+      (acc, c) => acc + c.questions.filter(q => q.source === 'ai_inferred').length,
+      0
+    )
     showAiInference.value = true
-    ElMessage.success('AI 推测完成（标注为未验证）')
+    ElMessage.success(`AI 推测完成，新增 ${added} 个问题（标注为未验证）`)
   } catch (error: any) {
-    ElMessage.error('AI 推测失败')
+    // 后端原因读取（service 走 client.ts 拦截器 reject axios error）：
+    // - FastAPI 原生 HTTPException 响应体：{ detail: "..." }
+    // - 本项目全局异常处理器（main.py http_exception_handler）包装后：{ status:"error", error_code, message, timestamp }
+    //   此时 detail 缺失，业务文案在 message。两者都读，兼容两种契约。
+    // 失败绝不静默：明确提示用户，且不写入任何示例/兜底问题。
+    const detail = error?.response?.data?.detail || error?.response?.data?.message
+    ElMessage.error(detail || error?.message || 'AI 推测失败')
   } finally {
     aiInferring.value = false
   }
@@ -747,11 +775,17 @@ async function saveBrief() {
   }
   savingBrief.value = true
   try {
-    const selected = questionList.value.filter((q: any) => selectedQuestions.value.includes(q.id))
+    // 簇模式（questionClusters）+ 旧结构（questionList）都要能取到已选问题；
+    // source 如实保留（ai_inferred / keyword_expand / manual），不得一律写成 keyword_expand。
+    const allQuestions = [
+      ...questionClusters.value.flatMap(c => c.questions),
+      ...questionList.value
+    ]
+    const selected = allQuestions.filter((q: any) => selectedQuestions.value.includes(q.id))
     const questions = selected.map((q: any, i: number) => ({
       id: `q-${i}`,
       text: q.text,
-      source: 'keyword_expand' as const,
+      source: (q.source || 'keyword_expand') as 'ai_inferred' | 'keyword_expand' | 'manual' | 'question_set',
       notes: '',
       order: i
     }))
@@ -795,7 +829,11 @@ function addManualQuestion() {
 // 复制 Markdown 到剪贴板
 function copyMarkdown() {
   if (!selectedQuestions.value.length) return
-  const selected = questionList.value.filter((q: any) => selectedQuestions.value.includes(q.id))
+  const allQuestions = [
+    ...questionClusters.value.flatMap(c => c.questions),
+    ...questionList.value
+  ]
+  const selected = allQuestions.filter((q: any) => selectedQuestions.value.includes(q.id))
   const brief = `# GEO 内容 Brief
 
 ## 目标关键词
@@ -1326,6 +1364,11 @@ onMounted(() => {
   font-size: 12px;
   color: var(--el-color-warning);
   margin-left: auto;
+}
+
+.ai-disclaimer {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .question-item {
