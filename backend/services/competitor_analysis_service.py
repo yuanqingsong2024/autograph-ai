@@ -22,6 +22,14 @@ try:
 except ImportError:
     pass
 
+# 全站唯一中文统计口径（BE-4）：字数/字符数一律走共享工具，⛔ 禁止 len(content.split())
+try:
+    from autograph_content_sdk.analyzers.chinese_text_stats import count_words_cn
+except Exception:  # pragma: no cover - SDK 不可用时退化为空实现，避免导入期崩溃
+    def count_words_cn(content: str) -> Dict[str, int]:
+        return {"chinese_chars": 0, "english_words": 0, "digit_words": 0,
+                "total_words": 0, "char_count": 0, "sentence_count": 0}
+
 logger = logging.getLogger(__name__)
 
 
@@ -243,14 +251,16 @@ class CompetitorAnalysisService:
                     result["seo_score"] = self._calculate_basic_seo_score(content, url)
                     result["geo_score"] = self._calculate_basic_geo_score(content)
 
-                    # 提取关键因素
+                    # 提取关键因素（word_count 走全站共享中文统计口径：先剥 HTML 标签再统计）
+                    visible_text = re.sub(r"<[^>]+>", " ", content)
+                    visible_text = re.sub(r"\s+", " ", visible_text)
                     result["factors"] = {
                         "has_title": "<title" in content.lower(),
                         "has_meta_description": 'name="description"' in content.lower(),
                         "has_viewport": 'name="viewport"' in content.lower(),
                         "has_schema": "application/ld+json" in content,
                         "has_og_tags": 'property="og:' in content,
-                        "word_count": len(content.split()),
+                        "word_count": count_words_cn(visible_text)["total_words"],
                     }
 
         except Exception as e:
