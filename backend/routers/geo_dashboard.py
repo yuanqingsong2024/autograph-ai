@@ -94,39 +94,28 @@ async def get_geo_platforms(
     """
     获取支持的 AI 搜索平台列表
 
-    仅返回平台清单，不含写死的检测时间
+    仅返回平台清单，不含写死的检测时间。
+    平台清单与 /api/v1/geo/platforms（全枚举 15 个）同源：
+    本接口是前端 Monitor.vue 用的轻量视图，只取 id/name/provider/status 四字段；
+    status 取值：essential→active、recommended→active、extended→coming_soon。
+    这样避免下拉只有 3 个国内平台而全枚举有 15 个的不一致。
     """
-    return BaseResponse(
-        message="获取成功",
-        data={
-            "platforms": [
-                {
-                    "id": "doubao",
-                    "name": "豆包",
-                    "provider": "字节跳动",
-                    "status": "active",
-                },
-                {
-                    "id": "wenxinyiyan",
-                    "name": "文心一言",
-                    "provider": "百度",
-                    "status": "active",
-                },
-                {
-                    "id": "tongyi",
-                    "name": "通义千问",
-                    "provider": "阿里云",
-                    "status": "active",
-                },
-                {
-                    "id": "kimi",
-                    "name": "Kimi",
-                    "provider": "月之暗面",
-                    "status": "coming_soon",
-                },
-            ]
+    from backend.routers.geo import list_platforms as _geo_all_platforms
+
+    all_platforms_resp = await _geo_all_platforms(current_user)
+    all_platforms = all_platforms_resp.data.get("platforms", [])
+    tier_to_status = {"essential": "active", "recommended": "active", "extended": "coming_soon"}
+    platforms = [
+        {
+            "id": p["id"],
+            "name": p["name"],
+            "provider": p["provider"],
+            "status": tier_to_status.get(p.get("tier"), "coming_soon"),
+            "region": p.get("region"),
         }
-    )
+        for p in all_platforms
+    ]
+    return BaseResponse(message="获取成功", data={"platforms": platforms})
 
 
 @router.get("/eeat-analysis", response_model=BaseResponse)

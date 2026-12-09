@@ -67,6 +67,8 @@ from backend.core.minio_client import minio_client
 from models.schemas import BaseResponse
 from middleware.auth_middleware import get_current_user
 
+from backend.services.storage.size_utils import format_size  # noqa: F401  (复用统一实现)
+
 router = APIRouter(prefix="/file", tags=["文件存储"])
 
 @router.post("/upload", response_model=BaseResponse)

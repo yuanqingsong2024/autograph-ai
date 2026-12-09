@@ -37,6 +37,7 @@ from backend.models.geo_trusted_models import (
     GEOSamplingResult,
     GEOSamplingRun,
 )
+from backend.schemas.geo_ai_visibility import ai_visibility_engine_label
 
 logger = logging.getLogger(__name__)
 
@@ -634,18 +635,37 @@ class GeoAIVisibilityService:
         failed = sum(1 for o in observations if o.status == "failed")
         pending = sum(1 for o in observations if o.status == "pending")
         trigger = {"baseline": "baseline", "retest": "scheduled"}.get(run.purpose, "manual")
+        # 推断本次运行使用的引擎：观测行真实值 > 追踪器配置 > 兜底 own_model_api。
+        # 为什么：头部/正文都要展示引擎可读名，且不暴露技术字段码。
+        engine = next((o.engine for o in observations if o.engine), None)
+        if engine is None:
+            engine = self._tracker_engine(user_id, run.id)
         return {
             "id": run.id,
             "status": run.status,
             "trigger": trigger,
             "provider": run.provider,
             "model": run.model,
+            "engine": engine,
+            "engine_label": ai_visibility_engine_label(engine),
             "expected": expected,
             "completed": completed,
             "failed": failed,
             "pending": pending,
             "created_at": run.created_at,
         }
+
+    def _tracker_engine(self, user_id: int, run_id: int) -> str:
+        """回退路径：从该 run 的观测行找归属 tracker，取其配置的首个引擎。"""
+        tracker_id = self.db.query(GEOAIObservation.tracker_id).filter(
+            GEOAIObservation.user_id == user_id,
+            GEOAIObservation.run_id == run_id,
+        ).scalar()
+        if tracker_id is None:
+            return AI_VISIBILITY_ENGINE_OWN_MODEL_API
+        tracker = self.repository.get_tracker(user_id, tracker_id)
+        engines = (tracker.engines or {}).get("engines", []) if tracker and isinstance(tracker.engines, dict) else []
+        return engines[0] if engines else AI_VISIBILITY_ENGINE_OWN_MODEL_API
 
     def list_results(
         self,
