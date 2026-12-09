@@ -657,9 +657,15 @@ router.beforeEach(async (to, from, next) => {
   next();
 });
 
+import { closeAllErrorNotifications } from "@/utils/error-handler";
+
 router.afterEach(() => {
   // 结束进度条
   NProgress.done();
+  // A-S4：切换页面时清除仍在的全局错误提示，杜绝「跨页残留 + 文案漂移」。
+  // 错误文案绑定的是发起该请求时的操作上下文（如创作中心的采样/审计），
+  // 残留到别的页面就成了与当前页无关的突兀报错 ⇒ 统一在路由切换后关闭。
+  closeAllErrorNotifications();
 });
 
 export default router;

@@ -452,6 +452,51 @@ function getErrorTypeByCode(code: string): string | null {
  * @param {boolean} options.showActions - 是否显示操作建议
  * @param {Function} options.onRetry - 重试回调函数
  */
+/**
+ * A-S4：全局错误提示句柄追踪 + 切页清除。
+ *
+ * 缺陷三连：
+ *  1) 不自动收敛 → 通知/消息带 showClose 但部分场景 duration 长，用户切页后仍在；
+ *  2) 跨页残留 → 切到仪表盘，右上角还挂着创作中心发起的采样/审计错误；
+ *  3) 文案漂移 → 错误文案是「发起该请求的操作」上下文，残留到别的页面就成了
+ *     「与当前页面无关」的突兀报错（走查看到的「审计任务已失败」正是采样/审计通道残留）。
+ *
+ * 解法：showError 创建提示时把句柄推入 pendingGlobalNotices；
+ * 路由切换（router.afterEach）调用 closeAllErrorNotifications() 统一关闭仍在的提示。
+ * 同时保留各自 duration 的自动消失（时限未变的场景不破坏原有自动收敛）。
+ */
+type GlobalNoticeHandle = { close?: () => void } | null | undefined;
+
+const pendingGlobalNotices: GlobalNoticeHandle[] = [];
+
+/** 记录一个全局提示句柄（内部：自动清理已关闭的引用，避免数组无限增长） */
+function trackGlobalNotice(handle: GlobalNoticeHandle): void {
+  if (!handle) return;
+  pendingGlobalNotices.push(handle);
+  if (pendingGlobalNotices.length > 20) {
+    // 只保留最近 20 条，足够覆盖一屏内的提示，防极端情况下数组膨胀
+    pendingGlobalNotices.splice(0, pendingGlobalNotices.length - 20);
+  }
+}
+
+/**
+ * 关闭当前所有仍在的全局错误提示。供路由切换 / 页面卸载时调用。
+ * @returns 本次实际调用 close 的提示数量（测试断言用）
+ */
+export function closeAllErrorNotifications(): number {
+  let closed = 0;
+  while (pendingGlobalNotices.length > 0) {
+    const handle = pendingGlobalNotices.pop();
+    try {
+      handle?.close?.();
+      closed += 1;
+    } catch (e) {
+      // 已被用户手动关闭或组件已卸载时 close 可能抛错，忽略即可（目标是不残留）
+    }
+  }
+  return closed;
+}
+
 export function showFriendlyError(
   error: unknown,
   options: FriendlyErrorOptions = {},
@@ -598,7 +643,11 @@ export function showFriendlyError(
       .filter(Boolean)
       .join("");
 
-    (ElNotification as unknown as (opts: ElNotificationOptions) => void)({
+    const notificationHandle = (
+      ElNotification as unknown as (
+        opts: ElNotificationOptions
+      ) => { close: () => void }
+    )({
       title: errorConfig.title,
       dangerouslyUseHTMLString: true,
       message: `
@@ -618,18 +667,26 @@ export function showFriendlyError(
       position: "top-right",
     });
 
+    // A-S4：记录全局通知句柄，供「切换页面时统一清除」使用（closeAllErrorNotifications）。
+    // 根因：top-right 的 ElNotification 若带操作建议且用户不及时关，切换路由后仍挂在右上角，
+    // 且其文案是发起该请求时的上下文 ⇒ 进入仪表盘后看到的是「采样/审计」的旧错误（跨页残留 + 文案漂移）。
+    trackGlobalNotice(notificationHandle);
     // 如果有重试回调，设置全局重试函数
     if (onRetry) {
       window.retryLastOperation = onRetry;
     }
   } else {
     // 简单的消息提示
-    (ElMessage as unknown as (opts: ElMessageOptions) => void)({
+    const messageHandle = (
+      ElMessage as unknown as (opts: ElMessageOptions) => { close: () => void }
+    )({
       message: fullMessage,
       type: errorConfig.type,
       duration: errorConfig.duration,
       showClose: true,
     });
+    // A-S4：ElMessage 一般有时限会自消，但为杜绝个别 duration=0 的长驻消息跨页残留，同样追踪。
+    trackGlobalNotice(messageHandle);
   }
 
   // 记录错误日志

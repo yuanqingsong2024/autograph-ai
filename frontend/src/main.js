@@ -51,10 +51,14 @@ app.use(router);
 app.use(ElLoading);
 // 等价于原 `app.use(ElementPlus, { size, zIndex, message })` 里的全局配置部分
 // （Element Plus 官方 makeInstaller 内部就是调用 provideGlobalConfig(options, app, true)）
+// A-S3 / A-G5：el-select / el-table 空态默认渲染英文 "No data" ⇒ 全局注入中文 locale，
+// 让「暂无数据」成为所有组件空态的统一文案（单一来源，逐页 no-data-text 不再散写）。
+import zhCn from "element-plus/es/locale/lang/zh-cn";
 provideGlobalConfig(
   {
     size: "default",
     zIndex: 3000,
+    locale: zhCn,
     message: {
       offset: 60,
     },
