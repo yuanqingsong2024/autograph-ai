@@ -103,16 +103,43 @@
             </span>
           </el-option>
         </el-select>
-        <el-button
-          type="primary"
-          size="default"
-          :loading="isGenerating"
-          :disabled="!canGenerate"
-          @click="handleGenerate"
-        >
-          <el-icon v-if="!isGenerating"><MagicStick /></el-icon>
-          {{ isGenerating ? "生成中..." : "开始生成" }}
-        </el-button>
+        <div class="generate-action">
+          <el-button
+            type="primary"
+            size="default"
+            :loading="isGenerating"
+            :disabled="!canGenerate"
+            @click="handleGenerate"
+          >
+            <el-icon v-if="!isGenerating"><MagicStick /></el-icon>
+            {{ isGenerating ? "生成中..." : "开始生成" }}
+          </el-button>
+          <!-- A-S3：置灰时在按钮「旁」写明缺失条件 + 给引导入口，不再让按钮永久哑置灰 -->
+          <div v-if="!canGenerate" class="generate-blocked-reason" data-testid="generate-blocked-reason">
+            <el-icon><Warning /></el-icon>
+            <span>{{ generateBlockedText }}</span>
+            <el-button
+              v-if="!form.dataSource.length"
+              link
+              type="primary"
+              size="small"
+              class="generate-blocked-guide"
+              @click="goToCollectionStep"
+            >
+              先去采集
+            </el-button>
+            <el-button
+              v-if="!hasDefaultModel"
+              link
+              type="primary"
+              size="small"
+              class="generate-blocked-guide"
+              @click="goToModelSettings"
+            >
+              先配置模型
+            </el-button>
+          </div>
+        </div>
       </div>
       <div v-if="sourceTopic" class="source-topic">
         <span>来源热点：{{ sourceTopic.title || sourceTopic.name || "未命名热点" }}</span>
@@ -305,6 +332,7 @@ import {
   QuestionFilled,
   FullScreen,
   Right,
+  Warning,
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import api from "@/api";
@@ -314,13 +342,19 @@ import { applyStaggerAnimation } from "@/composables/useStaggerAnimation";
 import AIGenerationHistoryList from "./AIGenerationHistoryList.vue";
 import MarketingGenerationPanel from "./MarketingGenerationPanel.vue";
 import { useHistoryList } from "../composables/useHistoryList";
+import { useConfigIntegration } from "../composables/useConfigIntegration";
 
 // F3: 发布前检查清单（懒加载）
 const PostGenerateChecklist = defineAsyncComponent(() =>
   import("@/components/PostGenerateChecklist.vue")
 );
 
-const emit = defineEmits(["generation-complete", "send-to-publishing"]);
+const emit = defineEmits([
+  "generation-complete",
+  "send-to-publishing",
+  // A-S3：置灰原因旁的「先去采集」引导跳步（index.vue 拥有 activeStep）
+  "switch-step",
+]);
 const router = useRouter();
 const workflowStore = useWorkflowStore();
 
@@ -392,6 +426,34 @@ const showNextStepGuide = ref(false);
 const canGenerate = computed(() => {
   return form.value.dataSource.length > 0 && form.value.contentType;
 });
+
+// ==================== A-S3：置灰原因 + 引导入口 ====================
+// 与 ConfigStatsContent / 右上状态同源（useConfigIntegration.configStats），
+// 保证「未设置默认模型」的判定口径全站一致，不再各页自算。
+const { configStats, loadAllConfigs } = useConfigIntegration();
+const hasDefaultModel = computed(() => !!configStats.value.aiModels?.hasDefault);
+
+/**
+ * 「开始生成」置灰时，按钮**旁**的可见原因文案（按缺失条件优先级拼接）。
+ * 不再让按钮永久哑置灰、用户不知道缺什么。
+ */
+const generateBlockedText = computed(() => {
+  const reasons = [];
+  if (!form.value.dataSource.length) reasons.push("未选择数据源");
+  if (!form.value.contentType) reasons.push("未选择内容类型");
+  if (!hasDefaultModel.value) reasons.push("未设置默认模型");
+  return reasons.length ? `无法生成：${reasons.join("、")}` : "";
+});
+
+/** 引导去采集步：emit 给父级（index.vue 拥有 activeStep，负责真正切步） */
+const goToCollectionStep = () => {
+  emit("switch-step", 0);
+};
+
+/** 引导去模型设置页 */
+const goToModelSettings = () => {
+  router.push({ path: "/settings", query: { section: "ai" } });
+};
 
 /**
  * 获取平台标签
@@ -892,6 +954,9 @@ onMounted(() => {
   // 加载数据源
   loadDataSources();
 
+  // A-S3：加载配置统计（AI 模型是否设默认），置灰原因需真实数据驱动
+  loadAllConfigs();
+
   // 加载历史记录 - 需求 4.2: 显示最近5条生成结果
   loadHistory();
 
@@ -1143,13 +1208,29 @@ onUnmounted(() => {
     display: flex;
     gap: 12px;
     align-items: center;
-    flex-wrap: nowrap;
+    /* A-G4：原来 nowrap，把数据源/标题/摘要/关键词/平台/类型/按钮 7 个控件挤同一行，
+     * 导致「QA走查-A-生…」截断；放开换行，让放不下的控件自动折到下一行。 */
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  /* A-G4：文本输入给最小宽度，避免被挤压成几个字（截断）；
+   * 放不下时靠上面的 wrap 自动换到下一行，而不是缩字。 */
+  .title-input,
+  .summary-input,
+  .keywords-input {
+    flex: 1 1 220px;
+    min-width: 220px;
   }
 
   .source-select {
     flex: 1;
     min-width: 180px;
     max-width: 320px;
+  }
+
+  .platform-select {
+    min-width: 140px;
   }
 
   .type-select {

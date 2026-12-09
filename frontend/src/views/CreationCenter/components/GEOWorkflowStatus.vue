@@ -101,6 +101,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { ElMessage } from "element-plus";
+import { serializeErrorText } from "@/utils/error-text";
 import type { PropType } from "vue";
 import {
   Aim,
@@ -176,7 +177,10 @@ const runSample = async () => {
     if (summary.value) emit("sample-complete", summary.value);
     if (!results.value.length) ElMessage.info("采样完成，但未返回结果");
   } catch (e) {
-    ElMessage.error("GEO 采样失败");
+    // A-S2：后端校验详情可能是对象/数组（渲染成 [object Object]）⇒ 序列化成可读文字，
+    // 保留后端给出的具体原因（如「品牌名称不能为空」），不吞详情。
+    const detail = serializeErrorText(e, "请稍后重试或联系技术支持");
+    ElMessage.error(`GEO 采样失败：${detail}`);
   } finally {
     sampling.value = false;
   }

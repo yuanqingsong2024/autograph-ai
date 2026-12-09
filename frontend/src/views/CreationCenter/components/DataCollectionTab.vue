@@ -2,16 +2,22 @@
   <div class="data-collection-tab">
     <!-- 紧凑型采集表单 - 需求 6.1 -->
     <div class="collection-form compact-form">
-      <!-- 当前采集方式提示 - 始终显示切换按钮 -->
+      <!-- 当前采集方式提示 - A-S1：仅切换方式，不执行采集（执行走右侧「开始采集」） -->
       <div class="method-indicator">
+        <span class="method-indicator__label">采集方式</span>
         <el-tag
           size="small"
           :type="getMethodTagType(collectionMethod || 'auto')"
         >
           {{ getMethodLabel(collectionMethod || "auto") }}
         </el-tag>
-        <el-button text size="small" @click="forceOpenMethodDialog">
-          切换方式
+        <el-button
+          text
+          size="small"
+          class="method-indicator__switch"
+          @click="forceOpenMethodDialog"
+        >
+          选择采集方式
         </el-button>
       </div>
       <div class="form-row">
@@ -49,6 +55,7 @@
           v-if="!isCollecting"
           type="primary"
           :disabled="!canStartCollection"
+          :title="canStartCollection ? '使用当前采集方式立即执行采集' : '请先选择平台并输入关键词'"
           @click="handleStartCollection"
         >
           <el-icon><VideoPlay /></el-icon>
@@ -516,18 +523,10 @@ const getMethodTagType = (method) => {
 };
 
 /**
- * 打开采集方式选择对话框
- */
-const openMethodDialog = () => {
-  if (!canStartCollection.value) {
-    ElMessage.warning("请选择平台并输入关键词");
-    return;
-  }
-  showMethodDialog.value = true;
-};
-
-/**
  * 强制打开采集方式选择对话框（不检查条件）
+ *
+ * A-S1（二选一之 b）：这是**唯一**的「切换方式」入口，只改采集方式、不执行采集；
+ * 与「开始采集」按钮的「立即执行」语义彻底分离，避免用户以为切了方式就会跑。
  */
 const forceOpenMethodDialog = () => {
   showMethodDialog.value = true;
@@ -565,16 +564,16 @@ const handleMethodConfirm = (methodData) => {
 };
 
 /**
- * 开始采集 - 需求 6.1
- * @param {boolean} skipValidation - 是否跳过验证（用于快速采集按钮）
+ * 开始采集 / 执行采集 - 需求 6.1
+ *
+ * A-S1 根因：原实现里「开始采集」在**没有**保存偏好时会打开「采集方式选择」弹窗，
+ * 而弹窗简化模式（mode="simple"）确认后只 `ElMessage.success('已切换到X采集')`
+ * 并不执行采集 ⇒ 用户点两次看到同一弹窗、采集历史永远 0。
+ *
+ * 现状裁决（二选一之 b）：按钮语义回归「立即执行采集」；
+ * 「切换方式」是独立的显式入口（只改方式、不执行）。二者职责不再交叉。
  */
-const handleStartCollection = async (skipValidation = false) => {
-  // 如果是快速采集（skipValidation=true），直接弹出对话框让用户填写
-  if (skipValidation === true) {
-    showMethodDialog.value = true;
-    return;
-  }
-
+const handleStartCollection = async () => {
   // 关键词验证：检查是否输入了关键词
   const hasKeyword = form.value.keyword && form.value.keyword.trim().length > 0;
   if (!hasKeyword) {
@@ -589,23 +588,21 @@ const handleStartCollection = async (skipValidation = false) => {
     return;
   }
 
-  // 检查是否有保存的偏好
+  // 有「记住选择」偏好时直接按偏好方式执行；否则按当前已选方式执行。
+  // 两种情况下都**直接执行**——不再以「弹方式选择」代替执行。
   const savedPreference = localStorage.getItem("collection_method_preference");
   if (savedPreference) {
     try {
       const pref = JSON.parse(savedPreference);
       if (pref.rememberChoice && pref.defaultMethod) {
         collectionMethod.value = pref.defaultMethod;
-        startCollection();
-        return;
       }
     } catch (e) {
-      // 忽略解析错误
+      log.warn("采集方式偏好解析失败，回退当前方式", e);
     }
   }
 
-  // 没有保存的偏好，显示选择对话框
-  openMethodDialog();
+  await startCollection();
 };
 
 /**
@@ -755,12 +752,10 @@ const startCollection = async () => {
     ElMessage.success(`采集完成！成功采集 ${count} 条数据`);
   } catch (error) {
     log.error("采集失败:", error);
-    // 显示详细的错误信息
-    const errorMsg =
-      error.response?.data?.detail ||
-      error.response?.data?.message ||
-      error.message ||
-      "未知错误";
+    // A-S2 / 编排方跨卡情报：后端 detail 可能是 dict / 数组，
+    // 直接 `${error.message}` 或 `String(error)` 会渲染成 `[object Object]`。
+    // 走统一序列化工具读 response.data 可读字段。
+    const errorMsg = renderAxiosError(error, "未知错误");
     ElMessage.error(`采集失败: ${errorMsg}`);
     progress.value = 0;
     collectedCount.value = 0;
