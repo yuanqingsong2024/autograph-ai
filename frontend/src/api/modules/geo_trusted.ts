@@ -656,6 +656,27 @@ export async function freezeQuestionSet(setId: number): Promise<QuestionSet> {
   return res.data as QuestionSet
 }
 
+/**
+ * 删除问题集（C-G2 入口）。
+ *
+ * 只有草稿（draft）可在界面发起删除；已冻结/已归档由后端返回 409 拒绝。
+ * 后端契约：DELETE /geo-promotion/question-sets/{setId}
+ * ⚠️ 本卡只补前端入口与 API 调用，不真的删除任何数据（红线数据由编排方统一清理）。
+ */
+export async function deleteQuestionSet(setId: number): Promise<void> {
+  await request.delete<BaseResponse<null>>(`/geo-promotion/question-sets/${setId}`)
+}
+
+/**
+ * 删除采样运行（C-G2 入口）。
+ *
+ * 仅终态（cancelled / failed / succeeded）可在界面发起删除；排队中/运行中由后端 409 拒绝。
+ * 后端契约：DELETE /geo-promotion/sampling/runs/{runId}
+ */
+export async function deleteSamplingRun(runId: number): Promise<void> {
+  await request.delete<BaseResponse<null>>(`/geo-promotion/sampling/runs/${runId}`)
+}
+
 // ============================================================================
 // 采样 API
 // ============================================================================
@@ -872,11 +893,13 @@ export const geoTrustedApi = {
   createQuestion,
   updateQuestion,
   freezeQuestionSet,
+  deleteQuestionSet,
   // 采样
   createSamplingRun,
   getSamplingRun,
   listSamplingRuns,
   cancelSamplingRun,
+  deleteSamplingRun,
   listSamplingResults,
   getSamplingResult,
   // 生成与资产
