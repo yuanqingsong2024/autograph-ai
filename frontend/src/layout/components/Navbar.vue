@@ -40,12 +40,24 @@
     <div class="navbar-right">
       <!-- Stats -->
       <div class="stats-container" style="-webkit-app-region: no-drag">
+        <!-- D-G8：计数器此前只有 tooltip，点击无任何反应。
+             现在每个计数器都是可点的入口，跳转到对应列表页；
+             用 button 语义（role=button + tabindex + 键盘 Enter/Space）保证可访问性。 -->
         <el-tooltip
           :content="tooltipConfig.stats.aiGeneration"
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
         >
-          <div class="stat-item modern-stat">
+          <div
+            class="stat-item modern-stat is-clickable"
+            role="button"
+            tabindex="0"
+            data-testid="nav-stat-ai-generation"
+            :aria-label="`AI生成 ${formatNumber(userStats.aiGenerationCount || 0)}，点击查看生成列表`"
+            @click="goToStatTarget('ai-generation')"
+            @keydown.enter.prevent="goToStatTarget('ai-generation')"
+            @keydown.space.prevent="goToStatTarget('ai-generation')"
+          >
             <div class="stat-icon ai-generation">
               <el-icon><Lightning /></el-icon>
             </div>
@@ -64,7 +76,16 @@
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
         >
-          <div class="stat-item modern-stat">
+          <div
+            class="stat-item modern-stat is-clickable"
+            role="button"
+            tabindex="0"
+            data-testid="nav-stat-published"
+            :aria-label="`已发布 ${formatNumber(userStats.publishedCount || 0)}，点击查看发布列表`"
+            @click="goToStatTarget('published')"
+            @keydown.enter.prevent="goToStatTarget('published')"
+            @keydown.space.prevent="goToStatTarget('published')"
+          >
             <div class="stat-icon published">
               <el-icon><Upload /></el-icon>
             </div>
@@ -82,7 +103,16 @@
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
         >
-          <div class="stat-item modern-stat">
+          <div
+            class="stat-item modern-stat is-clickable"
+            role="button"
+            tabindex="0"
+            data-testid="nav-stat-drafts"
+            :aria-label="`草稿 ${formatNumber(userStats.draftCount || 0)}，点击查看草稿列表`"
+            @click="goToStatTarget('drafts')"
+            @keydown.enter.prevent="goToStatTarget('drafts')"
+            @keydown.space.prevent="goToStatTarget('drafts')"
+          >
             <div class="stat-icon draft">
               <el-icon><EditPen /></el-icon>
             </div>
@@ -572,6 +602,32 @@ const viewAllNotifications = () => {
   router.push("/messages");
 };
 
+/**
+ * D-G8：顶部「AI生成 / 已发布 / 草稿」计数器的跳转目标。
+ *
+ * 走查里点「AI生成」计数器除 tooltip 外无任何反应 —— 用户以为计数器是入口，
+ * 实际不可点。这里给出与计数器语义一一对应的列表页：
+ * - ai-generation → 创作中心「AI生成」页签（/ai-generation 路由重定向到这里）
+ * - published     → 创作中心「内容发布」页签
+ * - drafts        → 内容库（草稿都在内容库里按状态筛选）
+ */
+const STAT_TARGETS = {
+  "ai-generation": { path: "/creation-center", query: { tab: "generation" } },
+  published: { path: "/creation-center", query: { tab: "publishing" } },
+  // 草稿都落在内容库里（列表的「状态」列显示为「草稿」）；
+  // 内容库没有 status 查询参数，不能塞一个不会被消费的死参数。
+  drafts: { path: "/content-library" },
+};
+
+function goToStatTarget(key) {
+  const target = STAT_TARGETS[key];
+  if (!target) {
+    log.warn(`未知的计数器跳转目标: ${key}`);
+    return;
+  }
+  router.push(target);
+}
+
 // 处理通知点击
 const handleNotificationClick = async (notification) => {
   if (!notification || !notification.id) {
@@ -965,6 +1021,14 @@ onUnmounted(() => {
     /* 确保深色主题下的尺寸与浅色主题一致 */
     padding: 5px 8px;
     height: 36px;
+  }
+}
+
+/* D-G8：计数器是真实入口，需要键盘可见焦点（WCAG 2.1 AA 2.4.7） */
+.stat-item.modern-stat.is-clickable {
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #409eff);
+    outline-offset: 2px;
   }
 }
 

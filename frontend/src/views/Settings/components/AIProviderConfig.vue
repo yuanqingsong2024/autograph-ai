@@ -12,6 +12,20 @@
     </div>
 
     <div class="provider-grid">
+      <!-- D-G9：空态此前只有一个「添加供应商」虚线卡片，用户不知道这里是干什么的、
+           也不知道该选哪家。空态必须给一段说明文案 + 明确的下一步。 -->
+      <div
+        v-if="!loading && providers.length === 0"
+        class="provider-empty"
+        data-testid="provider-empty-hint"
+      >
+        <h3>还没有配置 AI 供应商</h3>
+        <p>
+          内容生成、SEO 优化、GEO 采样等功能都需要先接入一个可用的大模型。
+          点右侧虚线卡片添加供应商，填入 API Key 后即可使用；常见选择是 OpenAI、
+          Anthropic (Claude)、通义千问或 DeepSeek，本地部署可选 Ollama。
+        </p>
+      </div>
       <div
         v-for="p in providers"
         :key="p.id"
@@ -217,6 +231,16 @@ onMounted(() => fetchProviders())
 .config-header p { margin: 0; font-size: 13px; color: var(--el-text-color-secondary); }
 
 .provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+/* D-G9：空态说明块独占整行，与右侧「添加供应商」虚线卡片并排，不留大片空白 */
+.provider-empty {
+  grid-column: 1 / -1;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+}
+.provider-empty h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.provider-empty p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--el-text-color-secondary); }
 .provider-card { background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 12px; padding: 16px; }
 .provider-card:hover { border-color: var(--el-color-primary-light-5); }
 .provider-card.disabled { opacity: 0.6; }
