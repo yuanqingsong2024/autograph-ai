@@ -26,6 +26,11 @@
                   刷新
                 </el-button>
               </el-tooltip>
+              <!-- A-G3：按钮置灰时必须**旁边**有可见原因。
+                   改前只在 tooltip 里写「重新拉取最近活动」，而且刷新进行中连 tooltip
+                   都被 :disabled 关掉了 ⇒ 按钮变灰却没有任何解释。
+                   这里补一条可见文字，不依赖 hover。 -->
+              <span v-if="refreshing" class="refresh-reason" role="status">刷新中，请稍候</span>
             </div>
           </div>
         </template>
@@ -454,17 +459,21 @@ watch(
 
 /* 头部操作按钮 */
 .header-action-button {
-  background: rgba(255, 255, 255, 0.6) !important;
+  /* A-G3：原为半透明白 `rgba(255,255,255,0.6)`，压在深色渐变头部上会被染成灰调，
+     看起来像"禁用态"，QA 复验记为「刷新置灰且无原因」。
+     这里改成实心白底 + 深色字，与 `.unified-card-header .header-actions .el-button`
+     的共享口径一致：正常态就是可点的实心按钮，只有刷新中才变灰并给出可见原因。 */
+  background: #ffffff !important;
   backdrop-filter: blur(4px);
   color: #1f2937 !important;
-  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  border: 1px solid #ffffff !important;
   font-weight: 600 !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05) !important;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.9) !important;
+    background: #f8f9ff !important;
     color: var(--action-primary) !important;
-    border-color: var(--action-primary) !important;
+    border-color: #f8f9ff !important;
     box-shadow: 0 4px 8px color-mix(in srgb, var(--action-primary) 20%, transparent) !important;
     transform: translateY(-1px);
   }
@@ -472,6 +481,15 @@ watch(
   :deep(.el-icon) {
     color: inherit !important;
   }
+}
+
+/* A-G3：置灰时的可见原因（放在按钮旁边，⛔ 不靠 tooltip） */
+.refresh-reason {
+  font-size: 12px;
+  line-height: 1.2;
+  color: #ffffff;
+  opacity: 0.92;
+  white-space: nowrap;
 }
 
 /* 深色主题下的头部操作按钮 */

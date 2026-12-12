@@ -439,7 +439,12 @@ const handlePeriodChange = (period) => {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  animation: slideInFade 0.6s ease-out; /* 整体入场动画 */
+}
+
+/* A-G1：整体入场动画只在首次加载播（原来每次进「深入分析」都 0.6s 淡入发白）。
+   无入场时元素保持静态完全可见（keyframes 自带 opacity 1 收尾，不设 base opacity:0）。 */
+html:not(.page-intro-played) .analytics-tab {
+  animation: slideInFade 0.6s ease-out;
 }
 
 @keyframes slideInFade {

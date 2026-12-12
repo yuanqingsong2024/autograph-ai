@@ -66,6 +66,8 @@
           <el-icon><Refresh /></el-icon>
           刷新
         </el-button>
+        <!-- A-G3：刷新按钮置灰（loading 态）时必须**旁边**有可见原因，⛔ 不只靠 tooltip -->
+        <span v-if="loading" class="refresh-reason" role="status">正在刷新数据…</span>
         <el-button type="primary" size="small" @click="goToCreationCenter">
           <el-icon><EditPen /></el-icon>
           开始创作
@@ -145,7 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -163,6 +165,7 @@ import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
 import RecommendationPanel from "@/components/RecommendationPanel.vue";
+import { useDashboardData } from "./composables/useDashboardData";
 import api from "@/api";
 import type { DashboardSummary } from "@/api/modules/dashboard";
 
@@ -205,14 +208,27 @@ function setCachedData(data: DashboardSummary) {
 }
 
 // 时间范围选择
-const timeRange = ref<'7d' | '30d' | '90d'>('30d');
+/* A-G3：页眉口径必须与下方数据默认口径一致。
+   改前：页眉 `timeRange` 默认 `'30d'`，而趋势/深入分析用的 `useDashboardData.trendPeriod`
+   默认 `'7d'` ⇒ 页眉写「近 30 天」、下面趋势写「近 7 天」，同一屏两套口径。
+   现在页眉选择器**直接读写** `useDashboardData.trendPeriod`（同一个 ref，不是两份状态同步），
+   ⇒ 结构上不可能再出现两套口径；默认值也就等于趋势默认的「近 7 天」。 */
 const timeRangeOptions = [
   { label: '近 7 天', value: '7d' },
   { label: '近 30 天', value: '30d' },
   { label: '近 90 天', value: '90d' },
 ];
 
+// 与页眉同源的趋势周期（概览趋势图 / 深入分析都读它）
+const { trendPeriod, setPeriod: setTrendPeriod } = useDashboardData();
+
+const timeRange = computed<'7d' | '30d' | '90d'>({
+  get: () => (trendPeriod.value as '7d' | '30d' | '90d'),
+  set: (value) => setTrendPeriod(value),
+});
+
 function handleTimeRangeChange() {
+  // timeRange 的 setter 已经把口径写进同一份 trendPeriod，这里只需重拉页眉汇总
   // 清空缓存并重新获取
   localStorage.removeItem(CACHE_KEY);
   fetchSummary(true);
@@ -410,6 +426,14 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* A-G3：刷新按钮置灰时的可见原因（⛔ 不只靠 tooltip） */
+.refresh-reason {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--dashboard-text-secondary);
+  white-space: nowrap;
 }
 
 .dashboard-toolbar h1 {
