@@ -367,6 +367,10 @@ class GeoAIVisibilityService:
     def get_tracker(self, user_id: int, tracker_id: int) -> GEOAITracker | None:
         return self.repository.get_tracker(user_id, tracker_id)
 
+    def count_trackers(self, user_id: int, *, campaign_id: Optional[int] = None) -> int:
+        """追踪器条数（N1：与 V-02 列表 total 同源）。"""
+        return self.repository.count_trackers(user_id, campaign_id=campaign_id)
+
     def list_trackers(
         self,
         user_id: int,

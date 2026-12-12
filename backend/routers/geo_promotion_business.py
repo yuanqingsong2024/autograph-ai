@@ -525,15 +525,42 @@ async def list_monitoring_schedules(
     offset: int = Query(default=0, ge=0),
     service: GEOMonitoringService = Depends(get_monitoring_service),
 ) -> BaseResponse | Any:
-    """分页列出当前用户的监测计划。"""
+    """分页列出当前用户的监测计划。
+
+    C-S3：走查现象为切「效果监测」页签即 500「发生未知错误」，指标全 0。
+    真实根因是仓储 `list_schedules` 只返回 list，而本路由按 (items, total) 解包
+    ⇒ ValueError 未捕获 ⇒ 500。仓储已改为返回 (items, total)（正常路径根治）。
+
+    兜底策略：查询若仍意外失败，**不返回 500**（否则前端必然又弹「服务器错误」），
+    而是返回 200 + 空列表 + `degraded=true` + 可读 `degraded_reason`
+    ⇒ 前端可渲染「暂不可用（原因）」而不是全 0 假数据；原始异常照常进日志，
+    ⛔ 不静默吞掉。
+    """
     owner_id = user_id(current_user)
-    schedules, total = service.repository.list_schedules(
-        owner_id, limit=limit, offset=offset, campaign_id=campaign_id, status=status
-    )
+    try:
+        schedules, total = service.repository.list_schedules(
+            owner_id, limit=limit, offset=offset, campaign_id=campaign_id, status=status
+        )
+    except Exception as exc:  # noqa: BLE001 — 见上方兜底策略
+        error_logger.exception(
+            "监测计划列表查询失败 user_id=%s campaign_id=%s", owner_id, campaign_id
+        )
+        return response(
+            "监测计划暂不可用",
+            {
+                **MonitoringScheduleList(items=[], total=0, limit=limit, offset=offset).model_dump(mode="json"),
+                "degraded": True,
+                "degraded_reason": f"监测计划数据暂不可用（{type(exc).__name__}），请稍后重试或联系管理员",
+            },
+        )
     items = [schedule_response(s).model_dump(mode="json") for s in schedules]
     return response(
         "监测计划列表获取成功",
-        MonitoringScheduleList(items=items, total=total, limit=limit, offset=offset).model_dump(mode="json"),
+        {
+            **MonitoringScheduleList(items=items, total=total, limit=limit, offset=offset).model_dump(mode="json"),
+            "degraded": False,
+            "degraded_reason": None,
+        },
     )
 
 

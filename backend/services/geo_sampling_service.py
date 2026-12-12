@@ -19,6 +19,8 @@ from backend.repositories.geo_sampling_repository import (
     GEOSamplingRepository,
     GEOStateError,
     InvalidRunTransitionError,
+    RunNotDeletableError,
+    RunReferencedError,
 )
 from backend.schemas.geo_trusted import EvidenceAttachmentCreate, SamplingResultCreate, SamplingRunCreate
 
@@ -132,6 +134,18 @@ class GEOSamplingService:
         now: datetime | None = None,
     ) -> GEOSamplingRun | None:
         return self.repository.cancel_run(user_id, run_id, reason, now or datetime.now(timezone.utc))
+
+    def delete_run(self, user_id: int, run_id: int) -> bool:
+        """删除终态采样运行（N13）。返回 False 表示运行不存在。
+
+        抛 `RunNotDeletableError` / `RunReferencedError` 表示状态确实不允许删除，
+        由路由层转成 409 + 可读原因。
+        """
+        run = self.repository.get_run(user_id, run_id)
+        if run is None:
+            return False
+        self.repository.delete_run(user_id, run_id)
+        return True
 
     def add_result(self, user_id: int, run_id: int, data: SamplingResultCreate) -> GEOSamplingResult:
         run = self.repository.get_run(user_id, run_id)

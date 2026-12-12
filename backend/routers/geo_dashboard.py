@@ -6,6 +6,7 @@ F1 E-E-A-T 真清单与 Dashboard 去假 [AG-OPT-004]
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
+import logging
 
 try:
     from backend.middleware.auth_middleware import get_current_user
@@ -16,7 +17,26 @@ from backend.models.schemas import BaseResponse
 from backend.core.database import get_db
 from backend.services.eeat_checklist_service import EEATChecklistService
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/v1/geo/dashboard", tags=["GEO 仪表盘"])
+
+
+def _resolve_tracker_summary(db, user_id: int) -> dict:
+    """Dashboard 的追踪器计数（N1）。
+
+    与 `GET /api/v1/geo-promotion/ai-trackers` 的 `total` 走**同一个仓储函数**
+    （`GeoAIVisibilityRepository.count_trackers`），保证两处数字恒等。
+    查询失败时 `total=None`（前端按「不可用」渲染），⛔ 不写死 0 冒充真实值。
+    """
+    try:
+        from backend.services.geo_ai_visibility_service import GeoAIVisibilityService
+
+        total = GeoAIVisibilityService(db).count_trackers(user_id)
+    except Exception:  # noqa: BLE001 — 概览页不得因单个计数失败整页 500
+        logger.exception("仪表盘追踪器计数失败 user_id=%s", user_id)
+        return {"total": None, "error": "追踪器计数暂不可用"}
+    return {"total": total}
 
 
 @router.get("/overview", response_model=BaseResponse)
@@ -42,25 +62,27 @@ async def get_geo_overview(
     except Exception:
         eeat_average = None
 
-    # 获取真实内容统计
-    # 注意：此处可扩展接入 GeneratedContent 等真实数据源
-    # 当前返回空态，避免假数据
+    # N1：追踪总数必须与「AI 可见度追踪器列表」条数一致
+    # 走查现象：/geo/dashboard 追踪总数显示 0，实际有 1 个追踪器（QA复验-追踪器）。
+    # 根因：本端点 summary 恒为 {}（此前只有 TODO 注释，从未接真实数据源），
+    # 前端对 `summary.total_content` / `summary.trackers.total` 取值时恒落到 0。
+    # 此处改由真实计数填充：trackers.total 与 V-02
+    # `GET /geo-promotion/ai-trackers` 的 total 走**同一个函数**
+    # （GeoAIVisibilityService.count_trackers），杜绝两处口径漂移。
+    trackers_summary = _resolve_tracker_summary(db, user_id)
 
     return BaseResponse(
         message="获取成功",
         data={
             "summary": {
-                # TODO(F1): 接入真实数据源后替换
-                # total_content: 当前用户 generated_content count
-                # avg_geo_score: 真实评分均值
-                # brand_mentions_this_week: 品牌提及数
-                # ai_citations: AI 引用数
+                "trackers": trackers_summary,
             },
             "eeat_average": eeat_average,
             "platform_performance": [],
             "recent_trends": [],
             "data_status": {
-                "summary": "not_available",  # 暂无真实数据
+                "summary": "partial" if trackers_summary.get("total") is not None else "not_available",
+                "trackers": "available" if trackers_summary.get("total") is not None else "not_available",
                 "platform_performance": "not_available",
                 "recent_trends": "not_available",
             },

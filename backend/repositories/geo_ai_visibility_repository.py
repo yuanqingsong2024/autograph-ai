@@ -56,6 +56,13 @@ class GeoAIVisibilityRepository:
             .first()
         )
 
+    def count_trackers(self, user_id: int, *, campaign_id: int | None = None) -> int:
+        """统计追踪器条数（N1：Dashboard 追踪总数与列表 total 的唯一同源）。"""
+        query = self.db.query(GEOAITracker).filter(GEOAITracker.user_id == user_id)
+        if campaign_id is not None:
+            query = query.filter(GEOAITracker.campaign_id == campaign_id)
+        return query.count()
+
     def list_trackers(
         self,
         user_id: int,
@@ -67,7 +74,8 @@ class GeoAIVisibilityRepository:
         query = self.db.query(GEOAITracker).filter(GEOAITracker.user_id == user_id)
         if campaign_id is not None:
             query = query.filter(GEOAITracker.campaign_id == campaign_id)
-        total = query.count()
+        # N1：total 必须与 count_trackers 同一口径（Dashboard 与列表共用同一函数）
+        total = self.count_trackers(user_id, campaign_id=campaign_id)
         items = query.order_by(GEOAITracker.created_at.desc()).offset(offset).limit(limit).all()
         return items, total
 

@@ -4,7 +4,7 @@ AI 引用追踪 API 路由
 提供内容引用检测和追踪功能。
 """
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 import json
 import logging
 
@@ -56,6 +56,7 @@ class CitationCheckRequest(BaseModel):
     """引用检测请求"""
     content: str
     title: Optional[str] = ""
+    content_url: Optional[str] = None  # 已发布内容链接（前端「去观察引用」带入，用于追踪任务落库）
     platform: Optional[str] = None  # 指定平台（兼容字段，不指定则扫描所有）
     platforms: Optional[List[str]] = None  # 平台列表（优先于 platform；空列表等同 None）
     keywords: Optional[List[str]] = None  # 自定义关键词
@@ -229,6 +230,154 @@ def _resolve_effective_platforms(
 
 
 # =============================================================================
+# N14：检测结果持久化（每次检测成功**或**失败都落库）
+# =============================================================================
+
+
+def _citation_content_hash(content: str) -> str:
+    """内容指纹（与 /track 同算法，保证同内容重复检测复用同一条追踪任务）。"""
+    import hashlib
+
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def _status_for_result(result) -> tuple[str, Optional[str]]:
+    """把检测结果映射成 (citation_status, scan_error)。
+
+    N14 验收要求「每次检测（成功或失败）都写入追踪任务与平台统计」，
+    因此失败必须落成可读的 `error` 状态而不是直接丢弃：
+    - 有 error_message（Jina 401 / 未配置 / 上游异常）⇒ error + 原因
+    - 否则按是否命中引用落 cited / not_cited
+    """
+    error_message = getattr(result, "error_message", None)
+    if error_message:
+        return "error", str(error_message)[:2000]
+    return ("cited" if getattr(result, "was_cited", False) else "not_cited"), None
+
+
+def _persist_check_results(
+    db: Session,
+    *,
+    user_id: int,
+    content: str,
+    title: str,
+    content_url: Optional[str],
+    keywords: List[str],
+    results: List[Any],
+    content_hash: Optional[str] = None,
+) -> List[dict]:
+    """把一次检测的各平台结果写入「追踪任务」与「扫描历史」。
+
+    N14 根因：`POST /citation/check` 此前**全程不写库**——只 return BaseResponse，
+    既没有 db 依赖也没有 CitationTrack/CitationHistory 写入（只有 /track 与
+    /rescan 写库）⇒ 检测做完，「追踪任务」仍是「暂无数据 共 0 条」。
+
+    本函数按 (user_id, platform, content_hash) 幂等 upsert 追踪任务，
+    每次检测都追加一条 CitationHistory；失败结果同样落库（citation_status=error）。
+
+    返回各平台的持久化摘要，供响应 data.persisted_tracks 回传。
+    """
+    import hashlib
+
+    content_hash = content_hash or hashlib.sha256(content.encode("utf-8")).hexdigest()
+    now = datetime.now()
+    persisted: List[dict] = []
+
+    for result in results:
+        platform = result.platform
+        status_value, scan_error = _status_for_result(result)
+
+        track = (
+            db.query(CitationTrack)
+            .filter(
+                CitationTrack.user_id == user_id,
+                CitationTrack.platform == platform,
+                CitationTrack.content_hash == content_hash,
+            )
+            .first()
+        )
+        if track is None:
+            track = CitationTrack(
+                user_id=user_id,
+                content_title=(title or (content.strip().splitlines() or ["未命名内容"])[0])[:500],
+                content_url=content_url,
+                content_hash=content_hash,
+                tracking_keywords=json.dumps(keywords or [], ensure_ascii=False),
+                platform=platform,
+                platform_name=result.platform_name,
+                citation_status=status_value,
+                citation_count=0,
+            )
+            db.add(track)
+            db.flush()
+        else:
+            track.citation_status = status_value
+            if content_url and not track.content_url:
+                track.content_url = content_url
+            if title:
+                track.content_title = title[:500]
+            if result.platform_name:
+                track.platform_name = result.platform_name
+
+        track.last_scan_at = now
+        track.citation_url = result.citation_url
+        track.citation_snippet = result.citation_snippet
+        track.citation_position = result.citation_position
+        track.citation_relevance = result.citation_relevance
+        track.scan_error = scan_error
+
+        if status_value == "cited":
+            track.citation_count = (track.citation_count or 0) + 1
+            if track.first_cited_at is None:
+                track.first_cited_at = now
+            track.last_cited_at = now
+
+        db.add(
+            CitationHistory(
+                citation_track_id=track.id,
+                was_cited=bool(result.was_cited),
+                citation_url=result.citation_url,
+                citation_snippet=result.citation_snippet,
+                citation_position=result.citation_position,
+                citation_relevance=result.citation_relevance,
+                search_query=result.search_query,
+                platform=platform,
+                error_message=scan_error,
+            )
+        )
+        persisted.append(
+            {
+                "id": track.id,
+                "platform": platform,
+                "platform_name": track.platform_name,
+                "citation_status": track.citation_status,
+                "was_cited": bool(result.was_cited),
+                "scan_error": scan_error,
+            }
+        )
+
+    db.commit()
+    return persisted
+
+
+def _persist_check_results_safely(
+    db: Session,
+    **kwargs: Any,
+) -> tuple[List[dict], Optional[str]]:
+    """落库失败不得把「检测已完成」变成 500：回滚 + 记录，并把可读原因带出。
+
+    返回 (persisted_tracks, persist_error)；persist_error 非 None 时响应里
+    会带 `persist_error` 字段（⛔ 不静默吞掉异常）。
+    """
+    try:
+        return _persist_check_results(db, **kwargs), None
+    except Exception as exc:  # noqa: BLE001 — 落库是副作用，不能反过来毁掉检测结果
+        db.rollback()
+        logger.exception("引用检测结果落库失败（检测结果仍返回）")
+        return [], f"检测结果已返回但写入追踪任务失败：{type(exc).__name__}"
+
+
+# =============================================================================
 # 引用检测端点
 # =============================================================================
 
@@ -237,6 +386,7 @@ def _resolve_effective_platforms(
 async def check_citation(
     request: CitationCheckRequest,
     current_user = Depends(get_current_user),
+    db: Session = Depends(get_db),
     # F6: 配额闸
     quota: QuotaInfo = Depends(require_quota(QuotaFeature.CITATION_CHECK)),
 ):
@@ -248,6 +398,9 @@ async def check_citation(
     - 返回引用检测结果
     - 免费档：强制单平台（默认 perplexity，可 5 选 1；传 ≥2 个返回 400）
     - 付费档：不传平台 ⇒ 全平台（AI_PLATFORMS 全集），也可勾选子集
+    - N14：每次检测（成功**或**失败）都写入「追踪任务」与「扫描历史」，
+      落库摘要见响应 data.persisted_tracks；落库失败给 data.persist_error
+      （⛔ 不静默吞掉，也不把检测结果变成 500）
     """
     # ADR-003：档位只读配额主体（resolve_quota_subject → _normalize_plan 归一后），
     # 请求体里的任何字段都不参与判档。
@@ -257,6 +410,7 @@ async def check_citation(
     )
 
     tracker = CitationTracker()
+    persist_keywords = list(request.keywords or [])
 
     if len(effective_platforms) == 1:
         # 单平台检测
@@ -273,6 +427,17 @@ async def check_citation(
                 status_code=400,
                 detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
             )
+
+        # N14：无论成功还是失败（Jina 401 / 未配置 / 上游异常）都落库
+        persisted, persist_error = _persist_check_results_safely(
+            db,
+            user_id=current_user["id"],
+            content=request.content,
+            title=request.title or "",
+            content_url=request.content_url,
+            keywords=persist_keywords or ([result.search_query] if result.search_query else []),
+            results=[result],
+        )
 
         return BaseResponse(
             success=True,
@@ -311,6 +476,9 @@ async def check_citation(
                 "total_platforms_checked": 1,
                 "effective_platforms": list(effective_platforms),
                 "tier_applied": tier_applied,
+                # N14：本次检测写入追踪任务的摘要（成功与失败都写）
+                "persisted_tracks": persisted,
+                "persist_error": persist_error,
             }
         )
 
@@ -333,6 +501,17 @@ async def check_citation(
         message = f"全平台扫描完成，发现 {summary.total_citations} 处引用"
     else:
         message = f"已检测 {len(results)} 个平台，发现 {summary.total_citations} 处引用"
+
+    # N14：多平台同样逐平台落库（成功与失败都写）
+    persisted, persist_error = _persist_check_results_safely(
+        db,
+        user_id=current_user["id"],
+        content=request.content,
+        title=request.title or "",
+        content_url=request.content_url,
+        keywords=persist_keywords,
+        results=results,
+    )
 
     return BaseResponse(
         success=True,
@@ -376,6 +555,9 @@ async def check_citation(
             "total_platforms_checked": len(results),
             "effective_platforms": list(effective_platforms),
             "tier_applied": tier_applied,
+            # N14：本次检测写入追踪任务的摘要（成功与失败都写）
+            "persisted_tracks": persisted,
+            "persist_error": persist_error,
         }
     )
 
