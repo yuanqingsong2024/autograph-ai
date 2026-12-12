@@ -106,6 +106,12 @@
           <el-table-column prop="storage" label="存储" width="120" />
           <el-table-column prop="size" label="大小" width="110" />
         </el-table>
+        <!-- D-S3 同源：明细合计与上方「使用统计」用同一份 files 数据算，
+             汇总口径不一致时（如汇总 0 MB 而明细有值）这里会直接暴露。 -->
+        <div v-if="fileSummary" class="file-summary">
+          <span>本页文件数 {{ fileSummary.fileCount }}</span>
+          <span>合计占用 {{ fileSummary.totalSizeText }}</span>
+        </div>
       </el-card>
 
       <el-empty
@@ -138,6 +144,9 @@ const fileData = ref(null);
 const backends = computed(() => health.value?.health_status?.storages || {});
 
 // 统计表格行
+// D-S3 同源：占用空间优先用后端 total_size_human（与文件明细同一 format_size 口径），
+// 其次由 total_size_bytes 本地格式化。⛔ 不再直接取 total_size_mb —— 1462 字节会被
+// round 成 0.0 →「0 MB」，与明细「1.43 KB」对不上。
 const statRows = computed(() => {
   const rows = [];
   const storages = statData.value?.stats?.storages || {};
@@ -145,16 +154,17 @@ const statRows = computed(() => {
     rows.push({
       storage: name,
       files: s.total_files ?? '-',
-      size: s.total_size_mb != null ? `${s.total_size_mb} MB` : '-',
+      size: sizeTextOf(s),
       path: s.endpoint || s.base_path || '-',
     });
   }
   return rows;
 });
 
-// 文件列表行：后端返回 { file_path, size(字节), storage_type }，
-// 与表格绑定的 name/storage/size 字段名不一致且 size 无单位（D-S3）。
-// 这里做显式映射 + 带单位格式化，与上方「使用统计」同源（同一份 files/stats）。
+// 文件列表行：后端返回 { name, size(已带单位字符串), size_bytes, storage }，
+// 与表格绑定的 name/storage/size 字段名一致。
+// D-S3：`size` 后端已是 "1.43 KB" 这类带单位文案，直接透传；仅在缺失时用 size_bytes 兜底格式化。
+// 早前把 `f.size`（字符串）喂给 formatBytes ⇒ Number("1.43 KB")=NaN ⇒ 大小列退化成「-」。
 const fileRows = computed(() => {
   const files = fileData.value?.files || [];
   return files.slice(0, 20).map((f, idx) => {
@@ -163,18 +173,81 @@ const fileRows = computed(() => {
     return {
       name: fileName,
       fullPath: path,
-      storage: f.storage_type || f.storage || f.backend || '-',
-      size: formatBytes(f.size ?? f.size_bytes ?? f.file_size),
+      // 后端 normalized 记录里 `storage` 已是可读中文标签（本地存储 / MinIO 对象存储），
+      // `storage_type` 是技术码（local/minio）。优先标签，避免存储列出现裸 "local"。
+      storage: f.storage || _storageTypeLabel(f.storage_type) || '-',
+      size: sizeTextOf(f),
     };
   });
 });
 
+// 明细合计（D-S3 同源）
+// 后端 /api/v1/storage/files 返回的 `summary` 就是由同一组 normalized 记录算出来的
+// （file_count / total_size_bytes / total_size_human），因此**优先直接用它**——
+// 这样「文件数 / 占用空间」与下方文件清单天然对账，不会出现「汇总 0 MB 而明细有值」。
+// 只有后端未给 summary（旧版本/降级响应）时才按同一批 files 本地累加兜底。
+const fileSummary = computed(() => {
+  const data = fileData.value;
+  const files = data?.files || [];
+  if (!files.length) return null;
+  const backend = data?.summary;
+  if (backend) {
+    const count = backend.file_count ?? files.length;
+    const bytes = backend.total_size_bytes;
+    const sizeText =
+      backend.total_size_human != null
+        ? String(backend.total_size_human)
+        : formatBytes(bytes);
+    return { fileCount: count, totalSizeText: sizeText };
+  }
+  const totalBytes = files.reduce((sum, f) => sum + (toBytes(f) ?? 0), 0);
+  return { fileCount: files.length, totalSizeText: formatBytes(totalBytes) };
+});
+
+// 存储后端技术码 → 可读标签（与 backend/routers/storage.py 的 _STORAGE_TYPE_LABELS 同口径）
+function _storageTypeLabel(storageType) {
+  const labels = { local: '本地存储', minio: 'MinIO 对象存储' };
+  if (!storageType) return '';
+  return labels[storageType] || String(storageType);
+}
+
+// 单条记录的带单位大小：优先用后端已格式化的字符串，其次用字节数格式化
+function sizeTextOf(record) {
+  const raw = record?.size;
+  // 形如 "1.43 KB"：字符串且不是纯数字 ⇒ 已带单位，直接透传
+  if (typeof raw === 'string' && raw.trim() && isNaN(Number(raw))) {
+    return raw.trim();
+  }
+  if (record?.total_size_human) return String(record.total_size_human);
+  const bytes = toBytes(record);
+  return formatBytes(bytes);
+}
+
+// 从记录里取字节数（后端字段名有 size_bytes / total_size_bytes / size 三种历史写法）
+function toBytes(record) {
+  const candidates = [
+    record?.size_bytes,
+    record?.total_size_bytes,
+    record?.file_size,
+    // 后端把裸字节数放在 `size`（数字）里；若 `size` 已是「1.43 KB」这类文案则跳过
+    typeof record?.size === 'number' ? record.size : null,
+  ];
+  for (const value of candidates) {
+    const n = Number(value);
+    if (value != null && value !== '' && !isNaN(n)) return n;
+  }
+  return null;
+}
+
 // 字节 → 带单位可读大小
+// D-S3：单位与位数必须与后端 backend/services/storage/size_utils.format_size 一致
+// （<1024 →「N B」；其余保留 2 位小数），否则汇总与明细会出现「1.4 KB vs 1.43 KB」
+// 这种同源却不同字的假不一致。
 function formatBytes(bytes) {
   if (bytes == null || isNaN(Number(bytes))) return '-';
   const n = Number(bytes);
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  if (n < 1024) return `${Math.trunc(n)} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(2)} KB`;
   if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(2)} MB`;
   return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
@@ -247,5 +320,14 @@ onMounted(loadAll);
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+/* D-S3：明细合计行（与上方「使用统计」同源口径） */
+.file-summary {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 </style>

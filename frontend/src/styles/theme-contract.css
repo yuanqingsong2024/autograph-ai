@@ -42,6 +42,23 @@
   --border-default: #dbe2ec;
   --border-subtle: #e6ebf3;
 
+  /* ==================== Empty-state illustration ==================== */
+  /* 空态插画（Element Plus el-empty 默认 SVG 的 10 档填充）。
+   * 为什么要有这组令牌：EP 默认档位是 #fcfcfd…#d5d7de，落在白卡片上几乎是
+   * 一个「浅白方块」，浅色模式下近乎看不见（D-M5 / B-M2）。
+   * 这里按卡片底色（#ffffff）逐档加深到可见区间（最深处约 3:1），
+   * 让 Messages / Briefs / Analyze / 存储等所有 el-empty 一次改到、不逐页硬编码。 */
+  --empty-illustration-0: #ffffff; /* 高光：与卡片同色，保留层次 */
+  --empty-illustration-1: #e3e9f3;
+  --empty-illustration-2: #dae1ed;
+  --empty-illustration-3: #d1d9e7;
+  --empty-illustration-4: #c7d0e0;
+  --empty-illustration-5: #bcc7d9;
+  --empty-illustration-6: #b0bdd1;
+  --empty-illustration-7: #a3b2c8;
+  --empty-illustration-8: #95a6bf;
+  --empty-illustration-9: #8496b1;
+
   /* ==================== Actions (Google Blue 600 family) ==================== */
   --action-primary: #1a73e8;
   --action-primary-hover: #1967d2;
@@ -225,6 +242,19 @@ body.dark,
   --border-strong: #334155;
   --border-default: #2b3648;
   --border-subtle: #222c3c;
+
+  /* 空态插画（深色卡片 #1a2233 上要「亮于底色」才看得见，
+   * 与浅色档位同构、按卡片底色逐档提亮）。 */
+  --empty-illustration-0: #1a2233;
+  --empty-illustration-1: #2b374d;
+  --empty-illustration-2: #334056;
+  --empty-illustration-3: #3b495f;
+  --empty-illustration-4: #445269;
+  --empty-illustration-5: #4d5c74;
+  --empty-illustration-6: #566680;
+  --empty-illustration-7: #5f708b;
+  --empty-illustration-8: #697a96;
+  --empty-illustration-9: #7385a1;
 
   /* ==================== Actions (Google Blue 300 family on dark) ==================== */
   --action-primary: #8ab4f8;
