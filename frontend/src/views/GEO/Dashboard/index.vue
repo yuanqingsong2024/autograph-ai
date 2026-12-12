@@ -119,8 +119,21 @@
               </el-button>
             </div>
           </div>
-          <!-- P2: 空态 -->
-          <el-empty v-else description="暂无足够样本计算 E-E-A-T" :image-size="60" />
+          <!-- P2: 空态（C-G3：原先 el-empty 撑出 ~311px 近空白卡，改为紧凑引导块） -->
+          <div v-else class="eeat-empty" data-testid="eeat-empty">
+            <p class="eeat-empty__title">
+              <el-icon><InfoFilled /></el-icon>
+              暂无足够样本计算 E-E-A-T
+            </p>
+            <p class="eeat-empty__desc">
+              E-E-A-T 只用「已完成的 AI 采样结果」计算。先创建追踪器并跑一次采样，
+              系统就会按经验、专业、权威、可信四个维度给出评分与变化。
+            </p>
+            <el-button link type="primary" @click="goCreateTracker">
+              去创建追踪器
+              <el-icon><ArrowRight /></el-icon>
+            </el-button>
+          </div>
         </el-card>
 
         <!-- 平台表现 + 最近引用（双栏） -->
@@ -332,6 +345,11 @@ function getEeatColor(score: number): string {
 // P1: 查看证据（弹窗占位）
 function showEvidence(key: string) {
   ElMessage.info(`查看 ${key} 评分证据`)
+}
+
+/** C-G3：E-E-A-T 空态引导——直接去创建追踪器，把「空白卡」变成可操作的一步 */
+function goCreateTracker() {
+  router.push('/geo/ai-visibility')
 }
 
 // P2: 查看引用详情
@@ -548,8 +566,12 @@ onMounted(() => {
     gap: 2px;
     font-size: 14px;
     font-weight: 600;
-    padding: 4px 8px;
-    border-radius: var(--radius-full);
+    /* C-M3：pill 留内边距不贴边（根因是圆角令牌选错）。
+       --radius-full 在 design-system/shadows.css 里被重定义成 50%（供头像等圆形元素），
+       用在胶囊上会渲染成椭圆——椭圆最宽处正好在文字所在的垂直中线，
+       所以横向 padding 加多大都「贴边」。改用专门的 --radius-pill(9999px) 直边胶囊。 */
+    padding: 4px var(--space-2, 16px);
+    border-radius: var(--radius-pill, 9999px);
 
     &.trend-up {
       color: var(--el-color-success);
@@ -669,6 +691,33 @@ onMounted(() => {
   font-size: 12px;
   padding: 0;
   margin-top: 4px;
+}
+
+/* C-G3：E-E-A-T 空态——紧凑引导块，替代 el-empty 的 ~311px 近空白卡 */
+.eeat-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 0;
+
+  &__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  &__desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+    max-width: 640px;
+  }
 }
 
 /* P1/P2: 双栏布局 */

@@ -1,15 +1,29 @@
 <template>
   <div id="app">
-    <router-view />
+    <!--
+      C-M3：首屏骨架。
+      Layout 与页面都是异步 chunk，导航确认前 #app 里是空的（纯空白）。
+      在「导航待定 && 尚未渲染过真实页面」时先渲染骨架，让首屏是「骨架 → 内容」。
+      一旦真实页面渲染过（firstRouteRendered=true），后续切页不再出骨架，
+      避免每次切页都闪一下——那时页面内的局部加载态已经足够。
+    -->
+    <AppBootSkeleton v-if="showBootSkeleton" />
+    <router-view v-show="!showBootSkeleton" />
   </div>
 </template>
 
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("App");
-import { onMounted } from "vue";
+import { computed, onMounted } from "vue";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
+import AppBootSkeleton from "@/components/AppBootSkeleton.vue";
+import { routePending, routeFirstRendered, shouldShowBootSkeleton } from "@/utils/route-pending";
+
+const showBootSkeleton = computed(() =>
+  shouldShowBootSkeleton(routePending.value, routeFirstRendered.value),
+);
 
 const appStore = useAppStore();
 const userStore = useUserStore();

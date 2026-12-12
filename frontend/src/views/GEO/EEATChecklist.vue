@@ -297,9 +297,14 @@
                   </el-card>
                 </template>
 
-                <!-- 空态 -->
-                <div v-else class="result-empty">
+                <!-- 空态（C-G3：撑满结果栏 + 引导文案，替代原先「上半个空态 + 下半屏空白」） -->
+                <div v-else class="result-empty" data-testid="eeat-result-empty">
                   <el-empty description="输入内容后点击「开始检测」查看分析结果" :image-size="80" />
+                  <ul class="result-empty__steps">
+                    <li>在左侧粘贴正文（建议 ≥ 200 字），按需补充标题、URL 与元数据</li>
+                    <li>点「开始检测」，得到四维度评分、等级与改进建议</li>
+                    <li>点「保存到清单」可把结果纳入清单追踪</li>
+                  </ul>
                 </div>
               </div>
             </div>
@@ -720,6 +725,19 @@ onMounted(() => {
   gap: 16px;
 }
 
+/*
+ * C-G3：右栏必须自己撑满行高。
+ *
+ * Why 不能只给 `.result-empty { flex: 1 }`：`.analyze-layout` 是 grid 且
+ * `align-items: start`，右栏被收缩到**内容高度**，`flex: 1` 撑的是一个
+ * 已经被压扁的容器 ⇒ 空态仍只占上半部，下半屏照样是空白（原始缺陷形态未变）。
+ * 这里用 `align-self: stretch` 覆盖容器的 start，让右栏跟随行高，
+ * 空态块的 `flex: 1` 才真正把引导区居中铺满。
+ */
+.result-panel {
+  align-self: stretch;
+}
+
 .input-card,
 .result-card,
 .checklist-card {
@@ -761,6 +779,25 @@ onMounted(() => {
   min-height: 300px;
   gap: 12px;
   color: var(--el-text-color-secondary);
+}
+
+/* C-G3：空态撑满结果栏（.result-panel 是 grid 拉伸的 flex 列），
+   把原先「空态挤在上半部 + 下半屏空白」变成居中的引导区 */
+.result-empty {
+  flex: 1;
+}
+
+.result-empty__steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  text-align: left;
+  max-width: 520px;
 }
 
 .result-header {

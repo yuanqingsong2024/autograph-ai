@@ -65,7 +65,7 @@
       <h4>成本趋势</h4>
       <div class="trend-chart-container">
         <!-- 加载状态 -->
-        <div v-if="loading" class="chart-loading">
+        <div v-if="loadingTrend" class="chart-loading">
           <el-icon class="is-loading"><Loading /></el-icon>
           <p>加载中...</p>
         </div>
@@ -195,6 +195,22 @@ const props = defineProps({
 
 // 响应式数据
 const loading = ref(false);
+/**
+ * N4：趋势区独立加载标记。
+ *
+ * Why：原先三个请求（summary → trend → alerts）串行 await，趋势区一直挂着 `loading`，
+ * 必须等 alerts 也回来才收敛 ⇒ 趋势区「加载中...」停留数秒才变「暂无趋势数据」。
+ * 拆成「趋势请求自己落地即收敛」后，趋势区在自身请求返回的那一刻就出空态或图表。
+ *
+ * ⛔ 初值必须是 `true`，不能是 `false`。
+ * Why：`loadCostData()` 是在 `onMounted` 里才调用的，而 Vue 的首次渲染早于
+ * onMounted。若初值为 false，首帧 `costTrend` 还是 `[]` ⇒ 命中
+ * `v-else-if="!costTrend || costTrend.length === 0"` ⇒ 先闪一帧「暂无趋势数据」，
+ * 紧接着 onMounted 把 loadingTrend 翻成 true ⇒ 跳回「加载中...」⇒ 再变回空态。
+ * 那是「空态 → 加载中 → 空态」的反向闪烁，与本卡要消灭的 N4 属同一缺陷族。
+ * 首帧必然是「请求还没发出去」的状态，所以初值 true 才是这一刻的事实描述。
+ */
+const loadingTrend = ref(true);
 const timeRange = ref("today");
 
 // N6 卸载守卫：组件卸载（effect scope 销毁）后返回的请求不再弹 toast，
@@ -348,59 +364,92 @@ const trendOption = computed(() => {
 const loadCostData = async () => {
   try {
     loading.value = true;
+    loadingTrend.value = true;
 
-    // 获取成本汇总
-    const summaryResponse = await api.cost.getSummary({
-      time_range: timeRange.value,
-    });
+    // 收集各子请求的失败原因（不依赖 reject 值非空，避免 reject() 无参时被吞）
+    // 注意：本文件是纯 JS 的 <script setup>（无 lang="ts"），不要写 TS 类型标注，
+    // 否则 vue 编译器会报 "Missing initializer in const declaration" 使整个 SFC 解析失败。
+    const failures = [];
 
-    if (summaryResponse && summaryResponse.data) {
-      const { summary, by_service } = summaryResponse.data;
+    // N4：趋势区必须**自己的请求落地即收敛**，不能等其它请求。
+    //
+    // Why 不能只改成 Promise.allSettled：那仍要等三个请求**全部 settle** 才往下走，
+    // 趋势区的收敛时机依旧被最慢的那个（alerts）拖着 ⇒ 用户仍看到「加载中...」数秒
+    // 才变「暂无趋势数据」，缺陷形态没变，只是从「串行等待」变成「并行等齐」。
+    // 所以趋势区单独挂自己的 finally：谁先回来谁先收敛。
+    const trendTask = api.cost
+      .getTrend({
+        days:
+          timeRange.value === "today" ? 7 : timeRange.value === "week" ? 7 : 30,
+      })
+      .then((trendResponse) => {
+        costTrend.value = trendResponse?.data?.trend || [];
+      })
+      .catch((error) => {
+        // 失败也要收敛到空态（不允许永远停在「加载中...」）
+        failures.push(error);
+      })
+      .finally(() => {
+        if (!isDisposed) loadingTrend.value = false;
+      });
 
-      // 更新成本数据
-      costData.totalCost = summary.total_cost || 0;
-      costData.totalCalls = summary.total_calls || 0;
-      costData.avgCost = summary.average_cost_per_call || 0;
+    const summaryTask = api.cost
+      .getSummary({ time_range: timeRange.value })
+      .then((summaryResponse) => {
+        if (summaryResponse && summaryResponse.data) {
+          const { summary, by_service } = summaryResponse.data;
 
-      // 更新API统计
-      apiStats.value = Object.entries(by_service || {}).map(
-        ([name, stats]) => ({
-          name: getServiceDisplayName(name),
-          calls: stats.calls || 0,
-          cost: stats.cost || 0,
-        }),
-      );
-    }
+          // 更新成本数据
+          costData.totalCost = summary.total_cost || 0;
+          costData.totalCalls = summary.total_calls || 0;
+          costData.avgCost = summary.average_cost_per_call || 0;
 
-    // 获取成本趋势
-    const trendResponse = await api.cost.getTrend({
-      days:
-        timeRange.value === "today" ? 7 : timeRange.value === "week" ? 7 : 30,
-    });
+          // 更新API统计
+          apiStats.value = Object.entries(by_service || {}).map(
+            ([name, stats]) => ({
+              name: getServiceDisplayName(name),
+              calls: stats.calls || 0,
+              cost: stats.cost || 0,
+            }),
+          );
+        }
+      })
+      .catch((error) => {
+        failures.push(error);
+      });
 
-    if (trendResponse && trendResponse.data) {
-      costTrend.value = trendResponse.data.trend || [];
-    }
+    const alertsTask = api.cost
+      .getAlerts()
+      .then((alertsResponse) => {
+        if (alertsResponse && alertsResponse.data) {
+          alerts.value = alertsResponse.data.alerts || [];
 
-    // 获取告警
-    const alertsResponse = await api.cost.getAlerts();
+          // 更新预算使用率
+          const config = alertsResponse.data.config || {};
+          const threshold =
+            timeRange.value === "today"
+              ? config.daily_threshold
+              : config.monthly_threshold;
 
-    if (alertsResponse && alertsResponse.data) {
-      alerts.value = alertsResponse.data.alerts || [];
+          if (threshold && threshold > 0) {
+            costData.budgetThreshold = threshold;
+            costData.budgetUsage = Math.round(
+              (costData.totalCost / threshold) * 100,
+            );
+          }
+        }
+      })
+      .catch((error) => {
+        failures.push(error);
+      });
 
-      // 更新预算使用率
-      const config = alertsResponse.data.config || {};
-      const threshold =
-        timeRange.value === "today"
-          ? config.daily_threshold
-          : config.monthly_threshold;
+    // 三个子任务各自 catch，因此这里 await 不会因单个失败提前 reject
+    // （否则未完成的兄弟 promise 会变成 unhandled rejection）。
+    await Promise.all([trendTask, summaryTask, alertsTask]);
 
-      if (threshold && threshold > 0) {
-        costData.budgetThreshold = threshold;
-        costData.budgetUsage = Math.round(
-          (costData.totalCost / threshold) * 100,
-        );
-      }
+    // 任一子请求失败仍按原口径报错（不因并行化而吞掉失败）
+    if (failures.length > 0) {
+      throw failures[0];
     }
   } catch (error) {
     // N6：区分「认证未就绪/会话过期」与「真故障」，且卸载后不弹。
@@ -423,6 +472,8 @@ const loadCostData = async () => {
   } finally {
     if (!isDisposed) {
       loading.value = false;
+      // 兜底：任何路径都不允许趋势区停在「加载中...」
+      loadingTrend.value = false;
     }
   }
 };

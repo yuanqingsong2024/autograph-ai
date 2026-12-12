@@ -25,8 +25,18 @@
             </div>
           </template>
 
+          <!-- N3：加载中只显示加载态——数据未回来前不判空，避免先闪「暂无品牌档案」
+               再跳表格（首帧 profiles=[] 且 loading 未收敛 ⇒ 命中 v-else 空态）。 -->
+          <el-skeleton
+            v-if="loading"
+            :rows="5"
+            animated
+            class="profiles-loading"
+            data-testid="profiles-loading"
+          />
+
           <el-table
-            v-if="profiles.length"
+            v-else-if="profiles.length"
             :data="profiles"
             highlight-current-row
             @current-change="handleSelectProfile"
@@ -378,7 +388,9 @@ const emptyForm = (): ProfileForm => ({
 });
 
 // 状态
-const loading = ref(false);
+// N3：首帧即视为加载中。onMounted 才触发 loadProfiles，若初值为 false，
+// 首次渲染会以 profiles=[] 命中「暂无品牌档案」空态，数据回来再跳表格 ⇒ 闪烁。
+const loading = ref(true);
 const profiles = ref<BrandProfileListItem[]>([]);
 const selectedProfile = ref<BrandProfileDetail | null>(null);
 const versions = ref<BrandProfileContent[]>([]);
