@@ -770,7 +770,9 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .navbar {
-  height: 60px;
+  /* A-G4：高度由 Layout.vue 的 .navbar-container 统一提供（--app-navbar-height），
+     此处若再写死 60px 会与父容器 50px 冲突，导致标题行盒被裁掉一半。 */
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1361,7 +1363,6 @@ onUnmounted(() => {
 @media (max-width: 768px) {
   .navbar {
     padding: 0 16px;
-    height: 56px;
   }
 
   .navbar-left {
@@ -1406,7 +1407,6 @@ onUnmounted(() => {
 @media (max-width: 480px) {
   .navbar {
     padding: 0 12px;
-    height: 52px;
   }
 
   .navbar-left {

@@ -73,19 +73,20 @@
                 <el-divider />
 
                 <h4>入口链接</h4>
+                <!-- C-M3：原来「问题地图」只在 tooltip 里解释，界面上是孤立术语。
+                     现在把解释作为常驻可见文案放在按钮下方，不悬停也能读懂。 -->
+                <p class="entry-hint">
+                  「问题地图」在「SEO 优化 → 关键词」页的问题页签里，
+                  按提问意图归类 AI 用户常问的问题，可据此挑选题。
+                </p>
                 <div class="entry-links">
-                  <el-tooltip
-                    content="问题地图（GEO 问题地图）：在「SEO 优化 → 关键词」页的 Tab，按问题意图聚合 AI 用户常见提问，可据此挑选内容选题"
-                    placement="top"
+                  <el-button
+                    type="primary"
+                    link
+                    @click="goToKeywords"
                   >
-                    <el-button
-                      type="primary"
-                      link
-                      @click="goToKeywords"
-                    >
-                      去「GEO 问题地图」挑选问题 →
-                    </el-button>
-                  </el-tooltip>
+                    去「问题地图」挑选问题 →
+                  </el-button>
                   <el-button
                     type="primary"
                     link
@@ -370,6 +371,13 @@ onMounted(() => {
     border-radius: 4px;
     font-size: 12px;
   }
+}
+
+.entry-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted, var(--el-text-color-secondary));
 }
 
 .entry-links {
