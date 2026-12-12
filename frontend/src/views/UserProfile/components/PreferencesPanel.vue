@@ -97,9 +97,13 @@
               </el-col>
               <el-col :xs="24" :sm="12" :md="8">
                 <el-form-item label="动画效果">
+                  <!-- N20：此前 v-model 只改本地 ref，没有 @change ⇒ 开关视觉已翻，
+                       但 reduce-motion 只在点「保存」时才生效 ⇒ 视觉状态与真实系统状态
+                       （以及无障碍树读到的生效状态）脱节。这里补 @change 立即应用。 -->
                   <el-switch
                     v-model="localPreferences.animationsEnabled"
                     size="large"
+                    @change="handleAnimationChange"
                   />
                   <div class="field-hint">启用或禁用界面动画</div>
                 </el-form-item>
@@ -115,7 +119,7 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("PreferencesPanel");
-import { ref, watch, nextTick } from "vue";
+import { ref, watch, nextTick, onMounted } from "vue";
 import { ElMessage } from "element-plus";
 import api from "@/api";
 import { useUserStore } from "@/stores/user";
@@ -152,10 +156,40 @@ const userStore = useUserStore();
 const { setReducedMotion } = useReducedMotion();
 const saving = ref(false);
 
+/**
+ * N20 根因修复：动画开关的初值必须与「真实生效状态」同源。
+ *
+ * 此前初值只取 props.preferences.animationsEnabled，而父组件 userPreferences
+ * 里并没有这个字段（后端返回的是 animations_enabled，合并时未映射），
+ * 于是 `!== false` 恒为 true ⇒ 开关永远显示「开」。
+ * 但真实生效状态来自 useReducedMotion 落的 localStorage（reduce-motion-preference）
+ * ——上次关过动画的用户进来，开关视觉与 aria-checked 都是「开」，
+ * 页面却仍然没有动画，两者相反（N20 报告的现象）。
+ *
+ * 现在：props 里没有明确布尔值时，回落到 localStorage 里的真实生效状态，
+ * 保证「视觉状态 == 无障碍状态 == 生效状态」。
+ */
+const readStoredAnimationsEnabled = () => {
+  try {
+    const stored = localStorage.getItem("reduce-motion-preference");
+    // useReducedMotion 存的是「是否减少动画」：true = 已关闭动画
+    if (stored !== null) return JSON.parse(stored) !== true;
+  } catch (error) {
+    log.warn("读取动画偏好失败，按默认开启处理:", error);
+  }
+  return true;
+};
+
+/** props 明确给了布尔值就用它，否则以真实生效状态为准 */
+const resolveAnimationsEnabled = (pref) =>
+  typeof pref === "boolean" ? pref : readStoredAnimationsEnabled();
+
 const localPreferences = ref({
   theme: props.preferences.theme || "light",
   language: props.preferences.language || "zh-CN",
-  animationsEnabled: props.preferences.animationsEnabled !== false,
+  animationsEnabled: resolveAnimationsEnabled(
+    props.preferences.animationsEnabled,
+  ),
   notifications: {
     email: props.preferences.notifications?.email !== false,
     inApp: props.preferences.notifications?.inApp !== false,
@@ -165,15 +199,26 @@ const localPreferences = ref({
 watch(
   () => props.preferences,
   (newVal) => {
+    const animationsEnabled = resolveAnimationsEnabled(
+      newVal.animationsEnabled,
+    );
     localPreferences.value = {
       theme: newVal.theme || "light",
       language: newVal.language || "zh-CN",
-      animationsEnabled: newVal.animationsEnabled !== false,
+      animationsEnabled,
       notifications: {
         email: newVal.notifications?.email !== false,
         inApp: newVal.notifications?.inApp !== false,
       },
     };
+    /**
+     * N20：偏好从服务端刷新回来时，必须同步把生效状态一起改。
+     *
+     * 只改 localPreferences 会让「开关显示的状态」与「document 上真正生效的
+     * reduce-motion 类」各说各话：服务端说开、本地类还挂着 reduce-motion，
+     * 视觉是「开」而页面仍无动画 —— 这正是 N20 的脱节现象。
+     */
+    applyAnimationPreference(animationsEnabled);
   },
   { deep: true },
 );
@@ -201,6 +246,29 @@ const applyLanguage = (language) => {
 const applyAnimationPreference = (enabled) => {
   setReducedMotion(!enabled);
 };
+
+/**
+ * N20：动画开关变更即生效。
+ *
+ * 只改 localPreferences 不落系统会让「开关视觉状态」与「真实生效状态」分裂：
+ * 用户把动画关掉，页面动画照旧；辅助技术读到的生效状态也不是用户刚选的。
+ * 这里把偏好立即写入（setReducedMotion 内部会落 localStorage 并切 document 类），
+ * 使视觉状态、无障碍状态与真实系统状态三者同源同步。
+ */
+const handleAnimationChange = (enabled) => {
+  applyAnimationPreference(enabled);
+};
+
+/**
+ * N20：首帧就把「生效状态」对齐到「开关显示的状态」。
+ *
+ * 初值可能来自 localStorage 回落（见 resolveAnimationsEnabled），
+ * 此时若不对齐，开关显示「关」而 reduce-motion 类未挂 / 反之，两者仍然分裂。
+ * 对齐后三者（视觉 / aria-checked / document 上的 reduce-motion）同源。
+ */
+onMounted(() => {
+  applyAnimationPreference(localPreferences.value.animationsEnabled);
+});
 
 const savePreferences = async () => {
   saving.value = true;

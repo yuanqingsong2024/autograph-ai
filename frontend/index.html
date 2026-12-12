@@ -321,15 +321,27 @@
     }
 
     // 隐藏加载动画
+    //
+    // D-S1 根因：此前隐藏完全依赖 `window.load` + requestAnimationFrame 轮询。
+    // rAF 在后台标签页/无头环境会被节流甚至停摆，一旦轮询没跑起来，
+    // #loading（z-index:9999 + pointer-events:auto）就永久盖在页面上，
+    // 拦截全屏按钮等一切点击 ⇒ 表现为「点全屏没反应 / 全屏未真正进入」。
+    //
+    // 现在：① fade-out 立即置 pointer-events:none（这一刻起不再拦截点击）；
+    //       ② 定时器兜底清 display；
+    //       ③ 暴露到 window，供 main.js 在 app.mount() 后**确定性**调用。
     function hideLoading() {
       const loading = document.getElementById('loading');
-      if (loading) {
-        loading.classList.add('fade-out');
-        setTimeout(() => {
-          loading.style.display = 'none';
-        }, 500);
-      }
+      if (!loading) return;
+      loading.classList.add('fade-out');
+      // 立即解除点击拦截，不等 500ms 过渡结束
+      loading.style.pointerEvents = 'none';
+      setTimeout(() => {
+        loading.style.display = 'none';
+      }, 500);
     }
+    // main.js 在 app.mount() 之后直接调用，不依赖 load 事件与 rAF
+    window.hideLoading = hideLoading;
 
     // 应用加载完成后隐藏加载动画
     window.addEventListener('load', function () {

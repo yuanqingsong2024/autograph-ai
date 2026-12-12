@@ -86,10 +86,15 @@
                     <el-icon><Edit /></el-icon>
                     提交新版本
                   </el-button>
+                  <!-- D-M4：EP 的 el-popconfirm 默认 width=150px，装不下 20 字中文标题
+                       ⇒ 会断在「注/入」「确/定」中间。显式加宽到 320px，
+                       并配合下方 :deep() 的 word-break 规则禁止 CJK 逐字断行。 -->
                   <el-popconfirm
                     title="归档后将不再注入营销生成，确定归档？"
+                    :width="320"
                     confirm-button-text="归档"
                     cancel-button-text="取消"
+                    popper-class="archive-confirm-popper"
                     :disabled="selectedProfile.status !== 'active'"
                     @confirm="handleArchive"
                   >
@@ -753,5 +758,22 @@ const KVEditor = defineComponent({
   .page-container {
     padding: 12px;
   }
+}
+</style>
+
+<style>
+/* D-M4：归档确认气泡的 popper 被 teleport 到 body，scoped 样式覆盖不到，
+   必须用非 scoped 块按 popper-class 命中。
+   - word-break: keep-all：禁止 CJK 在任意两字之间断行（默认 CJK 规则允许「注/入」处断开）
+   - overflow-wrap: break-word：真的超宽时按词整体换行，而不是逐字拆开 */
+.archive-confirm-popper {
+  max-width: min(92vw, 340px);
+}
+
+.archive-confirm-popper .el-popconfirm__main {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.6;
+  white-space: normal;
 }
 </style>

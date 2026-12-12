@@ -1,0 +1,117 @@
+{
+  "url": "http://127.0.0.1:5399",
+  "variants": [
+    {
+      "variant": "headless-new",
+      "loadingOverlay": {
+        "present": true,
+        "display": "none",
+        "pointerEvents": "none",
+        "visibility": "visible",
+        "zIndex": "9999"
+      },
+      "buttonFound": true,
+      "hitTest": {
+        "rect": {
+          "x": 907,
+          "y": 12,
+          "w": 36,
+          "h": 36
+        },
+        "topTag": "svg",
+        "contains": true
+      },
+      "before": {
+        "fsEl": null,
+        "w": 1280,
+        "h": 800
+      },
+      "afterEnter": {
+        "fsEl": "HTML",
+        "w": 1280,
+        "h": 800,
+        "screenW": 1280,
+        "screenH": 800,
+        "exitBtn": true,
+        "enterBtn": false,
+        "errorBoundary": false,
+        "warningToast": [
+          "加载成本数据失败"
+        ]
+      },
+      "screenshotAfterEnter": "headless-new-enter.png",
+      "afterExit": {
+        "fsEl": null,
+        "w": 1280,
+        "h": 800,
+        "exitBtn": false,
+        "enterBtn": true
+      },
+      "verdict": {
+        "entered": true,
+        "viewportChanged": false,
+        "iconFlipped": true,
+        "exited": true,
+        "iconRestored": true,
+        "noCrash": true,
+        "noWarning": false
+      }
+    },
+    {
+      "variant": "headed",
+      "loadingOverlay": {
+        "present": true,
+        "display": "none",
+        "pointerEvents": "none",
+        "visibility": "visible",
+        "zIndex": "9999"
+      },
+      "buttonFound": true,
+      "hitTest": {
+        "rect": {
+          "x": 907,
+          "y": 12,
+          "w": 36,
+          "h": 36
+        },
+        "topTag": "svg",
+        "contains": true
+      },
+      "before": {
+        "fsEl": null,
+        "w": 1280,
+        "h": 800
+      },
+      "afterEnter": {
+        "fsEl": "HTML",
+        "w": 1280,
+        "h": 800,
+        "screenW": 1280,
+        "screenH": 800,
+        "exitBtn": true,
+        "enterBtn": false,
+        "errorBoundary": false,
+        "warningToast": [
+          "加载成本数据失败"
+        ]
+      },
+      "screenshotAfterEnter": "headed-enter.png",
+      "afterExit": {
+        "fsEl": null,
+        "w": 1280,
+        "h": 800,
+        "exitBtn": false,
+        "enterBtn": true
+      },
+      "verdict": {
+        "entered": true,
+        "viewportChanged": false,
+        "iconFlipped": true,
+        "exited": true,
+        "iconRestored": true,
+        "noCrash": true,
+        "noWarning": false
+      }
+    }
+  ]
+}

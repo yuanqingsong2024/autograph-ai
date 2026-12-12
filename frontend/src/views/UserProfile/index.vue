@@ -288,12 +288,31 @@ const loadPreferences = async () => {
   try {
     const resp = await api.user.getPreferences();
     if (resp?.success && resp.data) {
+      const d = resp.data;
+      /**
+       * N20：字段名口径统一。
+       *
+       * 后端返回的是 snake_case（animations_enabled），而 PreferencesPanel
+       * 读的是 camelCase（animationsEnabled）——此前直接 `...d` 合并，
+       * 面板永远取不到值 ⇒ 开关恒显示「开」，与真实生效状态分裂。
+       * 这里显式映射，兼容 display.animationsEnabled 这种嵌套写法。
+       */
+      const animationsEnabled =
+        typeof d.animationsEnabled === "boolean"
+          ? d.animationsEnabled
+          : typeof d.animations_enabled === "boolean"
+            ? d.animations_enabled
+            : typeof d.display?.animationsEnabled === "boolean"
+              ? d.display.animationsEnabled
+              : undefined;
+
       userPreferences.value = {
         ...userPreferences.value,
-        ...resp.data,
+        ...d,
+        ...(animationsEnabled === undefined ? {} : { animationsEnabled }),
         notifications: {
           ...userPreferences.value.notifications,
-          ...(resp.data.notifications || {}),
+          ...(d.notifications || {}),
         },
       };
     }

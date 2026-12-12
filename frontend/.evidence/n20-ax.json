@@ -1,0 +1,198 @@
+{
+  "base": "http://127.0.0.1:5399",
+  "mutate": false,
+  "steps": [
+    {
+      "phase": "initial",
+      "visual": {
+        "inputAriaChecked": "true",
+        "isCheckedClass": true,
+        "coreBg": "rgb(91, 33, 182)",
+        "knobOffsetPx": 28,
+        "coreWidthPx": 50
+      },
+      "ax": {
+        "role": "switch",
+        "name": "动画效果",
+        "checked": "true",
+        "source": "getFullAXTree/name=动画效果",
+        "allSwitches": [
+          {
+            "name": "邮件通知",
+            "checked": "true"
+          },
+          {
+            "name": "应用内通知",
+            "checked": "true"
+          },
+          {
+            "name": "动画效果",
+            "checked": "true"
+          }
+        ]
+      },
+      "effective": {
+        "docClass": "desktop-device theme-light",
+        "reducedMotionClass": false,
+        "storedPreference": null
+      }
+    },
+    {
+      "phase": "after-click-immediate",
+      "visual": {
+        "inputAriaChecked": "false",
+        "isCheckedClass": false,
+        "coreBg": "rgb(210, 218, 229)",
+        "knobOffsetPx": 16,
+        "coreWidthPx": 50
+      },
+      "ax": {
+        "role": "switch",
+        "name": "动画效果",
+        "checked": "false",
+        "source": "getFullAXTree/name=动画效果",
+        "allSwitches": [
+          {
+            "name": "邮件通知",
+            "checked": "true"
+          },
+          {
+            "name": "应用内通知",
+            "checked": "true"
+          },
+          {
+            "name": "动画效果",
+            "checked": "false"
+          }
+        ]
+      },
+      "effective": {
+        "docClass": "desktop-device theme-light reduce-motion",
+        "reducedMotionClass": true,
+        "storedPreference": "true"
+      }
+    },
+    {
+      "phase": "after-click-600ms",
+      "visual": {
+        "inputAriaChecked": "false",
+        "isCheckedClass": false,
+        "coreBg": "rgb(210, 218, 229)",
+        "knobOffsetPx": 2,
+        "coreWidthPx": 50
+      },
+      "ax": {
+        "role": "switch",
+        "name": "动画效果",
+        "checked": "false",
+        "source": "getFullAXTree/name=动画效果",
+        "allSwitches": [
+          {
+            "name": "邮件通知",
+            "checked": "true"
+          },
+          {
+            "name": "应用内通知",
+            "checked": "true"
+          },
+          {
+            "name": "动画效果",
+            "checked": "false"
+          }
+        ]
+      },
+      "effective": {
+        "docClass": "desktop-device theme-light reduce-motion",
+        "reducedMotionClass": true,
+        "storedPreference": "true"
+      }
+    },
+    {
+      "phase": "after-click-again",
+      "visual": {
+        "inputAriaChecked": "true",
+        "isCheckedClass": true,
+        "coreBg": "rgb(91, 33, 182)",
+        "knobOffsetPx": 28,
+        "coreWidthPx": 50
+      },
+      "ax": {
+        "role": "switch",
+        "name": "动画效果",
+        "checked": "true",
+        "source": "getFullAXTree/name=动画效果",
+        "allSwitches": [
+          {
+            "name": "邮件通知",
+            "checked": "true"
+          },
+          {
+            "name": "应用内通知",
+            "checked": "true"
+          },
+          {
+            "name": "动画效果",
+            "checked": "true"
+          }
+        ]
+      },
+      "effective": {
+        "docClass": "desktop-device theme-light",
+        "reducedMotionClass": false,
+        "storedPreference": "false"
+      }
+    }
+  ],
+  "switchAppeared": true,
+  "located": {
+    "found": true
+  },
+  "verdict": [
+    {
+      "phase": "initial",
+      "visualOn": true,
+      "axChecked": "true",
+      "inputAriaChecked": "true",
+      "axMatchesVisual": false,
+      "inputMatchesVisual": true,
+      "reducedMotionClass": false,
+      "effectiveMatchesVisual": true
+    },
+    {
+      "phase": "after-click-immediate",
+      "visualOn": false,
+      "axChecked": "false",
+      "inputAriaChecked": "false",
+      "axMatchesVisual": false,
+      "inputMatchesVisual": true,
+      "reducedMotionClass": true,
+      "effectiveMatchesVisual": true
+    },
+    {
+      "phase": "after-click-600ms",
+      "visualOn": false,
+      "axChecked": "false",
+      "inputAriaChecked": "false",
+      "axMatchesVisual": false,
+      "inputMatchesVisual": true,
+      "reducedMotionClass": true,
+      "effectiveMatchesVisual": true
+    },
+    {
+      "phase": "after-click-again",
+      "visualOn": true,
+      "axChecked": "true",
+      "inputAriaChecked": "true",
+      "axMatchesVisual": false,
+      "inputMatchesVisual": true,
+      "reducedMotionClass": false,
+      "effectiveMatchesVisual": true
+    }
+  ],
+  "summary": {
+    "allAxMatchVisual": false,
+    "allInputMatchVisual": true,
+    "allEffectiveMatchVisual": true,
+    "offImmediatelyEffective": true
+  }
+}

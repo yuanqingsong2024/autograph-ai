@@ -91,6 +91,14 @@ app.config.errorHandler = (err, vm, info) => {
 // 挂载应用
 app.mount("#app");
 
+// D-S1：挂载完成后**确定性**隐藏启动遮罩。
+// 不再依赖 index.html 里 window.load + requestAnimationFrame 的轮询：
+// rAF 在后台标签页/无头环境会被节流甚至停摆，遮罩（z-index:9999 +
+// pointer-events:auto）一旦残留就会拦截全屏按钮等所有点击。
+if (typeof window !== "undefined" && typeof window.hideLoading === "function") {
+  window.hideLoading();
+}
+
 // 初始化认证 - 不再延迟
 import("./stores/auth")
   .then(({ useAuthStore }) => {
