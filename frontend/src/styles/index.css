@@ -1620,12 +1620,19 @@ html.dark .api-config-tooltip .el-popper__arrow::before,
 /* ==================== D-S5：禁用按钮一律置灰（全站统一） ==================== */
 /* 此前数据采集 API 卡片/爬虫行的「测试」按钮在 disabled 态仍为实色紫/蓝，
    与可用按钮无异，误导用户。这里用高优先级把全站禁用按钮统一为置灰，
-   覆盖组件内联的实色背景（Element Plus disabled 默认即浅灰，此处兜底加固）。 */
+   覆盖组件内联的实色背景（Element Plus disabled 默认即浅灰，此处兜底加固）。
+   注意 1：组件里用 `background:` 简写画渐变时，简写会同时写入 background-image，
+           只覆盖 background-color 挡不住渐变 —— 必须显式 background-image: none。
+   注意 2：不能复用 --el-fill-color-light，它映射到 --surface-sunken(#e8edf3)，
+           是偏蓝的灰（chroma 11），视觉上仍像"带色的按钮"；这里改用中性灰阶。
+   注意 3：暗色主题有更具体的 `html.dark .el-button--xxx:disabled` 规则，
+           因此暗色取值单独列一组，否则会回落到 #374151（带蓝的灰）。 */
 .el-button.is-disabled,
 .el-button:disabled {
-  background-color: var(--el-fill-color-light, #f5f7fa) !important;
-  border-color: var(--el-border-color-lighter, #e4e7ed) !important;
-  color: var(--el-text-color-placeholder, #a8abb2) !important;
+  background-color: var(--btn-disabled-bg, #f2f3f5) !important;
+  background-image: none !important;
+  border-color: var(--btn-disabled-border, #dcdee2) !important;
+  color: var(--btn-disabled-text, #a0a4ab) !important;
   box-shadow: none !important;
   transform: none !important;
   cursor: not-allowed;
@@ -1640,16 +1647,18 @@ html.dark .api-config-tooltip .el-popper__arrow::before,
 .el-button--danger:disabled,
 .el-button--warning.is-disabled,
 .el-button--warning:disabled {
-  background-color: var(--el-fill-color-light, #f5f7fa) !important;
-  border-color: var(--el-border-color-lighter, #e4e7ed) !important;
-  color: var(--el-text-color-placeholder, #a8abb2) !important;
+  background-color: var(--btn-disabled-bg, #f2f3f5) !important;
+  background-image: none !important;
+  border-color: var(--btn-disabled-border, #dcdee2) !important;
+  color: var(--btn-disabled-text, #a0a4ab) !important;
 }
 
 .el-button.is-disabled:hover,
 .el-button:disabled:hover,
 .el-button.is-disabled:focus {
-  background-color: var(--el-fill-color-light, #f5f7fa) !important;
-  border-color: var(--el-border-color-lighter, #e4e7ed) !important;
-  color: var(--el-text-color-placeholder, #a8abb2) !important;
+  background-color: var(--btn-disabled-bg, #f2f3f5) !important;
+  background-image: none !important;
+  border-color: var(--btn-disabled-border, #dcdee2) !important;
+  color: var(--btn-disabled-text, #a0a4ab) !important;
   transform: none !important;
 }

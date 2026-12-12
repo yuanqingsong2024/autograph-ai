@@ -8162,12 +8162,15 @@ body.dark .dashboard .stats-overview .status-badge.status-error .el-icon {
 }
 
 /* 禁用按钮 */
+/* D-S5：原先写死 #374151（chroma 26，明显偏蓝），视觉上仍像"带色的按钮"，
+   与已置灰的浅色主题不一致。改用中性灰令牌，与 index.css 的全局禁用规则同源。 */
 .dark .el-button.is-disabled,
 .dark .el-button.is-disabled:hover,
 .dark .el-button.is-disabled:focus {
-    background: #374151 !important;
-    border-color: #4b5563 !important;
-    color: #6b7280 !important;
+    background: var(--btn-disabled-bg, #2a2f36) !important;
+    background-image: none !important;
+    border-color: var(--btn-disabled-border, #3a4048) !important;
+    color: var(--btn-disabled-text, #7b828b) !important;
 }
 
 /* 按钮图标 */

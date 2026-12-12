@@ -470,13 +470,16 @@ function formatConfigTime(timeStr) {
   transition: all 0.25s ease;
 }
 
-.quick-actions :deep(.el-button--primary) {
+/* D-S5：可用态才画主色渐变；禁用态交给全局 `.el-button:disabled` 统一置灰。
+   此前这里无条件写 `background: linear-gradient(...)`，简写会连 background-image
+   一起写入，导致全局只覆盖 background-color 的禁用规则失效，禁用「测试」仍是实色紫。 */
+.quick-actions :deep(.el-button--primary:not(:disabled):not(.is-disabled)) {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   border: none;
   box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
 }
 
-.quick-actions :deep(.el-button--primary:hover) {
+.quick-actions :deep(.el-button--primary:hover:not(:disabled)) {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }

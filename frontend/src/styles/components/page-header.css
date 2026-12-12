@@ -820,27 +820,35 @@ html.dark .stat-icon.info {
   transition: all 300ms ease;
 }
 
+/* D-S6 / D-G5：此前这里无条件把页眉按钮画成「半透明白底 + 白字」。
+   那是给旧版深紫渐变页眉写的，但本文件里这条规则是**全站无作用域**的，
+   在页眉已改为浅色卡片（--header-bg: #fff）后，浅色页上的「刷新」「保存设置」
+   就成了白字配白底（实测 1.06:1 / 1.17:1），几乎看不见。
+   改为跟随主题令牌：浅色页 = 深墨字 + 白底/主色实底；暗色页由下方暗色块继续覆盖。
+   主色实底用 --header-button-solid（亮 #1557b0 白字 6.95:1 / 暗 #1d4ed8 白字 6.70:1）；
+   不用 --action-primary-active —— 它在 index.css:965 被重映射到 #4c63d2，只有 5.22:1。 */
 .header-actions .el-button--primary {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: var(--color-white);
+  background: var(--header-button-solid, #1557b0);
+  border-color: var(--header-button-solid, #1557b0);
+  color: #ffffff;
 }
 
 .header-actions .el-button--primary:hover {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: rgba(255, 255, 255, 0.4);
+  background: var(--header-button-solid-hover, #134a94);
+  border-color: var(--header-button-solid-hover, #134a94);
   transform: translateY(-1px);
 }
 
 .header-actions .el-button:not(.el-button--primary) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: var(--color-white);
+  background: var(--surface-card, #ffffff);
+  border-color: var(--border-strong, #cbd5e1);
+  color: var(--text-primary, #1f2937);
 }
 
 .header-actions .el-button:not(.el-button--primary):hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: var(--surface-sunken, #f2f4f7);
+  border-color: var(--action-primary);
+  color: var(--action-primary-hover);
   transform: translateY(-1px);
 }
 
@@ -874,6 +882,21 @@ html.dark .page-header-compact .header-actions .el-button,
   box-shadow: var(--header-button-shadow, 0 2px 8px rgba(0, 0, 0, 0.3)) !important;
   border-radius: 8px !important;
   font-weight: 500 !important;
+}
+
+/* 暗色主题主色按钮：上面那条暗色基础规则给的是 rgba(255,255,255,.15) 半透明底，
+   叠在暗色页上配白字只有 2.3:1。主色按钮改用 --header-button-solid
+   （暗色主题下解析为 #1d4ed8，白字 6.70:1）。必须同样带 !important 才能盖过基础规则。 */
+html.dark .header-actions .el-button--primary,
+[data-theme="dark"] .header-actions .el-button--primary,
+.dark .header-actions .el-button--primary,
+html.dark .app-page-header .header-actions .el-button--primary,
+html.dark .page-header-compact .header-actions .el-button--primary,
+[data-theme="dark"] .app-page-header .header-actions .el-button--primary,
+[data-theme="dark"] .page-header-compact .header-actions .el-button--primary {
+  background: var(--header-button-solid, #1d4ed8) !important;
+  border-color: var(--header-button-solid, #1d4ed8) !important;
+  color: #ffffff !important;
 }
 
 /* Dark theme header buttons - hover state */
@@ -979,7 +1002,8 @@ html.dark .header-actions button:hover .el-icon,
 /* ===== Animations ===== */
 @keyframes headerFadeIn {
   from {
-    opacity: 0;
+    /* A-G1：原 from { opacity: 0 } 每次挂载都让整个页眉闪白一次。改为只位移。 */
+    opacity: 1;
     transform: translateY(-20px);
   }
 
@@ -991,7 +1015,8 @@ html.dark .header-actions button:hover .el-icon,
 
 @keyframes titleSlideIn {
   from {
-    opacity: 0;
+    /* A-G1：同上，标题不再从透明淡入，避免每次加载标题发白。 */
+    opacity: 1;
     transform: translateX(-20px);
   }
 
@@ -1003,7 +1028,9 @@ html.dark .header-actions button:hover .el-icon,
 
 @keyframes subtitleFadeIn {
   from {
-    opacity: 0;
+    /* A-G1：原来 from { opacity: 0 } 会让副标题每次加载都"发白约 1 秒"，
+       首帧文字对比度实测只有 1.06:1。改为仅位移不透明度，文字始终可读。 */
+    opacity: 1;
     transform: translateX(-15px);
   }
 
