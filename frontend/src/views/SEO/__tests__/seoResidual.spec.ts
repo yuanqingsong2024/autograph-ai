@@ -29,13 +29,18 @@ vi.mock("@/components/PageHeader.vue", () => ({
 }));
 
 vi.mock("@/components/SkeletonGrid.vue", () => ({
-  default: defineComponent({ name: "SkeletonGrid", setup: () => () => h("div") }),
+  default: defineComponent({
+    name: "SkeletonGrid",
+    setup: () => () => h("div"),
+  }),
 }));
 
 vi.mock("@/api/modules/seo", () => ({
   seoKeywords: {
     discover: discoverMock,
-    getTracked: vi.fn().mockResolvedValue({ success: true, data: { keywords: [] } }),
+    getTracked: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: { keywords: [] } }),
     expand: vi.fn(),
     fanoutQuestions: vi.fn(),
     addTracked: vi.fn(),
@@ -102,21 +107,30 @@ const tableStubs = {
   },
   "el-button": {
     emits: ["click"],
-    template: "<button class='stub-btn' @click=\"$emit('click')\"><slot /></button>",
+    template:
+      "<button class='stub-btn' @click=\"$emit('click')\"><slot /></button>",
   },
   "el-icon": passthrough,
-  "el-tag": { props: ["type", "size"], template: "<span class='stub-tag'><slot /></span>" },
+  "el-tag": {
+    props: ["type", "size"],
+    template: "<span class='stub-tag'><slot /></span>",
+  },
   "el-alert": {
     props: ["title", "type"],
     template: "<div class='stub-alert'>{{ title }}<slot /></div>",
   },
-  "el-empty": { props: ["description"], template: "<div class='stub-empty'>{{ description }}</div>" },
+  "el-empty": {
+    props: ["description"],
+    template: "<div class='stub-empty'>{{ description }}</div>",
+  },
   "el-progress": { template: "<div />" },
   "el-checkbox": { template: "<label><slot /></label>" },
   "el-checkbox-group": passthrough,
   "el-select": passthrough,
   "el-option": { template: "<div />" },
-  "el-dialog": { template: "<div class='stub-dialog'><slot /><slot name='footer' /></div>" },
+  "el-dialog": {
+    template: "<div class='stub-dialog'><slot /><slot name='footer' /></div>",
+  },
   // el-table 通过 provide 把行交给列；列按 row 渲染默认插槽（复用仓内既有桩式样）。
   // ⚠️ 必须提供「活引用」：provide 里直接取数组会在 setup 时被快照成旧数组，
   // 列表刷新后（赋新数组）列不再更新 ⇒ 断言会读到过期数据。这里用 getter。
@@ -194,8 +208,12 @@ describe("K · B-S2 / N7 关键词发现：五项真实指标 + 空壳行兜底"
     expect(text).toContain("$1.35"); // CPC + 币种
 
     // ⛔ 空壳形态：裸「/月」、裸「¥」
-    expect(wrapper.findAll(".kw-metric").map((n) => n.text())).not.toContain("/月");
-    expect(wrapper.findAll(".kw-metric").map((n) => n.text())).not.toContain("¥");
+    expect(wrapper.findAll(".kw-metric").map((n) => n.text())).not.toContain(
+      "/月",
+    );
+    expect(wrapper.findAll(".kw-metric").map((n) => n.text())).not.toContain(
+      "¥",
+    );
     wrapper.unmount();
   });
 
@@ -217,7 +235,11 @@ describe("K · B-S2 / N7 关键词发现：五项真实指标 + 空壳行兜底"
   it("K3 · 字段不全的行不渲染（不出现半空行），只保留完整行", async () => {
     const missingCpc = { ...GOOD_ROW, keyword: "缺CPC的词", cpc: undefined };
     const missingIntent = { ...GOOD_ROW, keyword: "缺意图的词", intent: "" };
-    const wrapper = await mountAndDiscover([GOOD_ROW, missingCpc, missingIntent]);
+    const wrapper = await mountAndDiscover([
+      GOOD_ROW,
+      missingCpc,
+      missingIntent,
+    ]);
 
     const vm = wrapper.vm as any;
     expect(vm.discoveredKeywords).toHaveLength(1);
@@ -258,7 +280,12 @@ describe("A · B-S3 SEO 分析：建议结构化渲染 + 评分口径可解释",
     overall_score: 75,
     overall_grade: "C",
     summary: "内容整体尚可",
-    seo: { score: 39, grade: "F", title: { issues: [] }, keywords: { issues: [] } },
+    seo: {
+      score: 39,
+      grade: "F",
+      title: { issues: [] },
+      keywords: { issues: [] },
+    },
     readability: {
       score: 80,
       level: "easy",
@@ -267,7 +294,12 @@ describe("A · B-S3 SEO 分析：建议结构化渲染 + 评分口径可解释",
       long_sentences_count: 1,
       issues: [],
     },
-    sentiment: { sentiment: "neutral", confidence: 0.6, positive_words: 1, negative_words: 1 },
+    sentiment: {
+      sentiment: "neutral",
+      confidence: 0.6,
+      positive_words: 1,
+      negative_words: 1,
+    },
     sensitive: { has_sensitive: false, count: 0, words: [] },
   };
 
@@ -312,9 +344,22 @@ describe("A · B-S3 SEO 分析：建议结构化渲染 + 评分口径可解释",
         },
         seo: {
           scope: "SEO",
-          weights: { title: 0.2, keywords: 0.25, content: 0.25, structure: 0.2, readability: 0.1 },
-          formula: "SEO总分 = 标题*0.2 + 关键词*0.25 + 内容*0.25 + 结构*0.2 + 可读性*0.1",
-          components: { title: 50, keywords: 50, content: 70, structure: 35, readability: 50 },
+          weights: {
+            title: 0.2,
+            keywords: 0.25,
+            content: 0.25,
+            structure: 0.2,
+            readability: 0.1,
+          },
+          formula:
+            "SEO总分 = 标题*0.2 + 关键词*0.25 + 内容*0.25 + 结构*0.2 + 可读性*0.1",
+          components: {
+            title: 50,
+            keywords: 50,
+            content: 70,
+            structure: 35,
+            readability: 50,
+          },
         },
       },
     };
@@ -344,12 +389,18 @@ describe("A · B-S3 SEO 分析：建议结构化渲染 + 评分口径可解释",
 
     // 没有 scoring / score_note 时整块不渲染，也不会凭空出现权重算式
     expect(wrapper.text()).not.toContain("权重算式");
-    expect(wrapper.find('[data-testid="scoring-missing"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="scoring-missing"]').exists()).toBe(
+      false,
+    );
     wrapper.unmount();
   });
 
   it("A4 · 有 score_note 但无 scoring 块 → 如实标注缺口径（不编造算式）", async () => {
-    storeState.analyzeResult = { ...RESULT, suggestions: ["x"], score_note: "两套分析器口径不同" };
+    storeState.analyzeResult = {
+      ...RESULT,
+      suggestions: ["x"],
+      score_note: "两套分析器口径不同",
+    };
     const wrapper = mount(Analyze, { global: { stubs: tableStubs } });
     await flush();
 
@@ -364,7 +415,13 @@ describe("A · B-S3 SEO 分析：建议结构化渲染 + 评分口径可解释",
 /* ==================================================================== */
 describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致性", () => {
   const ROWS = [
-    { id: 1, name: "竞品A", url: "https://example.com", domain_authority: 50, backlinks: 10 },
+    {
+      id: 1,
+      name: "竞品A",
+      url: "https://example.com",
+      domain_authority: 50,
+      backlinks: 10,
+    },
   ];
 
   function conflictError() {
@@ -375,8 +432,15 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
           success: false,
           status: "error",
           error_code: "COMPETITOR_ALREADY_EXISTS",
-          message: "竞品「example.com」已存在于您的竞品列表（当前名称：竞品A）。",
-          data: { id: 1, name: "竞品A", domain: "example.com", created: false, updated: false },
+          message:
+            "竞品「example.com」已存在于您的竞品列表（当前名称：竞品A）。",
+          data: {
+            id: 1,
+            name: "竞品A",
+            domain: "example.com",
+            created: false,
+            updated: false,
+          },
         },
       },
       message: "Request failed with status code 409",
@@ -384,7 +448,10 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
   }
 
   beforeEach(() => {
-    listMock.mockResolvedValue({ success: true, data: { competitors: ROWS, total: 1 } });
+    listMock.mockResolvedValue({
+      success: true,
+      data: { competitors: ROWS, total: 1 },
+    });
     addMock.mockReset();
   });
 
@@ -402,7 +469,13 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
     addMock.mockResolvedValueOnce({
       success: true,
       message: "竞品已更新",
-      data: { id: 1, name: "新名称", domain: "example.com", created: false, updated: true },
+      data: {
+        id: 1,
+        name: "新名称",
+        domain: "example.com",
+        created: false,
+        updated: true,
+      },
     });
     boxConfirm.mockResolvedValueOnce("confirm");
 
@@ -412,7 +485,11 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
 
     // 弹出「已存在」+ 覆盖/取消
     expect(boxConfirm).toHaveBeenCalledTimes(1);
-    const [msg, title, opts] = boxConfirm.mock.calls[0] as [string, string, Record<string, unknown>];
+    const [msg, title, opts] = boxConfirm.mock.calls[0] as [
+      string,
+      string,
+      Record<string, unknown>,
+    ];
     expect(title).toBe("竞品已存在");
     expect(msg).toContain("竞品A");
     expect(opts.confirmButtonText).toBe("覆盖名称");
@@ -421,9 +498,13 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
     // 覆盖提交：overwrite=true，且只有 updated 才报「已更新」
     expect(addMock).toHaveBeenCalledTimes(2);
     expect(addMock.mock.calls[1][2]).toBe(true);
-    expect(msgSuccess.mock.calls.map((c: unknown[]) => c[0])).toContain("竞品名称已更新");
+    expect(msgSuccess.mock.calls.map((c: unknown[]) => c[0])).toContain(
+      "竞品名称已更新",
+    );
     // ⛔ 第一次（409）不得报成功
-    expect(msgSuccess.mock.calls.map((c: unknown[]) => c[0])).not.toContain("竞品已添加");
+    expect(msgSuccess.mock.calls.map((c: unknown[]) => c[0])).not.toContain(
+      "竞品已添加",
+    );
     wrapper.unmount();
   });
 
@@ -437,7 +518,9 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
 
     expect(addMock).toHaveBeenCalledTimes(1); // 没有第二次提交
     expect(msgSuccess).not.toHaveBeenCalled();
-    expect(msgInfo.mock.calls.map((c: unknown[]) => c[0])).toContain("已取消，未修改竞品名称");
+    expect(msgInfo.mock.calls.map((c: unknown[]) => c[0])).toContain(
+      "已取消，未修改竞品名称",
+    );
     wrapper.unmount();
   });
 
@@ -445,19 +528,33 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
     addMock.mockResolvedValueOnce({
       success: true,
       message: "竞品添加成功",
-      data: { id: 2, name: "新名称", domain: "example.com", created: true, updated: false },
+      data: {
+        id: 2,
+        name: "新名称",
+        domain: "example.com",
+        created: true,
+        updated: false,
+      },
     });
     const first = await mountPage();
     await first.vm.handleAdd();
     await flush();
-    expect(msgSuccess.mock.calls.map((c: unknown[]) => c[0])).toContain("竞品已添加");
+    expect(msgSuccess.mock.calls.map((c: unknown[]) => c[0])).toContain(
+      "竞品已添加",
+    );
     first.wrapper.unmount();
 
     msgSuccess.mockClear();
     addMock.mockResolvedValueOnce({
       success: true,
       message: "竞品添加成功",
-      data: { id: 1, name: "竞品A", domain: "example.com", created: false, updated: false },
+      data: {
+        id: 1,
+        name: "竞品A",
+        domain: "example.com",
+        created: false,
+        updated: false,
+      },
     });
     const second = await mountPage();
     await second.vm.handleAdd();
@@ -471,14 +568,26 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
   it("C4 · 覆盖成功后刷新：自定义名称不被丢弃，列表行数与 total 一致", async () => {
     listMock.mockReset();
     listMock
-      .mockResolvedValueOnce({ success: true, data: { competitors: ROWS, total: 1 } })
       .mockResolvedValueOnce({
         success: true,
-        data: { competitors: [{ ...ROWS[0], name: "我的自定义名称" }], total: 1 },
+        data: { competitors: ROWS, total: 1 },
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          competitors: [{ ...ROWS[0], name: "我的自定义名称" }],
+          total: 1,
+        },
       });
     addMock.mockResolvedValueOnce({
       success: true,
-      data: { id: 1, name: "我的自定义名称", domain: "example.com", created: false, updated: true },
+      data: {
+        id: 1,
+        name: "我的自定义名称",
+        domain: "example.com",
+        created: false,
+        updated: true,
+      },
     });
 
     const { wrapper, vm } = await mountPage();
@@ -487,7 +596,9 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
     await flush();
 
     expect(wrapper.text()).toContain("我的自定义名称");
-    expect(wrapper.find('[data-testid="competitor-list-mismatch"]').exists()).toBe(false);
+    expect(
+      wrapper.find('[data-testid="competitor-list-mismatch"]').exists(),
+    ).toBe(false);
     wrapper.unmount();
   });
 
@@ -513,17 +624,27 @@ describe("C · B-S4 / N9 竞品添加：按后端状态标分支 + 列表一致�
     const wrapper = mount(Competitors, { global: { stubs: tableStubs } });
     await flush();
 
-    expect(wrapper.find('[data-testid="competitor-list-mismatch"]').exists()).toBe(false);
+    expect(
+      wrapper.find('[data-testid="competitor-list-mismatch"]').exists(),
+    ).toBe(false);
     wrapper.unmount();
   });
 });
 
 beforeEach(() => {
-  msgSuccess = vi.spyOn(ElMessage, "success").mockImplementation((() => ({})) as never);
-  msgError = vi.spyOn(ElMessage, "error").mockImplementation((() => ({})) as never);
-  msgWarning = vi.spyOn(ElMessage, "warning").mockImplementation((() => ({})) as never);
-  msgInfo = vi.spyOn(ElMessage, "info").mockImplementation((() => ({})) as never);
-  boxConfirm = vi.spyOn(ElMessageBox, "confirm").mockImplementation(
-    (() => Promise.resolve("confirm")) as never,
-  );
+  msgSuccess = vi
+    .spyOn(ElMessage, "success")
+    .mockImplementation((() => ({})) as never);
+  msgError = vi
+    .spyOn(ElMessage, "error")
+    .mockImplementation((() => ({})) as never);
+  msgWarning = vi
+    .spyOn(ElMessage, "warning")
+    .mockImplementation((() => ({})) as never);
+  msgInfo = vi
+    .spyOn(ElMessage, "info")
+    .mockImplementation((() => ({})) as never);
+  boxConfirm = vi
+    .spyOn(ElMessageBox, "confirm")
+    .mockImplementation((() => Promise.resolve("confirm")) as never);
 });
