@@ -113,7 +113,12 @@
       <el-table v-else :data="currentQuestions" size="small">
         <el-table-column prop="position" label="序号" width="60" />
         <el-table-column prop="question_text" label="问题" min-width="200" />
-        <el-table-column prop="intent" label="意图" width="120" />
+        <el-table-column prop="intent" label="意图" width="120">
+          <template #default="{ row }">
+            <!-- C-M2：意图是后端代码（brand_fact / comparison …），不得原样上屏 -->
+            <span :title="row.intent">{{ questionIntentLabel(row.intent) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="target_entity" label="目标实体" width="120">
           <template #default="{ row }">
             <span v-if="row.target_entity">{{ row.target_entity }}</span>
@@ -273,7 +278,22 @@
           <el-input v-model="questionForm.text" type="textarea" :rows="3" />
         </el-form-item>
         <el-form-item label="意图" required>
-          <el-input v-model="questionForm.intent" placeholder="如 brand_fact" />
+          <!-- C-M2：占位符里不得出现后端代码 brand_fact；改成中文候选的引导语 -->
+          <el-select
+            v-model="questionForm.intent"
+            filterable
+            allow-create
+            default-first-option
+            class="w-full"
+            placeholder="选择或输入问题意图"
+          >
+            <el-option
+              v-for="(label, value) in QUESTION_INTENT_LABELS"
+              :key="value"
+              :label="label"
+              :value="value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="目标实体">
           <el-input v-model="questionForm.target_entity" placeholder="可选" />
@@ -342,6 +362,7 @@ import {
   type SamplingRun,
   type SamplingResult,
 } from "@/api/modules/geo_trusted";
+import { QUESTION_INTENT_LABELS, questionIntentLabel } from "../geoCopyLabels";
 
 const store = useGeoTrustedStore();
 

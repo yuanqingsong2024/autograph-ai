@@ -9,7 +9,7 @@
               <el-icon class="title-icon"><Aim /></el-icon>
               可引用性评分
             </h1>
-            <p class="page-subtitle">评估内容被 AI 搜索引擎引用的可能性（Citability Score）</p>
+            <p class="page-subtitle">评估内容被 AI 搜索引擎引用的可能性（可引用性评分）</p>
           </div>
         </header>
 
@@ -160,9 +160,9 @@
                 </div>
                 <div class="score-info">
                   <div class="score-grade" :class="scoreGradeClass">
-                    {{ result.grade }}
+                    {{ citabilityGradeLabel(result.grade) }}
                   </div>
-                  <div class="score-label">Citability Score</div>
+                  <div class="score-label">可引用性评分</div>
                   <div class="score-meta">
                     字数: {{ result.word_count }} 字（后端口径） |
                     可引用句: {{ result.quotable_sentences?.length || 0 }}
@@ -411,7 +411,11 @@
               <span :class="getScoreClass(row.score)">{{ row.score }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="grade" label="等级" width="60" />
+          <el-table-column prop="grade" label="等级" width="60">
+            <template #default="{ row }">
+              {{ citabilityGradeLabel(row.grade) }}
+            </template>
+          </el-table-column>
           <el-table-column label="操作" width="80">
             <template #default="{ row }">
               <el-button
@@ -467,6 +471,10 @@ import { geoSchema, type GenerateSchemaRequest } from '@/api/modules/geoSchema';
 import { tryTakeHandoff } from '@/utils/handoff';
 import SchemaGeneratorDrawer from '@/components/SchemaGeneratorDrawer.vue';
 import { formatImpactPercent, sumContributions, hasExplicitDateSignal } from './citabilityDisplay';
+import {
+  citabilityGradeLabel,
+  CITABILITY_AUTHORITY_NAME,
+} from './geoCopyLabels';
 
 const router = useRouter();
 
@@ -519,7 +527,7 @@ const compareDimensions = [
   { key: 'selfContainment', name: '自包含' },
   { key: 'structure', name: '结构' },
   { key: 'statistics', name: '数据' },
-  { key: 'authority', name: '权威' },
+  { key: 'authority', name: CITABILITY_AUTHORITY_NAME },
 ];
 
 // F5: 历史抽屉
@@ -647,11 +655,11 @@ async function deleteHistoryRun(runId: number) {
 
 // 五维配置（键限定为 GEOBreakdown 的维度键，保证 breakdown[key] 索引类型安全）
 const dimensionConfig: Record<keyof GEOBreakdown, { name: string; weight: number; key: string; explanation: string }> = {
-  answerBlock: { name: 'Answer Block 潜力', weight: 30, key: 'answer_block', explanation: '内容是否容易被 AI 选为直接引用片段' },
+  answerBlock: { name: '答案块潜力', weight: 30, key: 'answer_block', explanation: '内容是否容易被 AI 选为直接引用片段' },
   selfContainment: { name: '自包含性', weight: 25, key: 'self_containment', explanation: '内容是否完整，无需外部链接即可理解' },
   structure: { name: '结构化程度', weight: 20, key: 'structure', explanation: '标题、列表、表格等结构元素的完整性' },
   statistics: { name: '数据统计', weight: 15, key: 'statistics', explanation: '是否包含具体数据和统计信息' },
-  authority: { name: '权威性', weight: 10, key: 'authority', explanation: '作者资质、内容来源的权威性信号' }
+  authority: { name: CITABILITY_AUTHORITY_NAME, weight: 10, key: 'authority', explanation: '作者资质、内容来源的权威性信号（与内容质量四维中的「权威」不同维度）' }
 };
 
 // 五维数据

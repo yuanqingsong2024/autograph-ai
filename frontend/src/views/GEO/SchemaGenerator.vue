@@ -73,6 +73,13 @@
                 <el-divider />
 
                 <h4>入口链接</h4>
+                <!-- C-M3：「问题地图」是产品内部术语，用户第一次看到无法理解。
+                     这里给一句常驻可见的解释（不只靠 tooltip —— tooltip 需要悬停，
+                     读屏用户与未悬停用户都看不到）。 -->
+                <p class="term-explain" data-testid="question-map-explain">
+                  「GEO 问题地图」= 按问题意图聚合 AI 用户常见提问的清单，位于
+                  「SEO 优化 → 关键词」页的页签内，可据此挑选内容选题。
+                </p>
                 <div class="entry-links">
                   <el-tooltip
                     content="问题地图（GEO 问题地图）：在「SEO 优化 → 关键词」页的 Tab，按问题意图聚合 AI 用户常见提问，可据此挑选内容选题"
@@ -377,6 +384,14 @@ onMounted(() => {
   flex-direction: column;
   gap: 8px;
   margin-top: 8px;
+}
+
+/* C-M3：术语解释常驻可见，不依赖 tooltip 悬停 */
+.term-explain {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 1024px) {

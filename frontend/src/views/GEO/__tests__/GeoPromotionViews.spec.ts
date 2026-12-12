@@ -68,11 +68,16 @@ describe("MonitoringWorkspace 未测量空态", () => {
 });
 
 describe("来源标签契约", () => {
-  it("四类来源标签与设计完全一致", () => {
-    expect(SOURCE_LABELS.model_api).toBe("API 模型样本");
-    expect(SOURCE_LABELS.manual_import).toBe("人工导入样本");
-    expect(SOURCE_LABELS.browser_automation).toBe("受控浏览器样本");
-    expect(SOURCE_LABELS.generic_web_search).toBe("通用网页搜索观察");
+  it("四类来源标签全部为中文，且不残留英文 token（C-M2）", () => {
+    expect(SOURCE_LABELS.model_api).toBe("模型接口采样");
+    expect(SOURCE_LABELS.manual_import).toBe("人工导入采样");
+    expect(SOURCE_LABELS.browser_automation).toBe("受控浏览器采样");
+    expect(SOURCE_LABELS.generic_web_search).toBe("通用网页搜索采样");
+    // 任何标签都不得出现原始英文 token 或旧写法
+    for (const label of Object.values(SOURCE_LABELS)) {
+      expect(label).not.toMatch(/[A-Za-z]/);
+      expect(label).not.toContain("样本");
+    }
   });
 
   it("标签键集合恰好覆盖四类来源", () => {

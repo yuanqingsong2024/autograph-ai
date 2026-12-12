@@ -5,7 +5,7 @@
 
     <div class="geo-promotion__header">
       <div class="geo-promotion__title-wrapper">
-        <h2 class="geo-promotion__title">可信 GEO 推广工作台</h2>
+        <h2 class="geo-promotion__title">GEO 推广工作台</h2>
         <el-tag v-if="store.hasActiveBrand" type="success" size="small" effect="light">
           {{ store.currentBrand?.brand.canonical_name ?? "" }}
         </el-tag>
