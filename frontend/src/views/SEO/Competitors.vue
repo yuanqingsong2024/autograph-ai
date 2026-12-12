@@ -13,6 +13,27 @@
           :compact="true"
         />
 
+        <!-- B-G7：统计卡 —— 三项指标全部由真实列表数据派生（无数据时显示「—」，不写死 0） -->
+        <div class="stats-row" data-test="competitors-stats">
+          <el-card class="stat-card" shadow="never">
+            <div class="stat-value" data-test="stat-total">{{ stats.total }}</div>
+            <div class="stat-label">竞品总数</div>
+            <div class="stat-hint">已添加的竞品网站数量</div>
+          </el-card>
+          <el-card class="stat-card" shadow="never">
+            <div class="stat-value" data-test="stat-weekly">{{ stats.analyzedThisWeek }}</div>
+            <div class="stat-label">本周分析</div>
+            <div class="stat-hint">近 7 天内有分析记录的竞品数</div>
+          </el-card>
+          <el-card class="stat-card" shadow="never">
+            <div class="stat-value" data-test="stat-da">{{ stats.avgDomainAuthority }}</div>
+            <div class="stat-label">平均域名权重</div>
+            <div class="stat-hint">
+              {{ stats.daSampleCount > 0 ? `基于 ${stats.daSampleCount} 个有数据的竞品` : '暂无域名权重数据' }}
+            </div>
+          </el-card>
+        </div>
+
         <!-- 竞品列表 -->
         <el-card class="competitors-card" shadow="never">
           <template #header>
@@ -74,12 +95,17 @@
             </el-table-column>
           </el-table>
 
-          <!-- B-G7：空状态下给引导说明，覆盖 headerStats 的 0/0/0.0 -->
-          <div v-if="!loading && competitors.length === 0" class="empty-guidance">
+          <!-- B-G7 / B-M2：空状态下给引导说明，替代「下半屏大面积空白」 -->
+          <div v-if="!loading && competitors.length === 0" class="empty-guidance" data-test="competitors-empty">
             <el-icon><InfoFilled /></el-icon>
-            <span>
-              当前竞品总数 {{ competitors.length }}。添加竞品后系统会自动抓取域名权重、外链数据，并在「本周分析」中显示统计。
-            </span>
+            <div class="empty-guidance-body">
+              <div class="empty-guidance-title">还没有添加任何竞品</div>
+              <ol class="empty-guidance-steps">
+                <li>点击右上角「添加竞品」，填入竞品名称与网址（需以 http:// 或 https:// 开头）。</li>
+                <li>添加后点该行的「分析」，系统会抓取域名权重、外链与页面指标。</li>
+                <li>数据回来后，上方「本周分析」「平均域名权重」会同步更新，并可与自己的站点做对比。</li>
+              </ol>
+            </div>
           </div>
         </el-card>
 
@@ -127,7 +153,44 @@ const addErrors = reactive({ name: '', url: '' })
 
 const headerStats = computed(() => [
   { value: competitors.value.length, label: '竞品数', type: 'primary' }
-])
+]);
+
+/**
+ * B-G7：统计卡数据 —— 全部由真实列表派生，不写死任何常量。
+ *
+ * - total：列表长度
+ * - analyzedThisWeek：last_analyzed 落在近 7 天内的条数（无时间戳的不计）
+ * - avgDomainAuthority：对有数值的 domain_authority 取平均；无样本时显示「—」
+ *   （显示 0.0 会被读成「权重真的是 0」，与「没有数据」混为一谈）
+ */
+const stats = computed(() => {
+  const rows = competitors.value;
+  const now = Date.now();
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+  const analyzedThisWeek = rows.filter((row) => {
+    if (!row?.last_analyzed) return false;
+    const ts = new Date(row.last_analyzed).getTime();
+    if (Number.isNaN(ts)) return false;
+    return now - ts <= WEEK_MS;
+  }).length;
+
+  const daValues = rows
+    .map((row) => Number(row?.domain_authority))
+    .filter((value) => Number.isFinite(value) && value > 0);
+
+  const avgDa =
+    daValues.length > 0
+      ? (daValues.reduce((sum, value) => sum + value, 0) / daValues.length).toFixed(1)
+      : '—';
+
+  return {
+    total: rows.length,
+    analyzedThisWeek,
+    avgDomainAuthority: avgDa,
+    daSampleCount: daValues.length,
+  };
+});
 
 function formatNumber(num: number): string {
   if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M'
@@ -268,6 +331,41 @@ onMounted(() => {
   align-items: center;
 }
 
+/* B-G7：统计卡 —— 三列自适应，窄屏回落为单列 */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--page-gap, 12px);
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.stat-card {
+  border-radius: var(--radius-md, 12px);
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--el-text-color-primary);
+}
+
+.stat-label {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+}
+
+.stat-hint {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
 .competitors-card {
   border-radius: var(--radius-md, 12px);
 }
@@ -288,7 +386,7 @@ onMounted(() => {
 /* B-G7 / B-M2：空状态引导文案，替代「下半屏大面积空白」 */
 .empty-guidance {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   margin-top: 12px;
   padding: 12px 16px;
@@ -300,6 +398,18 @@ onMounted(() => {
   .el-icon {
     color: var(--el-color-primary);
     flex-shrink: 0;
+    margin-top: 2px;
   }
+}
+
+.empty-guidance-title {
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+
+.empty-guidance-steps {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
 }
 </style>

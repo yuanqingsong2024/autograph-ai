@@ -55,6 +55,17 @@ vi.mock("element-plus", async (importOriginal) => {
 
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  // @/api/modules/quota → @/api/client → @/router 会在模块加载期创建 router 并挂导航钩子，
+  // 只 mock useRouter 会因缺导出直接抛错，这里补齐用到的工厂与实例方法。
+  createRouter: () => ({
+    push: vi.fn(),
+    beforeEach: vi.fn(),
+    afterEach: vi.fn(),
+    onError: vi.fn(),
+    isReady: vi.fn(() => Promise.resolve(true)),
+  }),
+  createWebHistory: () => ({}),
+  createWebHashHistory: () => ({}),
 }));
 
 const FormStub = defineComponent({
