@@ -269,6 +269,7 @@ import { useGeoStore } from "@/stores/geo";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import ReportCard from "./components/ReportCard.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import { normalizeSuggestions } from "./suggestionCopy";
 
 const geoStore = useGeoStore();
 
@@ -315,23 +316,13 @@ function handleReset() {
   geoStore.resetResult();
 }
 
-// 建议去重（C-G5：删除 [ARTICLE] 占位、合并同一建议的多种表述）
-const dedupedSuggestions = computed(() => {
-  const list = result.value?.suggestions || [];
-  const seen = new Set<string>();
-  const out: typeof list = [];
-  for (const s of list) {
-    // 归一化签名：去掉 [ARTICLE] 等占位符与空白后按语义去重
-    const sig = `${s.category ?? ''}|${(s.message ?? s.action ?? '')
-      .replace(/\[[A-Z]+\]/g, '')
-      .replace(/\s+/g, '')
-      .slice(0, 40)}`;
-    if (seen.has(sig)) continue;
-    seen.add(sig);
-    out.push(s);
-  }
-  return out;
-});
+// 建议去重 + 占位符映射（C-G5）
+//
+// 缺陷：后端 message 里带着 `[ARTICLE]` 这类内部枚举占位（见 suggestionCopy.ts 头注释），
+// 前端原样渲染就成了「[ARTICLE] 建议增加 FAQ 结构」。这里两件事一起做：
+//   1. 把占位符映射成中文内容类型定语（⛔ 不是删掉该条建议）
+//   2. 按语义签名去重（同一占位符产生的两种表述合并）
+const dedupedSuggestions = computed(() => normalizeSuggestions(result.value?.suggestions || []))
 
 // 得分环样式
 function scoreRingStyle(score: number) {

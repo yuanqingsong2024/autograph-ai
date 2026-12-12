@@ -353,11 +353,23 @@
             </el-card>
           </template>
 
-          <!-- 初始状态 -->
-          <el-empty v-if="!auditLoading && !auditResult && !compareResult && !auditError" description="输入网站 URL 开始 GEO 审计">
+          <!-- 初始状态（C-G3）：空态收敛 —— 给「做什么 / 得到什么」的引导，避免半屏留白 -->
+          <el-empty
+            v-if="!auditLoading && !auditResult && !compareResult && !auditError"
+            description="输入网站 URL 开始 GEO 审计"
+          >
             <template #image>
               <el-icon :size="60"><Cpu /></el-icon>
             </template>
+            <div class="empty-guide" data-testid="site-audit-empty-guide">
+              <p class="empty-guide__desc">
+                审计会抓取站点页面，从 E-E-A-T、可回答性、结构、可读性四个维度打分，
+                并给出可执行的修复清单与问题页面排名。
+              </p>
+              <p class="empty-guide__hint">
+                建议先从首页开始；页面数越多耗时越长。
+              </p>
+            </div>
           </el-empty>
         </div>
       </div>
@@ -665,6 +677,8 @@ function getUrlPath(url: string): string {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* C-G3：结果区不再撑出半屏空白 —— 空态高度由内容决定 */
+  min-height: 0;
 }
 
 .tool-card,
@@ -1061,5 +1075,27 @@ function getUrlPath(url: string): string {
   .main-content {
     grid-template-columns: 1fr;
   }
+}
+/* C-G3：空态收敛 —— 引导文案与说明，避免结果区半屏留白 */
+.empty-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.empty-guide__desc,
+.empty-guide__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-guide__hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
 }
 </style>

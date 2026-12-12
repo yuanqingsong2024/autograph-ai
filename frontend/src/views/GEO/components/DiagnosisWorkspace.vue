@@ -27,7 +27,7 @@
             <span v-else class="text-muted">未冻结</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
+        <el-table-column label="操作" width="300" fixed="right">
           <template #default="{ row }">
             <el-button
               link
@@ -75,15 +75,27 @@
                 </el-button>
               </span>
             </el-tooltip>
-            <!-- C-G2：补删除入口（草稿可删；实际删除由后端校验，本卡不真删红线数据） -->
+            <!-- C-G2：草稿可硬删；已冻结集只能归档（后端 DELETE 只允许 frozen→archived，
+                 其余状态返回 409）—— 按钮与后端接口语义一一对应，⛔ 不会点了报 405 -->
             <el-button
               v-if="row.status === 'draft'"
               link
               type="danger"
               size="small"
+              data-testid="delete-question-set"
               @click="deleteQuestionSet(row)"
             >
               删除
+            </el-button>
+            <el-button
+              v-else-if="row.status === 'frozen'"
+              link
+              type="warning"
+              size="small"
+              data-testid="archive-question-set"
+              @click="archiveQuestionSet(row)"
+            >
+              归档
             </el-button>
           </template>
         </el-table-column>
@@ -192,16 +204,26 @@
             >
               取消
             </el-button>
-            <!-- C-G2：终态采样运行补删除入口（实际删除由后端校验，本卡只补入口与调用） -->
-            <el-button
+            <!-- C-G2：终态采样运行删除入口。
+                 后端目前**没有** DELETE /sampling-runs/{id}（归 BE-R2d 补），
+                 直接可点必然落到 405 Method Not Allowed。按「禁用态要给出原因」的
+                 规范：按钮置灰，原因写成按钮旁的可见文字（不能只靠 tooltip/弹窗）。 -->
+            <span
               v-if="['cancelled', 'failed', 'succeeded', 'partial_failed'].includes(row.status)"
-              link
-              type="danger"
-              size="small"
-              @click.stop="deleteRun(row)"
+              class="run-delete-slot"
             >
-              删除
-            </el-button>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                disabled
+                data-testid="delete-run"
+                @click.stop="deleteRun(row)"
+              >
+                删除
+              </el-button>
+              <span class="run-delete-hint" data-testid="delete-run-hint">接口待后端补齐</span>
+            </span>
           </template>
         </el-table-column>
       </el-table>
@@ -605,7 +627,13 @@ async function cancelRun(run: SamplingRun): Promise<void> {
   }
 }
 
-/** C-G2：删除问题集入口（仅草稿可发起；实际删除由后端校验，本卡不真删红线数据）。 */
+/** C-G2：删除草稿问题集。
+ *
+ * 后端 `DELETE /geo-promotion/question-sets/{id}` 按状态分派：draft → 硬删（200，
+ * status=deleted）；frozen → 归档（200，status=archived）；archived → 409。
+ * 因此草稿走「删除」、已冻结走「归档」，两个按钮都能真的完成操作。
+ * ⛔ 不得把后端拒绝包装成成功提示（那会让用户以为数据已处理）。
+ */
 async function deleteQuestionSet(set: QuestionSet): Promise<void> {
   if (set.status !== "draft") {
     ElMessage.warning("仅草稿状态的问题集可删除");
@@ -626,13 +654,48 @@ async function deleteQuestionSet(set: QuestionSet): Promise<void> {
     if (currentSet.value?.id === set.id) currentSet.value = null;
     await store.fetchQuestionSets(campaignId.value as number);
   } catch (err) {
-    // 后端 DELETE /geo-promotion/question-sets/{id} 尚未实现时（404），给可读提示
     const status = (err as { response?: { status?: number } })?.response?.status;
+    const backendMsg = extractBackendMessage(err);
     if (status === 404) {
-      ElMessage.warning("后端尚未提供删除接口，请联系开发");
+      ElMessage.warning("后端尚未提供草稿问题集删除接口，请联系开发");
+    } else if (status === 405) {
+      // 405 = 路径存在但方法不允许：说明前后端接口不一致，不能装作成功
+      ElMessage.error("删除接口与后端不一致（405），请联系开发对齐接口");
     } else {
-      const backendMsg = extractBackendMessage(err);
       ElMessage.error(backendMsg || "删除问题集失败");
+    }
+  }
+}
+
+/** C-G2：归档已冻结问题集（后端 DELETE 的合法语义就是 frozen→archived）。 */
+async function archiveQuestionSet(set: QuestionSet): Promise<void> {
+  if (set.status !== "frozen") {
+    ElMessage.warning("仅已冻结的问题集可归档");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确定归档问题集「${set.name}」？归档后它不再出现在新建追踪器/采样中，历史运行与结果保留。`,
+      "归档问题集",
+      { confirmButtonText: "归档", cancelButtonText: "取消", type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  try {
+    await geoTrustedApi.archiveQuestionSet(set.id);
+    ElMessage.success(`问题集「${set.name}」已归档`);
+    if (currentSet.value?.id === set.id) currentSet.value = null;
+    await store.fetchQuestionSets(campaignId.value as number);
+  } catch (err) {
+    const status = (err as { response?: { status?: number } })?.response?.status;
+    const backendMsg = extractBackendMessage(err);
+    if (status === 404) {
+      ElMessage.warning("后端尚未提供问题集归档接口，请联系开发");
+    } else if (status === 405) {
+      ElMessage.error("归档接口与后端不一致（405），请联系开发对齐接口");
+    } else {
+      ElMessage.error(backendMsg || "归档问题集失败");
     }
   }
 }
@@ -662,6 +725,9 @@ async function deleteRun(run: SamplingRun): Promise<void> {
     const status = (err as { response?: { status?: number } })?.response?.status;
     if (status === 404) {
       ElMessage.warning("后端尚未提供删除接口，请联系开发");
+    } else if (status === 405) {
+      // 405 = 路径存在但方法不允许：说明前后端接口不一致，不能装作成功
+      ElMessage.error("删除接口与后端不一致（405），请联系开发对齐接口");
     } else {
       ElMessage.error(extractBackendMessage(err) || "删除采样运行失败");
     }
@@ -676,6 +742,20 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* C-G2：采样运行删除 —— 禁用按钮旁必须给出可见原因（不能只靠 tooltip） */
+.run-delete-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.run-delete-hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  white-space: nowrap;
+}
+
 .frozen-hint {
   font-size: 12px;
   color: var(--el-text-color-secondary);

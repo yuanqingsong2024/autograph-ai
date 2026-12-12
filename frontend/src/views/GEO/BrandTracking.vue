@@ -25,7 +25,10 @@
             </div>
           </template>
           
-          <div v-if="brands.length" class="brands-grid">
+          <div v-if="loading" class="loading-placeholder">
+            <el-icon class="is-loading"><Loading /></el-icon> 加载中...
+          </div>
+          <div v-else-if="brands.length" class="brands-grid">
             <div
               v-for="brand in brands"
               :key="brand.id"
@@ -58,7 +61,23 @@
               </div>
             </div>
           </div>
-          <el-empty v-else description="暂无追踪的品牌" :image-size="60" />
+          <!-- C-G3：空态收敛 —— 不再只留一句「暂无追踪的品牌」+ 大片空白，
+               给出「这是什么 / 为什么空 / 下一步做什么」的引导文案与直接入口 -->
+          <div v-else class="empty-guide" data-testid="brands-empty-guide">
+            <el-icon class="empty-guide__icon"><TrendCharts /></el-icon>
+            <p class="empty-guide__title">还没有追踪中的品牌</p>
+            <p class="empty-guide__desc">
+              品牌追踪会按天统计该品牌在各 AI 搜索平台被引用的次数与情感倾向，
+              用于观察 GEO 优化前后的趋势变化。
+            </p>
+            <p class="empty-guide__hint">
+              品牌名称建议与「品牌档案」中的名称保持一致，便于与监控页的引用检查对齐口径。
+            </p>
+            <el-button type="primary" size="small" @click="showAddDialog = true">
+              <el-icon><Plus /></el-icon>
+              添加第一个追踪品牌
+            </el-button>
+          </div>
         </el-card>
 
         <!-- 趋势图表 -->
@@ -124,11 +143,13 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { TrendCharts, Plus, Refresh, Delete, DataLine } from '@element-plus/icons-vue'
+import { TrendCharts, Plus, Refresh, Delete, DataLine, Loading } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { brandTracking } from '@/api/modules/geoDashboard'
 
 const brands = ref<any[]>([])
+// C-G3：加载态与空态必须分开 —— 数据没回来之前不能先闪「暂无品牌」再跳表格
+const loading = ref(true)
 const selectedBrand = ref<any>(null)
 const trendDays = ref(30)
 const trend = ref<any[]>([])
@@ -149,6 +170,7 @@ const totalNegative = computed(() => trend.value.reduce((sum, t) => sum + (t.neg
 const totalNeutral = computed(() => trend.value.reduce((sum, t) => sum + (t.neutral || 0), 0))
 
 async function loadBrands() {
+  loading.value = true
   try {
     // 统一响应解包：拦截器已按 success===false reject，resolve 即成功，直接读 data。
     // ⛔ 不判 res.code===200 —— BaseResponse 无 code 字段（实测 backend/models/schemas.py），
@@ -160,6 +182,8 @@ async function loadBrands() {
     }
   } catch (error) {
     console.error('加载品牌失败:', error)
+  } finally {
+    loading.value = false
   }
 }
 
@@ -360,5 +384,52 @@ onMounted(() => {
   font-size: 24px;
   font-weight: 700;
   color: var(--el-text-color-primary);
+}
+
+/* C-G3：空态收敛 —— 内容集中、有引导文案，不留大片空白 */
+.empty-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.empty-guide__icon {
+  font-size: 40px;
+  color: var(--el-text-color-placeholder);
+}
+
+.empty-guide__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.empty-guide__desc,
+.empty-guide__hint {
+  margin: 0;
+  max-width: 520px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-guide__hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.loading-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 </style>
