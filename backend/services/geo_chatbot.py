@@ -168,7 +168,7 @@ class GEOConversationalEngine:
             "summary": "您的 GEO 可引用性综合得分为 72/100。",
             "visualization": {
                 "type": "radar_chart",
-                "title": "GEO Citability Score",
+                "title": "GEO 可引用性评分（五维）",
                 "data": {
                     "answer_block": 75,
                     "self_containment": 68,

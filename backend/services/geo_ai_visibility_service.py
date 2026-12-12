@@ -625,15 +625,37 @@ class GeoAIVisibilityService:
         items = [self._run_row(user_id, run) for run in page]
         return items, total
 
+    # 运行终态：一旦进入终态，仍停留在 pending 的观测行**不可能再被执行**，
+    # 必须计入失败数，否则覆盖率会与运行状态自相矛盾（N17）。
+    _TERMINAL_RUN_STATUSES = frozenset(
+        {"succeeded", "partial_failed", "failed", "cancelled", "needs_user_action"}
+    )
+
+    @staticmethod
+    def _effective_observation_status(status: str, run_status: Optional[str]) -> str:
+        """把观测行的真实执行状态归一化。
+
+        N17 根因：run 已是终态（如 `failed`）时，未被执行到的观测行仍留在
+        `pending`，覆盖率按 `pending` 单独计数而不展示 ⇒ 页面出现
+        「已答 0/期望 1·无答案 0·失败 0」（合计 0/1）却同时显示「失败(手动)」。
+        这里把终态运行里的 pending 观测视为失败：它确实没跑成功。
+        """
+        if status == "pending" and run_status in GeoAIVisibilityService._TERMINAL_RUN_STATUSES:
+            return "failed"
+        return status
+
     def _run_row(self, user_id: int, run: GEOSamplingRun) -> dict[str, Any]:
         observations = self.db.query(GEOAIObservation).filter(
             GEOAIObservation.user_id == user_id,
             GEOAIObservation.run_id == run.id,
         ).all()
         expected = len(observations)
-        completed = sum(1 for o in observations if o.status == "completed")
-        failed = sum(1 for o in observations if o.status == "failed")
-        pending = sum(1 for o in observations if o.status == "pending")
+        statuses = [
+            self._effective_observation_status(o.status, run.status) for o in observations
+        ]
+        completed = sum(1 for s in statuses if s == "completed")
+        failed = sum(1 for s in statuses if s == "failed")
+        pending = sum(1 for s in statuses if s == "pending")
         trigger = {"baseline": "baseline", "retest": "scheduled"}.get(run.purpose, "manual")
         # 推断本次运行使用的引擎：观测行真实值 > 追踪器配置 > 兜底 own_model_api。
         # 为什么：头部/正文都要展示引擎可读名，且不暴露技术字段码。
@@ -721,10 +743,12 @@ class GeoAIVisibilityService:
                 continue
 
             coverage["expected"] += 1
-            if obs.status == "completed":
+            # N17：口径与运行状态一致 —— 终态运行里未执行的 pending 观测计为失败
+            obs_status = self._effective_observation_status(obs.status, run.status)
+            if obs_status == "completed":
                 coverage["completed"] += 1
                 coverage["no_answer"] += 1 if obs.answer_status == "no_answer" else 0
-            elif obs.status == "failed":
+            elif obs_status == "failed":
                 coverage["failed"] += 1
             else:
                 coverage["pending"] += 1

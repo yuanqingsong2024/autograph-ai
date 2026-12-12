@@ -127,8 +127,11 @@ class CrossPlatformSimulator:
             "strengths": ["学术搜索", "信息聚合", "知识整理"],
         },
         "hailuoai": {
-            "name": "Claude AI",
-            "provider": "字节跳动",
+            # N15：原为 name="Claude AI" / provider="字节跳动"，与同表 claude 条目
+            # （Anthropic）重复出现且归属错标。海螺 AI 的真实归属是 MiniMax；
+            # 字节跳动的对话产品是豆包（doubao）。
+            "name": "海螺 AI",
+            "provider": "MiniMax",
             "max_input": 32000,
             "prefers_format": ["创意内容", "故事叙述", "情感共鸣"],
             "citation_style": "创意式",

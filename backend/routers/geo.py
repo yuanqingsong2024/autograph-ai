@@ -126,6 +126,17 @@ async def analyze_geo(
             content_type=content_type
         )
 
+        # C-G5：同一份内容在「可引用性评分」与「GEO 分析」两处会出现不同分数
+        # （走查：可引用性 32 vs GEO 分析 74）。两者是**不同分析器的不同口径**，
+        # 分数本来就该不同 —— 因此随响应返回口径说明，而不是把分数强行改成一致。
+        from backend.services.geo_label_map import CROSS_SCORE_NOTE, SCORE_SCOPES
+
+        _geo_scope = SCORE_SCOPES["GEO"]
+        result["score_label"] = _geo_scope["label"]
+        result["scoring_scope"] = "GEO"
+        result["score_basis"] = _geo_scope["basis"]
+        result["cross_score_note"] = CROSS_SCORE_NOTE
+
         # 持久化到 geo_analyses 表 + 工作台导入快照
         try:
             from backend.routers.workspace_import import save_analysis_snapshot
@@ -282,9 +293,13 @@ async def list_platforms(
         },
         "hailuoai": {
             "id": "hailuoai",
-            "name": "Claude",
-            "provider": "字节跳动",
-            "description": "字节 Claude AI，创意内容生成",
+            # N15：此处原为 name="Claude" / provider="字节跳动" —— 把 Anthropic 的
+            # Claude 挂到字节跳动名下，与同表里 id=claude 的条目（provider=Anthropic）
+            # 并列出现，页面因此出现「Claude 字节跳动 即将上线」+「Claude Anthropic 可用」。
+            # hailuoai 的真实归属是 MiniMax（海螺 AI），字节跳动的产品是豆包（doubao）。
+            "name": "海螺 AI",
+            "provider": "MiniMax",
+            "description": "MiniMax 海螺 AI，主打创意与长文生成",
             "region": "CN",
             "tier": "extended",
             "weights": {"entity": 0.25, "readability": 0.35, "citation": 0.20, "structure": 0.20},
@@ -979,7 +994,17 @@ async def optimize_geo(
                 "mode": request.mode,
                 "original_score": result["original_score"],
                 "optimized_score": result["optimized_score"],
+                # C-G5：optimized_score/improvement 是「按建议加分」的预测值，
+                # 内容尚未被修改；随响应显式标注，避免页面按已达分呈现。
+                "optimized_score_is_predicted": True,
+                "optimized_score_applied": False,
+                "optimized_score_note": (
+                    "预测分：按优化建议估算的分数，内容尚未实际修改，不代表已达分"
+                ),
                 "improvement": result["improvement"],
+                "improvement_is_predicted": True,
+                "scoring_scope": "GEO",
+                "score_basis": result.get("score_basis"),
                 "suggestions": result.get("suggestions", []),
                 "before_after": result.get("before_after", {}),
                 "platform_specific": result.get("platform_specific"),
@@ -1060,7 +1085,17 @@ async def optimize_geo_with_ai(
             data={
                 "original_score": result["original_score"],
                 "optimized_score": result["optimized_score"],
+                # C-G5：同上 —— 分数是预测值，内容是否真正改写由 optimized_content 决定，
+                # 但 optimized_score 并不等于对 optimized_content 的重新评分。
+                "optimized_score_is_predicted": True,
+                "optimized_score_applied": False,
+                "optimized_score_note": (
+                    "预测分：按优化建议估算的分数，不代表对返回内容重新评分的结果"
+                ),
                 "improvement": result["improvement"],
+                "improvement_is_predicted": True,
+                "scoring_scope": "GEO",
+                "score_basis": result.get("score_basis"),
                 "optimized_content": result.get("optimized_content", ""),
                 "analysis": result.get("analysis", {}),
                 "tokens_used": result.get("tokens_used", 0),
@@ -1119,7 +1154,16 @@ async def optimize_geo_local(
             data={
                 "original_score": result["original_score"],
                 "optimized_score": result["optimized_score"],
+                # C-G5：预测分显式标注（本地模式同样不改写内容）
+                "optimized_score_is_predicted": True,
+                "optimized_score_applied": False,
+                "optimized_score_note": (
+                    "预测分：按优化建议估算的分数，内容尚未实际修改，不代表已达分"
+                ),
                 "improvement": result["improvement"],
+                "improvement_is_predicted": True,
+                "scoring_scope": "GEO",
+                "score_basis": result.get("score_basis"),
                 "suggestions": result.get("suggestions", []),
                 "before_after": result.get("before_after", {}),
                 "analysis": result.get("analysis", {}),

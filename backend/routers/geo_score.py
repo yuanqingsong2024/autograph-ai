@@ -7,7 +7,7 @@ F6: 配额闸迁移到 Depends(require_quota(...))，修复 B9（org_id/plan 缺
 """
 import time
 import logging
-from typing import Optional
+from typing import Any, Optional
 from fastapi import APIRouter, Depends, Query, HTTPException
 from pydantic import BaseModel, Field
 
@@ -32,6 +32,13 @@ try:
     from backend.services.citability_history_service import CitabilityHistoryService
 except ImportError:
     from backend.services.citability_history_service import CitabilityHistoryService
+
+# C-S7：等级/指标名文案映射（唯一映射来源，响应不得再出 poor / Citability Score）
+from backend.services.geo_label_map import (
+    CROSS_SCORE_NOTE,
+    citability_grade_label,
+    citability_score_meta,
+)
 
 # 数据库依赖
 try:
@@ -246,7 +253,10 @@ async def analyze_geo_score(
         response_data = {
             "url": result.url,
             "score": result.score,
-            "grade": result.grade,
+            # C-S7：等级走文案映射（中文），指标名与口径说明随响应返回；
+            # 机器码只写入历史表（下方 record_run(grade=result.grade)），不进响应。
+            **citability_score_meta(result.grade),
+            "grade": citability_grade_label(result.grade),
             "breakdown": result.breakdown,
             "suggestions": suggestions_list,
             "impact_unit": "score_points",
@@ -356,7 +366,9 @@ async def analyze_text_geo_score(
         response_data = {
             "url": request.url,
             "score": result.score,
-            "grade": result.grade,
+            # C-S7：同 URL 模式，等级走文案映射，机器码只进历史表。
+            **citability_score_meta(result.grade),
+            "grade": citability_grade_label(result.grade),
             "breakdown": result.breakdown,
             "suggestions": suggestions_list,
             "impact_unit": "score_points",
@@ -544,7 +556,8 @@ async def batch_analyze(
                     results.append({
                         "url": url,
                         "score": cached['data']['score'],
-                        "grade": cached['data']['grade'],
+                        # C-S7：批量结果同样走文案映射（缓存里存的是机器码）
+                        "grade": citability_grade_label(cached['data']['grade']),
                         "error": None,
                         "cached": True
                     })
@@ -569,7 +582,7 @@ async def batch_analyze(
             results.append({
                 "url": url,
                 "score": result.score,
-                "grade": result.grade,
+                "grade": citability_grade_label(result.grade),
                 "error": None,
                 "cached": False
             })
@@ -612,6 +625,32 @@ async def batch_analyze(
     }
 
 
+def _localize_grade_fields(payload: Any) -> Any:
+    """把响应体里出现的等级机器码翻成中文（C-S7 / C-M2）。
+
+    历史上库内按机器码存 `grade`（poor/fair/good/excellent），读接口若直接透出，
+    页面就会显示 `poor`。这里统一在**出口**做映射，不改库内值（历史对比与迁移不受影响）。
+
+    ⚠️ 不再附带回 `grade_code`：验收要求「接口响应不得出现 poor」，
+    机器码留在库里即可，响应侧一律只出中文。
+    覆盖三种形态：dict 的 `grade` 键、嵌套 dict、list 逐项递归。
+    """
+    if isinstance(payload, list):
+        return [_localize_grade_fields(item) for item in payload]
+    if not isinstance(payload, dict):
+        return payload
+
+    localized = {}
+    for key, value in payload.items():
+        if key == "grade" and isinstance(value, str):
+            localized[key] = citability_grade_label(value)
+        elif isinstance(value, (dict, list)):
+            localized[key] = _localize_grade_fields(value)
+        else:
+            localized[key] = value
+    return localized
+
+
 # =============================================================================
 # 历史与对比 API（F5）
 # =============================================================================
@@ -641,11 +680,14 @@ async def list_history(
         limit=limit
     )
 
+    # C-S7：历史列表同样不得出现机器码等级
+    localized_runs = _localize_grade_fields(runs)
+
     return {
         "success": True,
         "data": {
-            "runs": runs,
-            "items": runs,  # 前端 seoGrowth.history 读取 data.items
+            "runs": localized_runs,
+            "items": localized_runs,  # 前端 seoGrowth.history 读取 data.items
             "total": total,
             "limit": limit
         }
@@ -684,7 +726,7 @@ async def compare_runs(
 
     return {
         "success": True,
-        "data": comparison
+        "data": _localize_grade_fields(comparison)
     }
 
 

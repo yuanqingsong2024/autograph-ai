@@ -280,15 +280,38 @@ class GEOOptimizer:
         eeat = enhancement_results.get("eeat")
         if eeat and eeat.get("overall_score", 0) < 70:
             eeat_suggestions = eeat.get("suggestions", [])
-            for s in eeat_suggestions[:2]:
+            # C-G5：① eeat_analyzer 返回的字段是 title/action/example，
+            # 旧代码读 reason/recommendation ⇒ description/action 恒为空；
+            # ② 旧代码取 [:2] 且只用 dimension 拼标题，E-E-A-T 各维度按
+            # experience→expertise→... 顺序产出 ⇒ 前两条同为 experience，
+            # 页面出现两条「E-E-A-T 优化：experience」重复项。
+            # 这里按 (维度, 标题) 去重，并改用真实建议文本。
+            _EEAT_DIM_CN = {
+                "experience": "经验性",
+                "expertise": "专业性",
+                "authoritativeness": "权威性",
+                "trustworthiness": "可信度",
+            }
+            seen_eeat: set[tuple[str, str]] = set()
+            for s in eeat_suggestions:
+                dim = str(s.get("dimension") or "综合")
+                title = str(s.get("title") or "").strip()
+                signature = (dim, title)
+                if signature in seen_eeat:
+                    continue
+                seen_eeat.add(signature)
                 suggestions.append({
                     "category": "eeat",
-                    "priority": "high",
-                    "title": f"E-E-A-T 优化：{s.get('dimension', '综合')}",
-                    "description": s.get("reason", ""),
-                    "action": s.get("recommendation", ""),
-                    "example": "",
+                    "priority": s.get("priority") or "high",
+                    "title": title or f"E-E-A-T {_EEAT_DIM_CN.get(dim, dim)}优化",
+                    "dimension": dim,
+                    "dimension_label": _EEAT_DIM_CN.get(dim, dim),
+                    "description": f"E-E-A-T 的{_EEAT_DIM_CN.get(dim, dim)}维度得分偏低",
+                    "action": s.get("action", ""),
+                    "example": s.get("example", ""),
                 })
+                if len(seen_eeat) >= 2:
+                    break
 
         # Schema 建议
         schema_data = enhancement_results.get("schema")
@@ -506,7 +529,22 @@ class GEOOptimizer:
             "success": True,
             "original_score": original_score,
             "optimized_score": optimized_score,
+            # C-G5：optimized_score 是「按建议加分」的**预测值**，内容尚未被修改，
+            # 之前页面把它当「优化后已达 100 分」展示。这里显式标注未应用，
+            # 由前端渲染为「预测、未应用」。
+            "optimized_score_is_predicted": True,
+            "optimized_score_applied": False,
+            "optimized_score_note": "预测分：按优化建议估算，内容尚未实际修改，不代表已达分",
             "improvement": improvement,
+            "improvement_is_predicted": True,
+            # C-G5：可引用性分与 GEO 分析分是两套不同口径的分析器，
+            # 必须随响应返回口径说明，避免页面并排展示时被当成同一指标。
+            "scoring_scope": "GEO",
+            "score_basis": (
+                "本分 = GEO 分析分（实体/引用友好/结构/可读性，按内容类型动态加权）；"
+                "与「可引用性评分」不是同一指标：可引用性评分 = 答案块+自包含+结构+数据+权威 五项等权。"
+                "两者可同时存在但不可互相替代。"
+            ),
             "analysis": analysis,
             "suggestions": all_suggestions,
             "before_after": before_after,
