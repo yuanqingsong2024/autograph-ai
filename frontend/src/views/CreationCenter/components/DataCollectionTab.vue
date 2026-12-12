@@ -65,6 +65,15 @@
           <el-icon><VideoPause /></el-icon>
           停止采集
         </el-button>
+        <!-- A-S1：置灰/不可执行时，原因放在按钮「旁边」的可见文字，而不是只弹 Toast -->
+        <span
+          v-if="collectBlockedText"
+          class="collect-blocked-reason"
+          data-testid="collect-blocked-reason"
+        >
+          <el-icon><Warning /></el-icon>
+          {{ collectBlockedText }}
+        </span>
       </div>
     </div>
 
@@ -76,13 +85,14 @@
             :percentage="progress"
             :stroke-width="8"
             :show-text="false"
+            :indeterminate="isCollecting"
             :status="progressStatus"
           />
           <div class="progress-info">
             <span class="progress-text">
               <el-icon class="loading-icon"><Loading /></el-icon>
               正在采集
-              {{ form.platform ? getPlatformLabel(form.platform) : "" }} 数据...
+              {{ form.platforms.map(getPlatformLabel).join("、") }} 数据...
             </span>
             <span class="progress-count">已采集 {{ collectedCount }} 条</span>
           </div>
@@ -335,6 +345,7 @@ import {
   FullScreen,
   InfoFilled,
   Check,
+  Warning,
 } from "@element-plus/icons-vue";
 import { useWorkflowStore } from "@/stores/workflow";
 import { useCollectionMethod } from "@/composables/useCollectionMethod";
@@ -428,6 +439,24 @@ const canStartCollection = computed(() => {
     form.value.platforms.length > 0 &&
     form.value.keyword.trim()
   );
+});
+
+/**
+ * A-S1：不可采集时的**可见**原因（按钮旁文字）。
+ *
+ * 为什么不用 Toast：走查里「确认选择」后只弹 Toast 就消失，用户以为采集在跑；
+ * 原因必须常驻在按钮旁边，直到用户补齐条件。
+ */
+const collectBlockedText = computed(() => {
+  if (isCollecting.value) return "";
+  const missing = [];
+  if (!form.value.platforms || form.value.platforms.length === 0) {
+    missing.push("未选择采集平台");
+  }
+  if (!form.value.keyword || !form.value.keyword.trim()) {
+    missing.push("未输入关键词");
+  }
+  return missing.length ? `无法采集：${missing.join("、")}` : "";
 });
 
 const canSendToGeneration = computed(() => {
@@ -534,33 +563,33 @@ const forceOpenMethodDialog = () => {
 
 /**
  * 处理采集方式确认 - 需求 4.2
- * 简化模式下只接收 { type: string }，完整模式下接收完整数据
- * @param {Object} methodData - 选择的方式数据
+ *
+ * A-S1 根因（走查实测）：简化模式下弹窗只回 { type }，而本函数只在
+ * 「完整模式同时回带 platforms + keyword」时才调 startCollection()，
+ * 于是用户点「确认选择」后只看到 `已切换到爬虫采集` 的 Toast，**采集从未发起**，
+ * 采集历史永远是 0。
+ *
+ * 现状裁决（二选一之 a）：**「确认选择」= 立即按该方式执行采集**。
+ * - 表单里平台与关键词齐备 ⇒ 立刻 startCollection()，进度与结果就地可见；
+ * - 缺平台或关键词 ⇒ 不执行（后端 collect 会 400），但必须给**按钮旁的可见原因**，
+ *   而不是只弹一个 Toast 让人以为已经跑了。
+ *
+ * @param {Object} methodData - 选择的方式数据（简化模式仅 { type }）
  */
 const handleMethodConfirm = (methodData) => {
-  // 简化模式：只更新采集方式类型，不触发采集
   collectionMethod.value = methodData.type;
 
-  // 只有完整模式才会返回 platforms 和 keyword
-  // 如果弹窗返回了平台选择，更新表单中的平台（支持多选）
+  // 完整模式会回带平台与关键词，一并写入表单
   if (methodData.platforms && methodData.platforms.length > 0) {
     form.value.platforms = [...methodData.platforms];
   }
-  // 如果弹窗返回了关键词，更新表单中的关键词
   if (methodData.keyword && methodData.keyword.trim()) {
     form.value.keyword = methodData.keyword.trim();
   }
   showMethodDialog.value = false;
 
-  // 简化模式下只切换采集方式，不自动开始采集
-  // 完整模式下（有 platforms 和 keyword）才开始采集
-  if (methodData.platforms && methodData.keyword) {
-    startCollection();
-  }
-  // 简化模式下显示成功提示
-  else {
-    ElMessage.success(`已切换到${getMethodLabel(methodData.type)}`);
-  }
+  // 立即执行采集；缺前置条件时给出可见原因（不假执行、不假成功）
+  handleStartCollection();
 };
 
 /**
@@ -656,10 +685,10 @@ const startCollection = async () => {
       const errors = responseData?.errors || [];
       const errorDetail = errors.length > 0 ? errors.join("; ") : "";
 
+      // A-S1：不编造原因。后端 errors 为空时如实说明「后端未返回任何数据及原因」，
+      // 原实现固定追加「请检查 API 配置或尝试其他采集方式」属于前端臆测成因。
       ElMessage.warning(
-        errorDetail
-          ? `${errorMsg}: ${errorDetail}`
-          : `${errorMsg}，请检查 API 配置或尝试其他采集方式`,
+        errorDetail ? `${errorMsg}：${errorDetail}` : `${errorMsg}（后端未返回失败原因）`,
       );
       progress.value = 0;
       collectedCount.value = 0;
@@ -677,8 +706,12 @@ const startCollection = async () => {
 
     // 处理空结果情况
     if (count === 0 || items.length === 0) {
+      // A-S1：如实报告「后端返回 0 条」，不臆测是 API 配置问题
+      const fallbackWarning = responseData?.fallback_warning;
       ElMessage.warning(
-        "采集完成，但未获取到任何数据。请检查 API 配置是否正确，或尝试使用爬虫采集方式",
+        fallbackWarning
+          ? `采集完成，但未获取到任何数据：${fallbackWarning}`
+          : "采集完成，但后端返回 0 条数据（采集历史不会新增记录）",
       );
       progress.value = 0;
       collectedCount.value = 0;
@@ -704,8 +737,14 @@ const startCollection = async () => {
     // 将新采集的数据添加到列表前面
     recentItems.value = [...newItems, ...recentItems.value].slice(0, 20);
 
-    // 更新历史计数
-    historyCount.value++;
+    // A-S1：「采集历史」计数必须来自后端真实列表，而不是前端自增。
+    // 原实现 historyCount.value++ 是本地假计数，刷新页面就归零，
+    // 用户看到「历史 +1」但列表里根本没有这条记录。
+    historyLoaded.value = false;
+    await loadHistory();
+    if (!historyExpanded.value.includes("history")) {
+      historyExpanded.value = [...historyExpanded.value, "history"];
+    }
 
     // 采集结果列表项 Stagger 渐入动画
     nextTick(() => {
@@ -715,12 +754,6 @@ const startCollection = async () => {
         maxItems: 5,
       });
     });
-
-    // 采集完成后刷新历史记录列表
-    historyLoaded.value = false;
-    if (historyExpanded.value.includes("history")) {
-      await loadHistory();
-    }
 
     // 显示完成消息
     showCompletionMessage.value = true;
@@ -1360,6 +1393,17 @@ onUnmounted(() => {
     grid-template-columns: auto auto minmax(0, 1fr) minmax(180px, 240px) auto;
     gap: 8px;
     align-items: center;
+  }
+
+  /* A-S1：不可采集原因的可见文字，跨整行显示在按钮下方 */
+  .collect-blocked-reason {
+    grid-column: 1 / -1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--el-color-warning-dark-2);
   }
 
   /* 平台按钮组 - 紧凑排列 */

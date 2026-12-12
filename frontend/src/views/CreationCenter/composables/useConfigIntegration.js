@@ -15,6 +15,42 @@ import { createLogger } from "@/utils/logger";
 const log = createLogger("useConfigIntegration");
 
 export function useConfigIntegration() {
+  // ==================== 配置就绪度（A-S3 主口径） ====================
+  /**
+   * 生成链路前置配置就绪度 —— 来自 `GET /api/v1/ai/config-readiness`（BE-R1 交付）。
+   *
+   * 为什么以它为主口径：走查里「AI模型 0/0 未设置默认模型」「发布平台 0/0」这种
+   * 两个数字的形态，前端只能猜含义；该接口把 ai / platforms / api_services 三段
+   * 各自的 missing[] 与 next_action 结构化带出来，前端只负责渲染。
+   *
+   * ⛔ 接口不可用时 **不回填任何假数据**，而是置 readinessUnavailable=true，
+   * 由 UI 明确告知「配置统计读取失败」，并降级到既有单接口的**真实**读数。
+   */
+  const readiness = ref(null);
+  const readinessLoading = ref(false);
+  const readinessUnavailable = ref(false);
+
+  const loadConfigReadiness = async () => {
+    readinessLoading.value = true;
+    try {
+      const response = await api.aiModels.getConfigReadiness();
+      if (response && response.success !== false && response.data) {
+        readiness.value = response.data;
+        readinessUnavailable.value = false;
+      } else {
+        readiness.value = null;
+        readinessUnavailable.value = true;
+      }
+    } catch (error) {
+      // 端点未部署 / 网络失败：不造数据，标记不可用
+      log.warn("配置就绪度接口不可用，降级到既有接口:", error);
+      readiness.value = null;
+      readinessUnavailable.value = true;
+    } finally {
+      readinessLoading.value = false;
+    }
+  };
+
   // ==================== AI模型相关 ====================
   const aiModels = ref([]);
   const aiModelsLoading = ref(false);
@@ -329,27 +365,84 @@ export function useConfigIntegration() {
   };
 
   // ==================== 配置统计 ====================
-  const configStats = computed(() => ({
-    aiModels: {
-      total: aiModels.value.length,
-      enabled: enabledAIModels.value.length,
-      hasDefault: !!defaultAIModel.value,
-    },
-    apiServices: {
-      total: apiServices.value.length,
-      configured: enabledAPIServices.value.length,
-      types: enabledAPIServices.value.map((s) => s.type),
-    },
-    platforms: {
-      total: platforms.value.length,
-      enabled: enabledPlatforms.value.length,
-      connected: connectedPlatforms.value.length,
-    },
-  }));
+  /**
+   * 配置统计 —— **就绪度接口优先**，否则降级到既有单接口的真实读数。
+   *
+   * 优先级理由（A-S3）：`/ai/config-readiness` 与生成链路的判定同源（is_default +
+   * is_enabled 三重过滤），而 `/configs/ai/models` 只看模型行是否存在。
+   * 二者不一致时，若以前者为准就能保证「配置统计说没有默认模型」⇒「生成按钮确实置灰」。
+   *
+   * ⛔ 任一路径都只读真实接口返回值；接口挂了显示「读取失败」而不是 0/0。
+   */
+  const configStats = computed(() => {
+    const r = readiness.value;
+
+    if (r) {
+      return {
+        source: "readiness",
+        aiModels: {
+          total: r.ai?.models ?? 0,
+          enabled: r.ai?.enabled_models ?? 0,
+          hasDefault: !!r.ai?.has_default_model,
+          defaultModel: r.ai?.default_model ?? null,
+          missing: r.ai?.missing ?? [],
+          nextAction: r.ai?.next_action ?? "",
+        },
+        apiServices: {
+          total: r.api_services?.configured ?? 0,
+          configured: r.api_services?.configured ?? 0,
+          types: r.api_services?.types ?? [],
+          missing: r.api_services?.missing ?? [],
+          nextAction: r.api_services?.next_action ?? "",
+        },
+        platforms: {
+          total: r.platforms?.total ?? 0,
+          enabled: r.platforms?.enabled ?? 0,
+          connected: r.platforms?.configured ?? 0,
+          missing: r.platforms?.missing ?? [],
+          nextAction: r.platforms?.next_action ?? "",
+        },
+        ready: !!r.ready,
+        missing: r.missing ?? [],
+        unavailable: false,
+      };
+    }
+
+    // 降级：既有单接口（同样是真实数据，只是缺「缺什么/怎么配」的结构化说明）
+    return {
+      source: "fallback",
+      aiModels: {
+        total: aiModels.value.length,
+        enabled: enabledAIModels.value.length,
+        hasDefault: !!defaultAIModel.value,
+        defaultModel: null,
+        missing: [],
+        nextAction: "",
+      },
+      apiServices: {
+        total: apiServices.value.length,
+        configured: enabledAPIServices.value.length,
+        types: enabledAPIServices.value.map((s) => s.type),
+        missing: [],
+        nextAction: "",
+      },
+      platforms: {
+        total: platforms.value.length,
+        enabled: enabledPlatforms.value.length,
+        connected: connectedPlatforms.value.length,
+        missing: [],
+        nextAction: "",
+      },
+      ready: false,
+      missing: [],
+      unavailable: readinessUnavailable.value,
+    };
+  });
 
   // ==================== 全局加载状态 ====================
   const loading = computed(() => {
     return (
+      readinessLoading.value ||
       aiModelsLoading.value ||
       apiServicesLoading.value ||
       platformsLoading.value ||
@@ -362,6 +455,7 @@ export function useConfigIntegration() {
    */
   const loadAllConfigs = async () => {
     await Promise.all([
+      loadConfigReadiness(),
       loadAIModels(),
       loadAPIServices(),
       loadPlatforms(),
@@ -377,6 +471,12 @@ export function useConfigIntegration() {
   };
 
   return {
+    // 配置就绪度（A-S3 主口径）
+    readiness,
+    readinessLoading,
+    readinessUnavailable,
+    loadConfigReadiness,
+
     // AI模型
     aiModels,
     aiModelsLoading,

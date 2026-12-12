@@ -13,6 +13,34 @@
           :compact="true"
         />
 
+        <!-- B-G7：竞品统计卡 —— 数据来自 /seo/dashboard/competitor-overview（真实接口，
+             与 SEO 仪表盘「竞品分析」卡同源）；接口失败时显示读取失败而非 0 -->
+        <div class="competitor-stats-row" data-testid="competitor-stats-row">
+          <div class="competitor-stat-card">
+            <div class="stat-value">{{ statsAvailable ? stats.total_competitors : "—" }}</div>
+            <div class="stat-label">竞品总数</div>
+          </div>
+          <div class="competitor-stat-card">
+            <div class="stat-value">{{ statsAvailable ? stats.analyzed_this_week : "—" }}</div>
+            <div class="stat-label">本周分析</div>
+          </div>
+          <div class="competitor-stat-card">
+            <div class="stat-value">{{ statsAvailable ? stats.avg_domain_authority.toFixed(1) : "—" }}</div>
+            <div class="stat-label">平均域名权重</div>
+          </div>
+          <div class="competitor-stat-card">
+            <div class="stat-value stat-value--text">
+              {{ stats.top_competitor ? stats.top_competitor.name : "暂无" }}
+            </div>
+            <div class="stat-label">最强竞品</div>
+          </div>
+        </div>
+
+        <div v-if="!statsAvailable && !loading" class="stats-unavailable" data-testid="competitor-stats-unavailable">
+          <el-icon><InfoFilled /></el-icon>
+          <span>竞品统计数据读取失败，上方指标暂不可用。竞品列表不受影响。</span>
+        </div>
+
         <!-- 竞品列表 -->
         <el-card class="competitors-card" shadow="never">
           <template #header>
@@ -110,12 +138,26 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { User, Plus, Link, InfoFilled } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { seoCompetitors } from '@/api/modules/seo'
+import { seoCompetitors, seoDashboard } from '@/api/modules/seo'
 
 const loading = ref(false)
 const adding = ref(false)
 const showAddDialog = ref(false)
 const competitors = ref<any[]>([])
+
+/**
+ * B-G7：竞品统计卡数据 —— 读 `/seo/dashboard/competitor-overview` 真实接口。
+ *
+ * ⛔ 接口失败时 **不显示 0**（0 会被误读成「一个竞品都没有」），
+ * 而是 statsAvailable=false ⇒ 卡片显示「—」+ 一行可见的读取失败说明。
+ */
+const stats = reactive({
+  total_competitors: 0,
+  analyzed_this_week: 0,
+  avg_domain_authority: 0,
+  top_competitor: null as any,
+})
+const statsAvailable = ref(false)
 
 const addForm = reactive({
   name: '',
@@ -125,8 +167,15 @@ const addForm = reactive({
 // B-G4：可用按钮提交失败必须给可读原因，不再静默
 const addErrors = reactive({ name: '', url: '' })
 
+// B-G7：页头「竞品数」与统计卡**同源**，避免同一个数字出现两个来源。
+// 统计接口可用时取它的 total_competitors（与后端 count_competitors 同源）；
+// 接口不可用时退回列表长度（列表本身是真实数据），但绝不写死。
 const headerStats = computed(() => [
-  { value: competitors.value.length, label: '竞品数', type: 'primary' }
+  {
+    value: statsAvailable.value ? stats.total_competitors : competitors.value.length,
+    label: '竞品数',
+    type: 'primary',
+  },
 ])
 
 function formatNumber(num: number): string {
@@ -174,6 +223,24 @@ async function loadCompetitors() {
   }
 }
 
+/**
+ * B-G7：加载竞品统计（独立于列表，单卡失败不影响列表渲染）
+ */
+async function loadStats() {
+  try {
+    const res = await seoDashboard.getCompetitorOverview()
+    if ((res?.success || res?.code === 200) && res.data) {
+      Object.assign(stats, res.data)
+      statsAvailable.value = true
+    } else {
+      statsAvailable.value = false
+    }
+  } catch (error) {
+    // 读不到就如实标记不可用，不写 0
+    statsAvailable.value = false
+  }
+}
+
 async function handleAdd() {
   if (!validateAddForm()) return
   adding.value = true
@@ -184,6 +251,7 @@ async function handleAdd() {
     addForm.name = ''
     addForm.url = ''
     await loadCompetitors()
+    await loadStats()
   } catch (error: any) {
     // B-G4：提交失败必须给可读原因，不再静默
     const raw = error?.response?.data ?? error?.data ?? error
@@ -221,6 +289,7 @@ async function deleteCompetitor(row: any) {
     await seoCompetitors.delete(row.id)
     ElMessage.success('竞品已删除')
     await loadCompetitors()
+    await loadStats()
   } catch (error: any) {
     const raw = error?.response?.data ?? error?.data ?? error
     const detail =
@@ -233,6 +302,7 @@ async function deleteCompetitor(row: any) {
 
 onMounted(() => {
   loadCompetitors()
+  loadStats()
 })
 </script>
 
@@ -270,6 +340,58 @@ onMounted(() => {
 
 .competitors-card {
   border-radius: var(--radius-md, 12px);
+}
+
+/* B-G7：竞品统计卡 */
+.competitor-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.competitor-stat-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--el-text-color-primary);
+  }
+
+  .stat-value--text {
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stat-label {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+/* B-G7：统计读取失败时的可见说明 */
+.stats-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .competitor-stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .competitor-name {
