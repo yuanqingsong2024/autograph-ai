@@ -277,3 +277,65 @@ describe("FE-R2d · C-S2 / N12 GEO 智能助手", () => {
     expect(mutated).not.toContain("if (pendingInput) inputMessage.value = pendingInput");
   });
 });
+
+// ── D-G10 ─────────────────────────────────────────────────────────────────
+describe("FE-R2d · D-G10 步骤文案 / 系统信息 / 平台计数措辞", () => {
+  const guideSrc = readSrc("../../../components/APIConfigNew/components/GuidePanel.vue");
+  const serviceCardSrc = readSrc("../../../components/APIConfigNew/components/ServiceCard.vue");
+  const configFormSrc = readSrc("../../../components/APIConfigNew/components/ConfigForm.vue");
+  const systemSrc = readSrc("../../Settings/components/SystemConfig.vue");
+  const settingsSrc = readSrc("../../Settings/index.vue");
+
+  it("步骤文案说的按钮名必须在真实按钮上存在（不写不存在的按钮名）", () => {
+    // 卡片上的按钮文案（收起态用户第一眼看到的）
+    expect(serviceCardSrc).toContain("\n          测试\n        </el-button>");
+    // 展开后表单里的按钮文案
+    expect(configFormSrc).toContain("\n          测试连接\n        </el-button>");
+    // 步骤文案只能引用这两个真实存在的按钮名，且「测试」必须在前（对应收起态先点）
+    const stepTexts = guideSrc.match(/点击[^']*验证[^']*/g) ?? [];
+    expect(stepTexts.length).toBeGreaterThan(0);
+    for (const t of stepTexts) {
+      expect(t).toContain('"测试"');
+    }
+    // 不得再有「点击"测试连接"」这种把展开态按钮名当唯一步骤的旧写法
+    expect(guideSrc).not.toMatch(/点击\\?"测试连接\\?"验证/);
+  });
+
+  it("系统信息 environment / database_type 走中文映射，不直出 Production / POSTGRESQL", () => {
+    expect(systemSrc).toContain("const ENV_LABELS");
+    expect(systemSrc).toContain('production: "生产环境"');
+    expect(systemSrc).toContain("const DB_LABELS");
+    expect(systemSrc).toContain("const environmentText = computed");
+    expect(systemSrc).toContain("const databaseTypeText = computed");
+    // 模板必须绑定映射后的值，而不是原始 systemInfo.*
+    expect(systemSrc).toContain('v-model="databaseTypeText"');
+    expect(systemSrc).toContain('v-model="environmentText"');
+    expect(systemSrc).not.toContain('v-model="systemInfo.environment"');
+    expect(systemSrc).not.toContain('v-model="systemInfo.databaseType"');
+  });
+
+  it("平台计数措辞统一为「已配置/总数」分数式，不再出现歧义的裸「0」标签", () => {
+    expect(settingsSrc).toContain('label: "已配置平台"');
+    expect(settingsSrc).toContain(
+      "`${overviewData.platforms.configured}/${overviewData.platforms.total}`",
+    );
+    // 三张卡全部带分母，消除「0 是总数还是已配置数」的歧义
+    const statValues = settingsSrc.match(/value: `\$\{overviewData\.[a-z_]+\.[a-z_]+\}\/\$\{overviewData\.[a-z_]+\.[a-z_]+\}`/g) ?? [];
+    expect(statValues.length).toBe(3);
+  });
+
+  it("变异防线：把环境映射改回直出原始值应打红", () => {
+    const mutated = systemSrc.replace('v-model="environmentText"', 'v-model="systemInfo.environment"');
+    expect(mutated).not.toBe(systemSrc);
+    expect(mutated).toContain('v-model="systemInfo.environment"');
+  });
+
+  it("变异防线：把步骤文案改回「点击测试连接」应打红", () => {
+    const mutated = guideSrc.replace(
+      '点击卡片上的"测试"按钮（展开后为"测试连接"）验证配置是否正确',
+      '点击"测试连接"验证配置是否正确',
+    );
+    expect(mutated).not.toBe(guideSrc);
+    expect(mutated).toMatch(/点击\\?"测试连接\\?"验证/);
+  });
+});
