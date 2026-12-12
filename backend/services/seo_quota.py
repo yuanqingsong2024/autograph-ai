@@ -17,7 +17,11 @@ from sqlalchemy import Boolean, Column, DateTime, Integer, String
 from backend.core.database_config import db_manager
 
 import logging
-from backend.models.db_models import Base, SEOQuotaModel
+from backend.models.db_models import (
+    Base,
+    OptimizationHistoryModel,
+    SEOQuotaModel,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +55,14 @@ class QuotaManager:
             "monthly_optimize_limit": 300,
         },
     }
+
+    #: 「进行中预约」有效期（秒）。
+    #: 计数器（seo_quota）只作为执行中的临时占位；超过该时长仍未落到
+    #: optimization_history 的计数视为历史脏数据，回落到真实行数（B-S1 自愈）。
+    RESERVATION_TTL_SECONDS = 300
+
+    #: 用量唯一数据源标记（今日 / 本月 / 历史三处同源）
+    USAGE_SOURCE = "optimization_history"
 
     def __init__(self):
         self.db_manager = db_manager
@@ -124,8 +136,111 @@ class QuotaManager:
     def _remaining(self, used: int, limit: int) -> int:
         return max(limit - used, 0)
 
+    # ------------------------------------------------------------------
+    # B-S1：今日 / 本月 / 历史 三处同源
+    # 唯一数据源 = optimization_history（每一次成功的优化恰好落一行）；
+    # seo_quota 计数器退化为「执行中预约」的临时占位，且受 TTL 约束。
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _window_bounds(now: Optional[datetime] = None) -> Tuple[datetime, datetime]:
+        """返回（今日起点, 本月起点）。"""
+        now = now or datetime.now()
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return day_start, day_start.replace(day=1)
+
+    @staticmethod
+    def _count_history(session, user_id: int, since: Optional[datetime] = None) -> int:
+        """统计某用户的优化历史行数（since=None 表示全量）。"""
+        query = session.query(OptimizationHistoryModel).filter(
+            OptimizationHistoryModel.user_id == user_id
+        )
+        if since is not None:
+            query = query.filter(OptimizationHistoryModel.created_at >= since)
+        return int(query.count())
+
+    def _resolve_usage(self, session, quota: SEOQuotaModel,
+                       now: Optional[datetime] = None) -> Dict:
+        """解析「今日 / 本月 / 历史」三处用量（单一实现，所有出口共用）。
+
+        用量以 ``optimization_history`` 行数为权威；``seo_quota`` 计数器只在
+        预约有效期内作为执行中占位参与计算，过期即视为历史脏计数并被纠正。
+        """
+        now = now or datetime.now()
+        day_start, month_start = self._window_bounds(now)
+
+        count_today = self._count_history(session, quota.user_id, day_start)
+        count_month = self._count_history(session, quota.user_id, month_start)
+        count_total = self._count_history(session, quota.user_id, None)
+
+        reservation_live = bool(quota.updated_at) and (
+            (now - quota.updated_at).total_seconds() <= self.RESERVATION_TTL_SECONDS
+        )
+        pending_daily = (
+            max(0, int(quota.daily_optimize_used) - count_today) if reservation_live else 0
+        )
+        pending_monthly = (
+            max(0, int(quota.monthly_optimize_used) - count_month) if reservation_live else 0
+        )
+
+        used_daily = count_today + pending_daily
+        used_monthly = count_month + pending_monthly
+        daily_remaining = self._remaining(used_daily, quota.daily_optimize_limit)
+        monthly_remaining = self._remaining(used_monthly, quota.monthly_optimize_limit)
+
+        return {
+            "count_today": count_today,
+            "count_month": count_month,
+            "count_total": count_total,
+            "pending_daily": pending_daily,
+            "pending_monthly": pending_monthly,
+            "used_daily": used_daily,
+            "used_monthly": used_monthly,
+            "daily_remaining": daily_remaining,
+            "monthly_remaining": monthly_remaining,
+            "within_limit": bool(quota.is_active)
+            and daily_remaining > 0
+            and monthly_remaining > 0,
+            "reservation_live": reservation_live,
+        }
+
+    def _status_payload(self, quota: SEOQuotaModel, resolved: Dict) -> Dict:
+        """把解析结果渲染成对外契约（今日 / 本月 / 历史 在同一响应内）。"""
+        return {
+            "plan": self._normalize_plan_id(quota.plan),
+            "is_active": quota.is_active,
+            "within_limit": resolved["within_limit"],
+            "source": self.USAGE_SOURCE,
+            "daily": {
+                "used": resolved["used_daily"],
+                "limit": quota.daily_optimize_limit,
+                "remaining": resolved["daily_remaining"],
+                "pending": resolved["pending_daily"],
+            },
+            "monthly": {
+                "used": resolved["used_monthly"],
+                "limit": quota.monthly_optimize_limit,
+                "remaining": resolved["monthly_remaining"],
+                "pending": resolved["pending_monthly"],
+            },
+            # 历史次数：与今日 / 本月同一次解析、同一张表
+            "history": {
+                "today": resolved["count_today"],
+                "month": resolved["count_month"],
+                "total": resolved["count_total"],
+                "consistent": resolved["pending_daily"] == 0
+                and resolved["pending_monthly"] == 0,
+            },
+            "last_daily_reset_at": quota.last_daily_reset_at.isoformat()
+            if quota.last_daily_reset_at
+            else None,
+            "last_monthly_reset_at": quota.last_monthly_reset_at.isoformat()
+            if quota.last_monthly_reset_at
+            else None,
+        }
+
     def get_quota_status(self, user_id: int) -> Dict:
-        """获取用户当前 SEO 配额状态"""
+        """获取用户当前 SEO 配额状态（今日 / 本月 / 历史 同源）"""
         self._ensure_user_quota(user_id)
 
         with self.db_manager.get_session() as session:
@@ -140,36 +255,15 @@ class QuotaManager:
                 session.commit()
                 session.refresh(quota)
 
-            daily_remaining = self._remaining(
-                quota.daily_optimize_used,
-                quota.daily_optimize_limit,
-            )
-            monthly_remaining = self._remaining(
-                quota.monthly_optimize_used,
-                quota.monthly_optimize_limit,
-            )
-            within_limit = quota.is_active and daily_remaining > 0 and monthly_remaining > 0
-
-            return {
-                "plan": self._normalize_plan_id(quota.plan),
-                "is_active": quota.is_active,
-                "within_limit": within_limit,
-                "daily": {
-                    "used": quota.daily_optimize_used,
-                    "limit": quota.daily_optimize_limit,
-                    "remaining": daily_remaining,
-                },
-                "monthly": {
-                    "used": quota.monthly_optimize_used,
-                    "limit": quota.monthly_optimize_limit,
-                    "remaining": monthly_remaining,
-                },
-                "last_daily_reset_at": quota.last_daily_reset_at.isoformat() if quota.last_daily_reset_at else None,
-                "last_monthly_reset_at": quota.last_monthly_reset_at.isoformat() if quota.last_monthly_reset_at else None,
-            }
+            resolved = self._resolve_usage(session, quota)
+            return self._status_payload(quota, resolved)
 
     def check_and_consume_optimize(self, user_id: int) -> Tuple[bool, Dict]:
-        """检查并扣减一次 optimize 配额。返回 (是否允许, 最新状态)。"""
+        """检查并扣减一次 optimize 配额。返回 (是否允许, 最新状态)。
+
+        计数器在此只作「执行中预约」：真实消费以 optimization_history 落行为准，
+        因此失败路径调用 ``release_optimize`` 后三处数字会同步回落。
+        """
         self._ensure_user_quota(user_id)
 
         with self.db_manager.get_session() as session:
@@ -184,47 +278,43 @@ class QuotaManager:
                 session.commit()
                 session.refresh(quota)
 
-            daily_remaining = self._remaining(quota.daily_optimize_used, quota.daily_optimize_limit)
-            monthly_remaining = self._remaining(quota.monthly_optimize_used, quota.monthly_optimize_limit)
-            allowed = quota.is_active and daily_remaining > 0 and monthly_remaining > 0
+            resolved = self._resolve_usage(session, quota)
+            if not resolved["within_limit"]:
+                return False, self._status_payload(quota, resolved)
 
-            if not allowed:
-                return False, {
-                    "plan": quota.plan,
-                    "is_active": quota.is_active,
-                    "within_limit": False,
-                    "daily": {
-                        "used": quota.daily_optimize_used,
-                        "limit": quota.daily_optimize_limit,
-                        "remaining": daily_remaining,
-                    },
-                    "monthly": {
-                        "used": quota.monthly_optimize_used,
-                        "limit": quota.monthly_optimize_limit,
-                        "remaining": monthly_remaining,
-                    },
-                }
-
-            quota.daily_optimize_used += 1
-            quota.monthly_optimize_used += 1
+            quota.daily_optimize_used = resolved["used_daily"] + 1
+            quota.monthly_optimize_used = resolved["used_monthly"] + 1
+            quota.updated_at = datetime.now()
             session.commit()
-            session.refresh(quota)
 
-            return True, {
-                "plan": quota.plan,
-                "is_active": quota.is_active,
-                "within_limit": True,
-                "daily": {
-                    "used": quota.daily_optimize_used,
-                    "limit": quota.daily_optimize_limit,
-                    "remaining": self._remaining(quota.daily_optimize_used, quota.daily_optimize_limit),
-                },
-                "monthly": {
-                    "used": quota.monthly_optimize_used,
-                    "limit": quota.monthly_optimize_limit,
-                    "remaining": self._remaining(quota.monthly_optimize_used, quota.monthly_optimize_limit),
-                },
-            }
+        return True, self.get_quota_status(user_id)
+
+    def release_optimize(self, user_id: int) -> Dict:
+        """回滚一次 optimize 预约（B-S1：消费必须与实际产出的历史记录同源同步）。
+
+        优化失败（无历史记录落库）时调用，避免出现「本月已用 1 / 历史 0 次」的矛盾。
+        """
+        self._ensure_user_quota(user_id)
+
+        with self.db_manager.get_session() as session:
+            quota = session.query(SEOQuotaModel).filter(
+                SEOQuotaModel.user_id == user_id
+            ).first()
+
+            if quota is None:
+                raise RuntimeError("SEO quota record not found after initialization")
+
+            if self._reset_if_needed(quota):
+                session.commit()
+                session.refresh(quota)
+
+            resolved = self._resolve_usage(session, quota)
+            quota.daily_optimize_used = max(0, resolved["used_daily"] - 1)
+            quota.monthly_optimize_used = max(0, resolved["used_monthly"] - 1)
+            quota.updated_at = datetime.now()
+            session.commit()
+
+        return self.get_quota_status(user_id)
 
     def estimate_rank_check_cost(self, keyword_count: int, devices: int, serp_depth: int) -> int:
         """Estimate quota units for a rank-check request."""
@@ -257,7 +347,8 @@ class QuotaManager:
         """列出所有用户的 SEO 配额状态（供管理员查看）。
 
         返回 [{user_id, plan, is_active, within_limit, daily, monthly,
-               last_daily_reset_at, last_monthly_reset_at}, ...]。
+               history, last_daily_reset_at, last_monthly_reset_at}, ...]。
+        与 ``get_quota_status`` 共用同一解析实现（今日 / 本月 / 历史 同源），
         会顺带按需重置已过期的日/月计数器。
         """
         with self.db_manager.get_session() as session:
@@ -271,32 +362,10 @@ class QuotaManager:
                     session.commit()
                     session.refresh(quota)
 
-                daily_remaining = self._remaining(
-                    quota.daily_optimize_used, quota.daily_optimize_limit
-                )
-                monthly_remaining = self._remaining(
-                    quota.monthly_optimize_used, quota.monthly_optimize_limit
-                )
-                within_limit = quota.is_active and daily_remaining > 0 and monthly_remaining > 0
-
-                results.append({
-                    "user_id": quota.user_id,
-                    "plan": self._normalize_plan_id(quota.plan),
-                    "is_active": quota.is_active,
-                    "within_limit": within_limit,
-                    "daily": {
-                        "used": quota.daily_optimize_used,
-                        "limit": quota.daily_optimize_limit,
-                        "remaining": daily_remaining,
-                    },
-                    "monthly": {
-                        "used": quota.monthly_optimize_used,
-                        "limit": quota.monthly_optimize_limit,
-                        "remaining": monthly_remaining,
-                    },
-                    "last_daily_reset_at": quota.last_daily_reset_at.isoformat() if quota.last_daily_reset_at else None,
-                    "last_monthly_reset_at": quota.last_monthly_reset_at.isoformat() if quota.last_monthly_reset_at else None,
-                })
+                resolved = self._resolve_usage(session, quota)
+                payload = self._status_payload(quota, resolved)
+                payload["user_id"] = quota.user_id
+                results.append(payload)
 
             return results
 

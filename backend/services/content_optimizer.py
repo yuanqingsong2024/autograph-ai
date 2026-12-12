@@ -45,15 +45,49 @@ class ContentOptimizer:
         """
         综合分析内容（不调用 AI，纯本地计算）
 
-        委托给 SDK，返回结构与此前完全一致：
-        overall_score / overall_grade / seo / readability / sentiment /
-        sensitive / suggestions / summary
+        委托给 SDK，返回结构在此前基础上补两项（B-S3-①）：
+        - ``suggestions``：**可读文案字符串列表**（页面直接展示，不再输出原始 JSON 串）
+        - ``suggestions_detail``：结构化字段（type / priority / message / action）
         """
-        return await self._sdk.analyze_content(
+        result = await self._sdk.analyze_content(
             content=content,
             title=title or "",
             keywords=keywords or []
         )
+        return self._normalize_analysis(result)
+
+    @staticmethod
+    def _suggestion_to_text(item) -> str:
+        """把一条结构化建议渲染成一句可读文案（B-S3-①）"""
+        if isinstance(item, str):
+            return item.strip()
+        if not isinstance(item, dict):
+            return str(item).strip()
+        message = str(item.get("message") or "").strip()
+        action = str(item.get("action") or "").strip()
+        if message and action and action not in message:
+            return f"{message}（{action}）"
+        return message or action
+
+    def _normalize_analysis(self, result: Dict) -> Dict:
+        """统一分析响应口径：建议文案化 + 评分口径说明（B-S3-① / B-S3-④）"""
+        payload = dict(result or {})
+        raw = payload.get("suggestions") or []
+        detail = [
+            item if isinstance(item, dict) else {"message": str(item)}
+            for item in raw
+        ]
+        payload["suggestions_detail"] = detail
+        payload["suggestions"] = [
+            text for text in (self._suggestion_to_text(item) for item in detail) if text
+        ]
+        payload.setdefault("scoring", {})
+        if not payload.get("score_note"):
+            payload["score_note"] = (
+                "综合分与 SEO 分口径不同：综合分衡量内容整体质量（SEO + 可读性 + 敏感词），"
+                "SEO 分衡量搜索引擎优化度（标题 / 关键词 / 篇幅 / 结构 / 可读性）。"
+            )
+        return payload
 
     async def optimize_content(
         self,
@@ -200,6 +234,35 @@ class ContentOptimizer:
                 }
                 for h in histories
             ]
+
+    async def count_history(self, user_id: int) -> int:
+        """历史记录总数（真实 COUNT(*)，不受分页 limit 截断 —— B-S1 第三处口径）"""
+        with self.db_manager.get_session() as session:
+            return int(
+                session.query(OptimizationHistoryModel).filter(
+                    OptimizationHistoryModel.user_id == user_id
+                ).count()
+            )
+
+    async def history_stats(self, user_id: int) -> Dict:
+        """历史记录统计：total / today / month（与配额计数器同源对账）"""
+        now = datetime.now()
+        day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        month_start = day_start.replace(day=1)
+
+        with self.db_manager.get_session() as session:
+            base = session.query(OptimizationHistoryModel).filter(
+                OptimizationHistoryModel.user_id == user_id
+            )
+            total = int(base.count())
+            today = int(base.filter(
+                OptimizationHistoryModel.created_at >= day_start
+            ).count())
+            month = int(base.filter(
+                OptimizationHistoryModel.created_at >= month_start
+            ).count())
+
+        return {"total": total, "today": today, "month": month}
 
     async def get_history_detail(
         self,

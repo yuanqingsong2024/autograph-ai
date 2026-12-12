@@ -30,6 +30,19 @@ HistoryLike = Optional[Union[HistoryCallback, HistorySink]]
 class ContentOptimizer:
     """内容优化服务（解耦版）"""
 
+    #: 综合分权重（唯一口径：定义 / 实现 / 响应回传三处同源，B-S3-④）
+    OVERALL_WEIGHTS = {"seo": 0.4, "readability": 0.3, "sensitive": 0.3}
+    OVERALL_SCOPE = "CONTENT_OVERALL"
+    OVERALL_FORMULA = (
+        "综合分 = SEO分*0.4 + 可读性分*0.3 + 敏感词分*0.3"
+        "（无敏感词记 100 分）"
+    )
+    SCORE_NOTE = (
+        "综合分与 SEO 分口径不同：综合分衡量内容整体质量（SEO + 可读性 + 敏感词），"
+        "SEO 分衡量搜索引擎优化度（标题 / 关键词 / 内容篇幅 / 结构 / 可读性）。"
+        "两者不可直接比较，各自附 weights 与 formula。"
+    )
+
     def __init__(
         self,
         ai_adapter: AIAdapter,
@@ -71,11 +84,12 @@ class ContentOptimizer:
         sentiment_result = self.sentiment_analyzer.analyze(content)
         sensitive_result = self.sensitive_detector.detect(content)
 
-        overall_score = self._calculate_overall_score({
+        components = {
             "seo": seo_result["score"],
             "readability": readability_result["score"],
             "sensitive": 0 if sensitive_result["has_sensitive"] else 100,
-        })
+        }
+        overall_score = self._calculate_overall_score(components)
 
         suggestions = self._generate_comprehensive_suggestions({
             "seo": seo_result,
@@ -87,6 +101,17 @@ class ContentOptimizer:
         return {
             "overall_score": overall_score,
             "overall_grade": self._get_grade(overall_score),
+            # B-S3-④：综合分与 SEO 分各自回传口径，页面据此解释「75 C vs 39 F」
+            "scoring": {
+                "overall": {
+                    "scope": self.OVERALL_SCOPE,
+                    "weights": dict(self.OVERALL_WEIGHTS),
+                    "formula": self.OVERALL_FORMULA,
+                    "components": components,
+                },
+                "seo": seo_result.get("scoring"),
+            },
+            "score_note": self.SCORE_NOTE,
             "seo": seo_result,
             "readability": readability_result,
             "sentiment": sentiment_result,
@@ -182,8 +207,9 @@ class ContentOptimizer:
             logger.error("保存优化历史失败: %s", e)
 
     def _calculate_overall_score(self, scores: Dict) -> int:
-        weights = {"seo": 0.4, "readability": 0.3, "sensitive": 0.3}
-        total = sum(scores[k] * w for k, w in weights.items() if k in scores)
+        total = sum(
+            scores[k] * w for k, w in self.OVERALL_WEIGHTS.items() if k in scores
+        )
         return int(total)
 
     def _get_grade(self, score: int) -> str:

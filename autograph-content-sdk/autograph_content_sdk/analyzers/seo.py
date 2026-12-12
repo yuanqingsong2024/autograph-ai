@@ -9,6 +9,11 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional
 
+from autograph_content_sdk.analyzers.chinese_text_stats import (
+    count_words_cn,
+    readability_metrics,
+)
+
 __all__ = ["SEOAnalyzer"]
 
 
@@ -21,10 +26,75 @@ class SEOAnalyzer:
     DESCRIPTION_MAX_LENGTH = 160
     KEYWORD_DENSITY_MIN = 0.5
     KEYWORD_DENSITY_MAX = 2.5
+    #: 密度判定所需的最小篇幅（字）：短文本里出现 1 次也会算出高密度，
+    #: 直接判「堆砌」是假阳性（B-S3-③ 连带修复）。篇幅不足时只判「是否出现」。
+    KEYWORD_DENSITY_MIN_CONTENT_WORDS = 100
     HEADING_MIN_COUNT = 2
     IMAGE_ALT_REQUIRED = True
     INTERNAL_LINKS_MIN = 2
     EXTERNAL_LINKS_MIN = 1
+
+    #: 篇幅下限（字符口径，B-S3-②）
+    #: < MIN 视为「内容过短」；< RECOMMENDED 只提示扩充，不再判过短。
+    CONTENT_MIN_WORDS = 80
+    CONTENT_RECOMMENDED_WORDS = 300
+
+    #: 总分权重（唯一口径：权重定义 / 计算实现 / 响应回传三处同源，B-S3-④）
+    SCORE_WEIGHTS = {
+        "title": 0.2,
+        "keywords": 0.25,
+        "content": 0.25,
+        "structure": 0.2,
+        "readability": 0.1,
+    }
+    SCORE_SCOPE = "SEO"
+    SCORE_FORMULA = (
+        "SEO总分 = 标题*0.2 + 关键词*0.25 + 内容*0.25 + 结构*0.2 + 可读性*0.1"
+    )
+
+    #: 关键词同义扩展（B-S3-③：包含/同义匹配，避免中英混排、全称简称差异被判「未出现」）
+    KEYWORD_SYNONYMS = {
+        "seo优化": ("搜索引擎优化",),
+        "seo": ("搜索引擎优化",),
+        "搜索引擎优化": ("seo优化", "seo"),
+    }
+
+    #: 中英/数字边界空白（「SEO 优化」≡「SEO优化」）
+    _BOUNDARY_SPACE_RE = re.compile(
+        r"(?<=[A-Za-z0-9])\s+(?=[\u4e00-\u9fff])|(?<=[\u4e00-\u9fff])\s+(?=[A-Za-z0-9])"
+    )
+
+    @classmethod
+    def _normalize_for_match(cls, text: str) -> str:
+        """关键词匹配归一化：全角转半角 + 去空白 + 小写。
+
+        中文无词间空格，`content.count('SEO优化')` 对「SEO 优化」必然漏判（B-S3-③）。
+        """
+        if not text:
+            return ""
+        chars: List[str] = []
+        for ch in text:
+            code = ord(ch)
+            if 0xFF01 <= code <= 0xFF5E:
+                chars.append(chr(code - 0xFEE0))
+            elif code == 0x3000:  # 全角空格
+                chars.append(" ")
+            else:
+                chars.append(ch)
+        normalized = re.sub(r"\s+", " ", "".join(chars)).strip().lower()
+        return cls._BOUNDARY_SPACE_RE.sub("", normalized)
+
+    @classmethod
+    def _count_keyword_occurrences(cls, normalized_content: str, keyword: str) -> int:
+        """按归一化包含 + 同义扩展计关键词出现次数。"""
+        variants = [keyword, *cls.KEYWORD_SYNONYMS.get(keyword.strip().lower(), ())]
+        count = 0
+        for variant in variants:
+            norm = cls._normalize_for_match(variant)
+            if norm:
+                count += normalized_content.count(norm)
+        return count
+
 
     def analyze(
         self,
@@ -42,13 +112,14 @@ class SEOAnalyzer:
         structure_analysis = self._analyze_structure(content)
         readability_score = self._calculate_readability(content)
 
-        total_score = self._calculate_total_score({
+        analyses = {
             "title": title_analysis,
             "keywords": keyword_analysis,
             "content": content_analysis,
             "structure": structure_analysis,
             "readability": readability_score,
-        })
+        }
+        total_score = self._calculate_total_score(analyses)
 
         suggestions = self._generate_suggestions({
             "title": title_analysis,
@@ -60,6 +131,14 @@ class SEOAnalyzer:
         return {
             "score": total_score,
             "grade": self._get_grade(total_score),
+            "scoring": {
+                "scope": self.SCORE_SCOPE,
+                "weights": dict(self.SCORE_WEIGHTS),
+                "formula": self.SCORE_FORMULA,
+                "components": {
+                    key: analyses[key]["score"] for key in self.SCORE_WEIGHTS
+                },
+            },
             "title": title_analysis,
             "keywords": keyword_analysis,
             "content": content_analysis,
@@ -95,20 +174,23 @@ class SEOAnalyzer:
         if not keywords:
             return {"density": {}, "score": 50, "issues": ["未设置关键词"]}
 
-        content_lower = content.lower()
-        word_count = len(content.split())
+        content_lower = self._normalize_for_match(content)
+        word_count = count_words_cn(content)["total_words"]
         density: Dict[str, Dict] = {}
         issues: List[str] = []
         total_score = 0
 
         for keyword in keywords:
-            count = content_lower.count(keyword.lower())
+            count = self._count_keyword_occurrences(content_lower, keyword)
             kw_density = (count / word_count * 100) if word_count > 0 else 0
             density[keyword] = {"count": count, "density": round(kw_density, 2)}
 
             if count == 0:
                 issues.append(f"关键词 '{keyword}' 未出现")
                 total_score += 0
+            elif word_count < self.KEYWORD_DENSITY_MIN_CONTENT_WORDS:
+                # 篇幅不足时密度不具统计意义：只判「是否出现」，不判密度高低
+                total_score += 100
             elif kw_density < self.KEYWORD_DENSITY_MIN:
                 issues.append(f"关键词 '{keyword}' 密度过低（{kw_density:.2f}%）")
                 total_score += 50
@@ -127,16 +209,25 @@ class SEOAnalyzer:
         }
 
     def _analyze_content(self, content: str) -> Dict:
-        word_count = len(content.split())
-        char_count = len(content)
+        stats = count_words_cn(content)
+        word_count = stats["total_words"]
+        char_count = stats["char_count"]
         paragraph_count = len([p for p in content.split("\n\n") if p.strip()])
 
         score = 0
         issues: List[str] = []
 
-        if word_count < 300:
-            issues.append(f"内容过短（{word_count}字），建议至少300字")
+        if word_count < self.CONTENT_MIN_WORDS:
+            issues.append(
+                f"内容过短（{word_count}字），建议至少{self.CONTENT_RECOMMENDED_WORDS}字"
+            )
             score = 50
+        elif word_count < self.CONTENT_RECOMMENDED_WORDS:
+            # 字符口径下已属可读篇幅，只提示扩充，不再判「内容过短」（B-S3-②）
+            issues.append(
+                f"篇幅偏短（{word_count}字），建议扩充至{self.CONTENT_RECOMMENDED_WORDS}字以上"
+            )
+            score = 70
         elif word_count < 500:
             score = 70
         elif word_count < 1000:
@@ -200,18 +291,20 @@ class SEOAnalyzer:
         }
 
     def _calculate_readability(self, content: str) -> Dict:
-        sentences = [s.strip() for s in re.split(r"[。！？.!?]", content) if s.strip()]
-        words = content.split()
+        metrics = readability_metrics(content)
+        sentences = metrics["sentence_count"]
+        chars = metrics["char_count"]
 
-        if not sentences or not words:
+        if not sentences or metrics["word_count"] == 0:
             return {"score": 0, "level": "unknown", "avg_sentence_length": 0}
 
-        avg_len = len(words) / len(sentences)
-        if avg_len < 15:
+        # 字符口径（B-S3-②）：avg_sentence_length = 字符数 / 句数，不再用 split() 词数
+        avg_len = chars / sentences
+        if avg_len < 30:
             score, level = 100, "easy"
-        elif avg_len < 20:
+        elif avg_len < 45:
             score, level = 85, "moderate"
-        elif avg_len < 25:
+        elif avg_len < 60:
             score, level = 70, "moderate_hard"
         else:
             score, level = 50, "hard"
@@ -220,19 +313,14 @@ class SEOAnalyzer:
             "score": score,
             "level": level,
             "avg_sentence_length": round(avg_len, 1),
-            "sentence_count": len(sentences),
+            "sentence_count": sentences,
+            "word_count": metrics["word_count"],
+            "char_count": chars,
         }
 
     def _calculate_total_score(self, analyses: Dict) -> int:
-        weights = {
-            "title": 0.2,
-            "keywords": 0.25,
-            "content": 0.25,
-            "structure": 0.2,
-            "readability": 0.1,
-        }
         total = 0
-        for key, weight in weights.items():
+        for key, weight in self.SCORE_WEIGHTS.items():
             if key in analyses:
                 total += analyses[key].get("score", 0) * weight
         return int(total)
