@@ -82,10 +82,10 @@
           type="warning"
           show-icon
           :closable="false"
-          :title="`本次返回的 ${droppedRows} 条结果缺少完整指标（关键词 / 搜索量 / 竞争度 / 意图 / CPC），已全部隐藏`"
+          :title="`本次返回的 ${droppedRows} 条结果缺少完整指标（关键词 / 搜索量 / 竞争度 / 意图 / CPC），已隐藏不展示`"
         >
           <div class="dropped-notice-hint">
-            请到「设置 → API 服务」检查关键词数据源配置后重试；不会展示只有「/月」或「¥」的半空行。
+            不会展示只有「/月」或「¥」的半空行。若整批结果都被隐藏，通常是关键词数据源未配置或指标不全，可到「设置 → API 服务」检查后重试。
           </div>
         </el-alert>
 
