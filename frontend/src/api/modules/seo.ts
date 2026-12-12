@@ -178,8 +178,11 @@ export const seoCompetitors = {
   list: () => service.get('/seo/competitors/list'),
 
   // 添加竞品
-  add: (name: string, url: string) =>
-    service.post('/seo/competitors/add', null, { params: { name, url } }),
+  // B-S4 / N9 契约（BE-R2b）：新建 → 201 + data.created；
+  // 同 URL 未确认覆盖 → 409 + error_code=COMPETITOR_ALREADY_EXISTS（不写库）；
+  // overwrite=true → 200 + data.updated。前端据状态标分支提示，不无条件报成功。
+  add: (name: string, url: string, overwrite = false) =>
+    service.post('/seo/competitors/add', null, { params: { name, url, overwrite } }),
 
   // 删除竞品
   delete: (id: number) => service.delete(`/seo/competitors/${id}`),

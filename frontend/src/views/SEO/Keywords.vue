@@ -74,6 +74,21 @@
           </el-alert>
         </el-card>
 
+        <!-- B-S2 / N7 兜底：字段不全的行不渲染，这里如实说明隐藏了多少行 -->
+        <el-alert
+          v-if="droppedRows"
+          data-testid="keyword-dropped-notice"
+          class="dropped-notice"
+          type="warning"
+          show-icon
+          :closable="false"
+          :title="`本次返回的 ${droppedRows} 条结果缺少完整指标（关键词 / 搜索量 / 竞争度 / 意图 / CPC），已全部隐藏`"
+        >
+          <div class="dropped-notice-hint">
+            请到「设置 → API 服务」检查关键词数据源配置后重试；不会展示只有「/月」或「¥」的半空行。
+          </div>
+        </el-alert>
+
         <!-- P1: 追踪中的关键词（表格） -->
         <el-card class="tracked-card" shadow="never">
           <template #header>
@@ -99,7 +114,9 @@
           >
             <el-table-column label="关键词" prop="keyword" min-width="150" />
             <el-table-column label="搜索量" prop="search_volume" width="120" sortable>
-              <template #default="{ row }">{{ row.search_volume }}/月</template>
+              <template #default="{ row }">
+                <span class="kw-metric">{{ formatSearchVolume(row) }}</span>
+              </template>
             </el-table-column>
             <el-table-column label="趋势" prop="trend" width="100">
               <template #default="{ row }">
@@ -174,26 +191,32 @@
                   <span class="kw-text">{{ row.keyword }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="搜索量" prop="search_volume" width="110" sortable>
-                <template #default="{ row }">{{ row.search_volume }}/月</template>
+              <el-table-column label="搜索量" prop="search_volume" width="120" sortable>
+                <template #default="{ row }">
+                  <span class="kw-metric">{{ formatSearchVolume(row) }}</span>
+                </template>
               </el-table-column>
               <el-table-column label="趋势" prop="trend" width="90" sortable>
                 <template #default="{ row }">
                   <el-tag size="small" :type="getTrendType(row.trend)">
-                    {{ row.trend === 'rising' ? '↑上升' : row.trend === 'declining' ? '↓下降' : '→稳定' }}
+                    {{ getTrendLabel(row.trend) }}
                   </el-tag>
                 </template>
               </el-table-column>
               <el-table-column label="竞争度" prop="competition" width="90" sortable>
                 <template #default="{ row }">
-                  <el-tag size="small" :type="getCompetitionType(row.competition)">{{ row.competition }}</el-tag>
+                  <el-tag size="small" :type="getCompetitionType(row.competition)">
+                    {{ getCompetitionLabel(row.competition) }}
+                  </el-tag>
                 </template>
               </el-table-column>
               <el-table-column label="意图" prop="intent" width="90">
                 <template #default="{ row }">{{ getIntentLabel(row.intent) }}</template>
               </el-table-column>
-              <el-table-column label="CPC" prop="cpc" width="80" sortable>
-                <template #default="{ row }">¥{{ row.cpc }}</template>
+              <el-table-column label="CPC" prop="cpc" width="90" sortable>
+                <template #default="{ row }">
+                  <span class="kw-metric">{{ formatCpc(row) }}</span>
+                </template>
               </el-table-column>
               <el-table-column label="机会" width="80" sortable sort-by="opportunity">
                 <template #default="{ row }">
@@ -227,12 +250,15 @@
                   <el-tag size="small" :type="getOpportunityType(kw)">{{ getOpportunityLabel(kw) }}</el-tag>
                 </div>
                 <div class="kw-card-meta">
-                  <span>{{ kw.search_volume }}/月</span>
-                  <span>CPC ¥{{ kw.cpc }}</span>
+                  <span>{{ formatSearchVolume(kw) }}</span>
+                  <span>CPC {{ formatCpc(kw) }}</span>
                   <el-tag size="small" :type="getTrendType(kw.trend)">
-                    {{ kw.trend === 'rising' ? '↑' : kw.trend === 'declining' ? '↓' : '→' }}
+                    {{ getTrendLabel(kw.trend) }}
                   </el-tag>
-                  <el-tag size="small" :type="getCompetitionType(kw.competition)">{{ kw.competition }}</el-tag>
+                  <el-tag size="small" :type="getCompetitionType(kw.competition)">
+                    {{ getCompetitionLabel(kw.competition) }}
+                  </el-tag>
+                  <el-tag size="small" effect="plain">{{ getIntentLabel(kw.intent) }}</el-tag>
                 </div>
                 <el-button size="small" type="primary" class="kw-card-action" @click="trackKeyword(kw.keyword)">
                   添加追踪
@@ -444,13 +470,24 @@ import { geoBriefs } from '@/api/modules/geoBriefs'
 import { ElMessage } from 'element-plus'
 import { showFriendlyError } from '@/utils/error-handler'
 import { useRouter, useRoute } from 'vue-router'
+import {
+  normalizeKeywordRows,
+  formatSearchVolume,
+  formatCpc,
+  getIntentLabel,
+  getCompetitionLabel,
+  getTrendLabel,
+  type KeywordRow,
+} from './composables/keywordRows'
 
 const router = useRouter()
 const route = useRoute()
 
 const seedKeyword = ref('')
 const discovering = ref(false)
-const discoveredKeywords = ref<any[]>([])
+const discoveredKeywords = ref<KeywordRow[]>([])
+// B-S2 / N7：被剔除的不完整行数（后端字段缺失时如实计数，供空态说明用）
+const droppedRows = ref(0)
 const trackedKeywords = ref<any[]>([])
 const selectedKeywords = ref<string[]>([])
 const discoverError = ref('')
@@ -537,19 +574,9 @@ function getCompetitionType(competition: string): string {
   return types[competition] || 'info'
 }
 
-function getTrendType(trend: string): string {
+function getTrendType(trend?: string): string {
   const types: Record<string, string> = { rising: 'success', declining: 'danger', stable: 'info' }
-  return types[trend] || 'info'
-}
-
-function getIntentLabel(intent: string): string {
-  const labels: Record<string, string> = {
-    navigational: '导航型',
-    informational: '信息型',
-    transactional: '交易型',
-    commercial: '商业型'
-  }
-  return labels[intent] || intent
+  return (trend && types[trend]) || 'info'
 }
 
 // P1: 批量选择
@@ -577,6 +604,7 @@ async function batchTrack() {
 // P1: 清除发现结果
 function clearDiscovered() {
   discoveredKeywords.value = []
+  droppedRows.value = 0
   selectedKeywords.value = []
   discoverError.value = ''
 }
@@ -589,9 +617,22 @@ async function discoverKeywords() {
   try {
     const res = await seoKeywords.discover(seedKeyword.value)
     if (res?.success || res?.code === 200) {
-      discoveredKeywords.value = res.data?.keywords || []
-      if (!discoveredKeywords.value.length) {
-        discoverError.value = '未找到相关关键词，请尝试其他种子词'
+      // B-S2 / N7：逐行校验五项指标，字段不全的行直接丢弃（不渲染半空行）。
+      // 旧后端透传字符串数组时，这里会得到 rows=0、dropped=N ⇒ 页面给可读空态，
+      // ⛔ 绝不把字符串数组渲染成「/月」「¥」空壳。
+      const { rows, dropped } = normalizeKeywordRows(res.data?.keywords)
+      discoveredKeywords.value = rows
+      droppedRows.value = dropped
+      // 后端未配置数据源时的可读原因（BE-R1：success=false + missing_config + next_action）
+      const missing: string[] = Array.isArray(res.data?.missing_config) ? res.data.missing_config : []
+      if (!rows.length) {
+        if (missing.length) {
+          discoverError.value =
+            `关键词数据源未配置（缺少 ${missing.join('、')}）` +
+            (res.data?.next_action ? `：${res.data.next_action}` : '')
+        } else if (!dropped) {
+          discoverError.value = '未找到相关关键词，请尝试其他种子词'
+        }
       }
     } else {
       discoverError.value = res?.message || '发现关键词失败'
@@ -1013,6 +1054,20 @@ onMounted(() => {
 .meta-count {
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+/* B-S2 / N7：字段不全行被隐藏时的说明（含配置指引） */
+.dropped-notice {
+  margin-bottom: 12px;
+}
+
+.dropped-notice-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.kw-metric {
+  font-variant-numeric: tabular-nums;
 }
 
 /* P1: 空态三步引导 */
