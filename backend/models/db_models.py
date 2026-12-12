@@ -486,6 +486,9 @@ class CompetitorProfile(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, nullable=False, index=True)
     domain = Column(String(500), nullable=False, index=True)
+    # BE-R2b / B-S4·N9：用户自定义名称。此前无此列 ⇒ 添加竞品时传的 name 被丢弃，
+    # 列表只能回落显示域名（走查「自定义名称被丢弃」的根因）。
+    name = Column(String(255), nullable=True)
     seo_score = Column(Float, default=0)
     geo_score = Column(Float, default=0)
     backlink_count = Column(Integer, default=0)
@@ -499,6 +502,7 @@ class CompetitorProfile(Base):
             "id": self.id,
             "user_id": self.user_id,
             "domain": self.domain,
+            "name": self.name,
             "seo_score": self.seo_score,
             "geo_score": self.geo_score,
             "backlink_count": self.backlink_count,

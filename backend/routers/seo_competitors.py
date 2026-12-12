@@ -1,9 +1,11 @@
 """竞品分析 API（用户范围内的持久化档案与实时分析）。"""
+import json
 from datetime import datetime
 from typing import List, Optional
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -68,27 +70,107 @@ def _url(domain: str) -> str:
 
 
 def _present(record: dict) -> dict:
-    return {"id": record["id"], "name": record["domain"], "url": _url(record["domain"]),
+    # B-S4·N9：优先返回用户自定义名称；存量行（name 为空）回落显示域名。
+    display_name = (record.get("name") or "").strip() or record["domain"]
+    return {"id": record["id"], "name": display_name, "url": _url(record["domain"]),
             "favicon": None, "domain_authority": record.get("domain_authority", 0),
             "page_authority": 0, "backlinks": record.get("backlink_count", 0),
             "referring_domains": 0, "added_at": record.get("first_analyzed_at"),
             "last_analyzed": record.get("last_analyzed_at"), "status": "active"}
 
 
+def _normalize_domain(url: str) -> str:
+    """把用户输入归一为可比较的域名（大小写/协议/尾斜杠不敏感）。
+
+    B-S4·N9：`https://Example.com/` 与 `example.com` 必须视为同一个竞品，
+    否则「同 URL 已存在」的判定会被写法差异绕过，又变回静默新增。
+    """
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    parsed = urlparse(raw if "://" in raw else f"https://{raw}")
+    return (parsed.netloc or "").strip().lower()
+
+
 @router.get("/list", response_model=BaseResponse)
 async def list_competitors(search: Optional[str] = Query(None), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    records = CompetitorAnalysisRepository(db).get_competitors(_user_id(current_user), search=search, limit=limit, offset=offset)
-    return BaseResponse(message="获取成功", data={"competitors": [_present(r) for r in records]})
+    repo = CompetitorAnalysisRepository(db)
+    records = repo.get_competitors(_user_id(current_user), search=search, limit=limit, offset=offset)
+    # total 与列表同源（不受分页影响）——前端据它校验「刷新后总数一致」
+    total = repo.count_competitors(_user_id(current_user), search=search)
+    return BaseResponse(message="获取成功", data={"competitors": [_present(r) for r in records], "total": total})
 
 
 @router.post("/add", response_model=BaseResponse)
-async def add_competitor(name: str, url: str, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    domain = urlparse(url).netloc or urlparse(f"https://{url}").netloc
+async def add_competitor(name: str, url: str, overwrite: bool = Query(False), current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """添加竞品。
+
+    B-S4·N9 契约（走查：同 URL 静默合并并丢弃自定义名称，却仍弹「竞品已添加」）：
+    - 新建成功 → 201，message「竞品添加成功」，data.created=True
+    - 同 URL 已存在且未指定 overwrite → **409 + error_code=COMPETITOR_ALREADY_EXISTS**，
+      data 回带既有行（id/name/url），前端据此弹「已存在」并提供覆盖/取消；**不写库**
+    - overwrite=true → 200，message「竞品已更新」，data.updated=True，名称为新值
+    """
+    domain = _normalize_domain(url)
     if not domain:
         raise HTTPException(status_code=422, detail="无效 URL")
-    repo = CompetitorAnalysisRepository(db)
-    cid = repo.save_competitor(_user_id(current_user), domain)
-    return BaseResponse(message="竞品添加成功", data={"id": cid, "name": name, "url": url, "added_at": datetime.now().isoformat(), "status": "pending"})
+    if not (name or "").strip():
+        raise HTTPException(status_code=422, detail="竞品名称不能为空")
+
+    outcome = CompetitorAnalysisRepository(db).upsert_competitor(
+        _user_id(current_user), domain, name=name, overwrite=overwrite
+    )
+
+    payload = {
+        "id": outcome.competitor_id,
+        "name": outcome.name,
+        "url": _url(domain),
+        "domain": domain,
+        "created": outcome.created,
+        "updated": outcome.updated,
+    }
+
+    if outcome.existed and not overwrite:
+        # B-S4·N9：走查「同 URL 静默合并进原行 + 丢弃自定义名称 + 仍弹竞品已添加」。
+        # 这里返回可区分的 409（不是 200 假成功），并回带既有行，前端据此弹
+        # 「已存在」并提供覆盖/取消。⚠️ 不写库：本次请求没有发生任何写入。
+        return JSONResponse(
+            status_code=409,
+            content={
+                "success": False,
+                "status": "error",
+                "error_code": "COMPETITOR_ALREADY_EXISTS",
+                "message": (
+                    f"竞品「{domain}」已存在于您的竞品列表（当前名称：{outcome.name}）。"
+                    "如需覆盖名称请确认覆盖，或取消本次添加。"
+                ),
+                "data": payload,
+                "timestamp": datetime.now().isoformat(),
+            },
+        )
+
+    if outcome.created:
+        return JSONResponse(
+            status_code=201,
+            content={
+                "success": True,
+                "status": "success",
+                "message": "竞品添加成功",
+                "data": {**payload, "status": "pending"},
+                "timestamp": datetime.now().isoformat(),
+            },
+        )
+    # 覆盖成功：200 显式返回（与 201 / 409 同一响应形态，前端无需按类型分支）
+    return JSONResponse(
+        status_code=200,
+        content={
+            "success": True,
+            "status": "success",
+            "message": "竞品已更新",
+            "data": {**payload, "status": "active"},
+            "timestamp": datetime.now().isoformat(),
+        },
+    )
 
 
 @router.delete("/{competitor_id}", response_model=BaseResponse)

@@ -171,8 +171,12 @@ async def test_quota_exceeded_response_format():
         assert "AI 生成" in error_msg, f"message 应含中文资源名（P1b T2）：{error_msg}"
         assert "额度已用完" in error_msg, f"message 应含契约模板片段：{error_msg}"
         assert "已用" in error_msg, f"message 应含已用计数片段：{error_msg}"
-        assert "额度将于下月1日重置，或升级套餐立即提升。" in error_msg, (
-            f"message 应含重置引导片段：{error_msg}"
+        # BE-R2b / B-S5：重置引导片段改为具体日期（与 data.reset_at 同源）
+        from backend.core.month_window import utc_next_month_first
+
+        assert "额度将于" in error_msg, f"message 应含重置引导片段：{error_msg}"
+        assert utc_next_month_first().strftime("%Y-%m-%d") in error_msg, (
+            f"message 必须写明具体重置日期（B-S5）：{error_msg}"
         )
         assert "ai_generation" not in error_msg, f"message 不得含英文 feature 名（P1b T2）：{error_msg}"
 

@@ -119,8 +119,13 @@ def validate_url(url: str) -> str:
         )
 
 
-def run_audit_task(report_id: int):
-    """后台运行审计任务"""
+def run_audit_task(report_id: int, max_pages: Optional[int] = None):
+    """后台运行审计任务。
+
+    BE-R2b / B-S5：`max_pages` 必须由请求原样透传到执行层。此前这里不传，
+    `WebsiteAuditService.start_audit` 回落到默认 50 ⇒ 接口按 5 校验并写入
+    `total_pages=5`，实际爬取却允许 50 页 —— 校验口径与执行口径不一致。
+    """
     # 这里需要创建一个新的数据库会话
     from backend.core.database import SessionLocal
 
@@ -129,8 +134,11 @@ def run_audit_task(report_id: int):
         service = WebsiteAuditService()
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
+        kwargs = {}
+        if max_pages is not None:
+            kwargs["max_pages"] = max_pages
         loop.run_until_complete(
-            service.start_audit(db, report_id)
+            service.start_audit(db, report_id, **kwargs)
         )
     except Exception as e:
         logger.error(f"审计后台任务异常 report_id={report_id}: {e}")
@@ -209,7 +217,9 @@ async def start_audit(
     db.refresh(report)
 
     # 后台启动审计
-    background_tasks.add_task(run_audit_task, report.id)
+    # BE-R2b / B-S5：把请求的 max_pages 透传到后台任务（见 run_audit_task 注释），
+    # 保证「校验值 == 实际执行值」，不留「接口按 5 收、实际爬 50」的口径差。
+    background_tasks.add_task(run_audit_task, report.id, request.max_pages)
 
     return {
         "success": True,

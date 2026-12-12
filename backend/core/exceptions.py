@@ -13,6 +13,25 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _utc_next_month_first_iso() -> str:
+    """下一个 UTC 自然月 1 日（ISO 日期串）。
+
+    与 quota_engine._get_reset_date() 同基准（UTC 自然月），避免配额引擎给的
+    reset_at 与异常兜底的 reset_at 在月初/月末相差一个月。
+    """
+    try:
+        from backend.core.month_window import utc_next_month_first
+
+        n = utc_next_month_first()
+        return n.strftime("%Y-%m-%d")
+    except Exception:  # pragma: no cover - 兜底路径，month_window 不可用时退回本地
+        from datetime import date
+
+        today = date.today()
+        nxt = date(today.year + 1, 1, 1) if today.month == 12 else date(today.year, today.month + 1, 1)
+        return nxt.isoformat()
+
+
 # ==================== 基础异常类 ====================
 
 class AppException(Exception):
@@ -173,20 +192,24 @@ class QuotaExceededError(AppException):
         current: int,
         plan: str = "",
         plan_id: str = "",
+        reset_at: Optional[str] = None,
     ):
         from backend.services.resource_quota_service import FEATURE_NAMES_CN, PLAN_NAMES_CN
 
         cn_feature = FEATURE_NAMES_CN.get(str(quota_type), "额度")
         cn_plan = PLAN_NAMES_CN.get(plan, plan) or "当前"
-        message = (
-            f"您的{cn_plan}本月 {limit} 次{cn_feature}额度已用完（已用 {current}/{limit}）。"
-            f"额度将于下月1日重置，或升级套餐立即提升。"
-        )
         # 机器码（quota_type/plan/plan_id）保留英文；文案（message）用中文
         # P2 批次2 丁：reset_at 填真实下月 1 日（不再恒为空串假字段）
-        from datetime import date
-        _today = date.today()
-        _reset = date(_today.year + 1, 1, 1) if _today.month == 12 else date(_today.year, _today.month + 1, 1)
+        # BE-R2b / B-S5：优先采用调用方传入的 reset_at（quota_engine.get_usage()
+        # 已返回该值，基准为 UTC 自然月，与 quota_usage 表口径同源）；仅当未传时
+        # 才本地兜底 —— 兜底也必须走 UTC 自然月，否则月初/月末在 UTC+8 会差一个月。
+        reset_at = reset_at or _utc_next_month_first_iso()
+        # B-S5：文案必须与 data.reset_at 说同一个日期（此前写死「下月1日」，
+        # 与 details 里的具体日期可能不一致 ⇒ 走查「额度用尽时未明示重置时间」）。
+        message = (
+            f"您的{cn_plan}本月 {limit} 次{cn_feature}额度已用完（已用 {current}/{limit}）。"
+            f"额度将于 {reset_at} 重置，或升级套餐立即提升。"
+        )
         details = {
             "quota_type": quota_type,
             "limit": limit,
@@ -195,7 +218,7 @@ class QuotaExceededError(AppException):
             "plan_id": plan_id or plan or "free",
             "upgrade_url": "/pricing",
             "contact_sales": None,
-            "reset_at": _reset.isoformat(),
+            "reset_at": reset_at,
         }
         super().__init__(message, "QUOTA_EXCEEDED", 429, details)
 

@@ -65,13 +65,22 @@ def test_frequency_exceeded_message_no_english_feature():
 
 
 def test_plan_quota_exceeded_message_matches_contract_template():
-    """PlanQuotaExceededError（P1a 已实现）message 已符合契约第 3 档模板骨架。"""
+    """PlanQuotaExceededError（P1a 已实现）message 已符合契约第 3 档模板骨架。
+
+    BE-R2b / B-S5：重置引导片段由写死的「下月1日」改为**具体日期**
+    （与 data.reset_at 同源，都是 UTC 下月 1 日），因此这里断言「含 YYYY-MM-DD +
+    与 utc_next_month_first() 一致」，而不是匹配一句不可能永远正确的自然语言。
+    """
+    from backend.core.month_window import utc_next_month_first
     from backend.services.resource_quota import PlanQuotaExceededError
 
     exc = PlanQuotaExceededError(quota_type="website_audit", limit=1, current=1, plan="免费版", plan_id="free")
     m = exc.message
-    for frag in ("您的", "本月", "次", "额度已用完", "已用", "额度将于下月1日重置，或升级套餐立即提升。"):
+    for frag in ("您的", "本月", "次", "额度已用完", "已用", "额度将于", "重置，或升级套餐立即提升。"):
         assert frag in m, f"message 缺契约片段 {frag!r}：{m}"
+    assert utc_next_month_first().strftime("%Y-%m-%d") in m, (
+        f"message 必须写明具体重置日期（B-S5）：{m}"
+    )
     assert "网站审计" in m, f"message 应含中文资源名：{m}"
     assert not re.search(r"[a-z_]{4,}", m), f"message 不得含英文 feature 名：{m}"
 

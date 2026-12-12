@@ -742,9 +742,14 @@ def check_and_raise(
             plan_id=plan_id,
         )
     elif feature in FREQUENCY_FEATURES:
+        # BE-R2b / B-S5：与 QuotaExceededError 同口径 —— 文案写明具体重置日期
+        # （此前写死「下月1日」，与 data.reset_at 不一致；走查「额度用尽未明示重置时间」）。
+        from backend.core.month_window import utc_next_month_first
+
+        _reset_at = utc_next_month_first().strftime("%Y-%m-%d")
         message = (
             f"您的{cn_plan}本月 {limit} 次{cn_feature}额度已用完（已用 {usage}/{limit}）。"
-            f"额度将于下月1日重置，或升级套餐立即提升。"
+            f"额度将于 {_reset_at} 重置，或升级套餐立即提升。"
         )
     else:
         message = (
