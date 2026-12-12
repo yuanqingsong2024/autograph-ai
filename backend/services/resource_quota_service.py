@@ -70,4 +70,7 @@ FEATURE_NAMES_CN = {
     "eeat_analyze": "E-E-A-T 分析",
     "core_eeat_audit": "CORE-EEAT 审计",
     "agent_chat": "智能助手对话",
+    # BE-R1-4：追踪器「运行一次」的配额文案。缺这一项时 429 message 会退化成
+    # 「本月 N 次额度已用完」，用户看不出是哪个能力受限（C-S4「配额规则明示」）。
+    "ai_visibility_sample": "AI 可见度追踪采样",
 }

@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 # 引用追踪服务
 from backend.services.citation_tracker_service import (
     CitationTracker,
+    JinaAuthError,
     AI_PLATFORMS,
     FREE_TIER_PLATFORMS,
     FREE_TIER_DEFAULT_PLATFORM,
@@ -229,6 +230,178 @@ def _resolve_effective_platforms(
 
 
 # =============================================================================
+# BE-R1-3：Jina key 接线 + 三态可读错误（唯一取键点）
+# =============================================================================
+
+
+def _jina_api_key() -> Optional[str]:
+    """从 settings 取 Jina Reader key（唯一取键点，禁止在服务层与路由各取一份）。
+
+    缺失时返回 None（不抛）——由调用方决定是「预检 503」还是「服务层抛
+    JinaAuthError」，两种路径的文案由 JINA_UNCONFIGURED_MESSAGE 统一。
+
+    ⚠️ 必须把「空白串」归一成 None：`docker-compose.test.yml` 的透传写法是
+    `${JINA_READER_API_KEY:-}`，变量未设置时注入的是**空串**而不是 None。
+    若原样返回空串，下游一旦写成 `is None` 判断（而非假值判断）就会把它当成
+    「已配置」⇒ 带着 `Authorization: Bearer ` 打出去 ⇒ Jina 401 ⇒ 用户看到
+    「鉴权失败」而真相是「根本没配」，三态口径即被破坏。
+    """
+    if not settings:
+        return None
+    raw = getattr(settings, "JINA_READER_API_KEY", None)
+    if raw is None:
+        return None
+    key = str(raw).strip()
+    return key or None
+
+
+JINA_UNCONFIGURED_MESSAGE = (
+    "未配置 Jina 检索服务，无法进行引用检测。"
+    "请在部署配置中提供 Jina Reader API Key（JINA_READER_API_KEY）后重试"
+)
+JINA_AUTH_FAILED_MESSAGE = "Jina 鉴权失败，请检查 API Key 是否有效"
+JINA_UPSTREAM_FAILED_MESSAGE = "检索服务暂时不可用，请稍后重试"
+
+
+def _build_tracker() -> CitationTracker:
+    """构造已接线 Jina key 的 CitationTracker。
+
+    ⛔ 修复前的根因：调用点写 `CitationTracker()` 不传 key ⇒ 服务内
+    `self.jina_api_key` 恒为 None ⇒ 请求不带 Authorization 头 ⇒ Jina 恒返回
+    401，配了 key 也没用。此函数是唯一构造点，避免口径分裂。
+    """
+    return CitationTracker(jina_api_key=_jina_api_key())
+
+
+def _raise_readable_jina_error(exc: BaseException) -> None:
+    """把 Jina 三类失败映射为可读 HTTP 错误（未配置 / 鉴权 / 上游）。
+
+    ⛔ 任何一类都不得静默降级成「检测完成」（C-S5 红线）。
+    三态按异常上的机读 `state` 判定，⛔ 不嗅探中文文案。
+    """
+    if isinstance(exc, UnknownCitationPlatformError):
+        raise HTTPException(
+            status_code=400,
+            detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
+        ) from exc
+    _raise_by_state(getattr(exc, "state", None), exc)
+
+
+def _raise_by_state(state: Optional[str], exc: BaseException) -> None:
+    """按三态标识抛可读 HTTPException（`state` 缺失一律归为上游故障）。"""
+    if state == "unconfigured":
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error_code": "CITATION_PROVIDER_UNAVAILABLE",
+                "message": JINA_UNCONFIGURED_MESSAGE,
+            },
+        ) from exc
+    if state == "invalid_key":
+        raise HTTPException(
+            status_code=502,
+            detail={
+                "error_code": "CITATION_PROVIDER_AUTH_FAILED",
+                "message": JINA_AUTH_FAILED_MESSAGE,
+            },
+        ) from exc
+    raise HTTPException(
+        status_code=502,
+        detail={
+            "error_code": "CITATION_PROVIDER_ERROR",
+            "message": JINA_UPSTREAM_FAILED_MESSAGE,
+        },
+    ) from exc
+
+
+# =============================================================================
+# BE-R1-5（N14）：每次检测（成功或失败）都写入追踪任务 + 历史
+# =============================================================================
+
+
+def _persist_check_results(db: Session, user_id: int, request: "CitationCheckRequest", results: list) -> None:
+    """把一次引用检测的每个平台结果落库（成功/失败都落）。
+
+    根因：修复前 `/check` 端点连 db 都没注入，检测完什么都不写 ⇒ 追踪任务列表
+    永远「暂无数据 共 0 条」、平台统计恒 0，与「检测完成」自相矛盾。
+
+    幂等口径：同一 user + 平台 + content_hash 视为同一条追踪任务（重复检测只更新
+    该任务并追加一条历史），避免每次点检测都新增一行。
+    """
+    import hashlib
+
+    content_hash = hashlib.sha256((request.content or "").encode("utf-8")).hexdigest()
+    keywords_json = json.dumps(request.keywords or [], ensure_ascii=False)
+    now = datetime.now()
+
+    for result in results:
+        track = (
+            db.query(CitationTrack)
+            .filter(
+                CitationTrack.user_id == user_id,
+                CitationTrack.platform == result.platform,
+                CitationTrack.content_hash == content_hash,
+            )
+            .first()
+        )
+        if track is None:
+            track = CitationTrack(
+                user_id=user_id,
+                content_title=request.title or "（未命名内容）",
+                content_hash=content_hash,
+                tracking_keywords=keywords_json,
+                platform=result.platform,
+                platform_name=result.platform_name,
+                citation_status="pending",
+            )
+            db.add(track)
+            db.flush()
+
+        was_previously_cited = track.citation_status == "cited"
+        track.content_title = request.title or track.content_title or "（未命名内容）"
+        track.tracking_keywords = keywords_json
+        track.platform_name = result.platform_name
+        track.citation_url = result.citation_url
+        track.citation_snippet = result.citation_snippet
+        track.citation_position = result.citation_position
+        track.citation_relevance = result.citation_relevance
+        track.last_scan_at = now
+
+        if result.error_message:
+            # 失败也要有可读原因（C-S5）：落 scan_error，状态置 error
+            track.scan_error = str(result.error_message)[:2000]
+            track.citation_status = "error"
+        else:
+            track.scan_error = None
+            track.citation_status = "cited" if result.was_cited else "not_cited"
+
+        if result.was_cited:
+            track.citation_count = (track.citation_count or 0) + 1
+            track.last_cited_at = now
+            if track.first_cited_at is None:
+                track.first_cited_at = now
+        elif not was_previously_cited:
+            track.citation_count = track.citation_count or 0
+
+        db.add(
+            CitationHistory(
+                citation_track_id=track.id,
+                was_cited=bool(result.was_cited),
+                citation_url=result.citation_url,
+                citation_snippet=result.citation_snippet,
+                citation_position=result.citation_position,
+                citation_relevance=result.citation_relevance,
+                search_query=result.search_query,
+                platform=result.platform,
+                error_message=result.error_message,
+                scanned_at=now,
+            )
+        )
+
+    db.commit()
+
+
+# =============================================================================
 # 引用检测端点
 # =============================================================================
 
@@ -237,6 +410,7 @@ def _resolve_effective_platforms(
 async def check_citation(
     request: CitationCheckRequest,
     current_user = Depends(get_current_user),
+    db: Session = Depends(get_db),
     # F6: 配额闸
     quota: QuotaInfo = Depends(require_quota(QuotaFeature.CITATION_CHECK)),
 ):
@@ -256,23 +430,34 @@ async def check_citation(
         quota.subject.plan, requested
     )
 
-    tracker = CitationTracker()
+    tracker = _build_tracker()
 
     if len(effective_platforms) == 1:
         # 单平台检测
         platform_id = effective_platforms[0]
         try:
+            # ⛔ 不在服务层抛：失败结果也要落库（BE-R1-5/N14「成功或失败都写」）。
+            # 三态错误由下面的 _raise_by_state 统一映射成可读 HTTP 错误，
+            # 因此「检测完成」永远不会与「错误」并存（BE-R1-3 红线）。
             result = await tracker.check_citation(
                 content=request.content,
                 title=request.title,
                 platform=platform_id,
                 keywords=request.keywords,
+                raise_on_error=False,
             )
         except UnknownCitationPlatformError as exc:
             raise HTTPException(
                 status_code=400,
                 detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
-            )
+            ) from exc
+
+        # BE-R1-5（N14）：检测成功也要落追踪任务 + 历史，否则列表永远 0 条；
+        # 失败同样落库（status=error + 可读 scan_error），保证列表可见。
+        _persist_check_results(db, current_user["id"], request, [result])
+
+        if result.error_message:
+            _raise_by_state(result.error_state, Exception(result.error_message))
 
         return BaseResponse(
             success=True,
@@ -316,17 +501,28 @@ async def check_citation(
 
     # 多平台扫描（付费档全平台或子集）
     try:
+        # ⛔ 同上：逐平台收集结果（含失败），先落库再统一抛可读错误，
+        # 这样「检测失败」也不会让追踪任务列表留空（BE-R1-5/N14）。
         results = await tracker.scan_platforms(
             content=request.content,
             title=request.title,
             keywords=request.keywords,
             platform_ids=effective_platforms,
+            raise_on_error=False,
         )
     except UnknownCitationPlatformError as exc:
         raise HTTPException(
             status_code=400,
             detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
-        )
+        ) from exc
+
+    # BE-R1-5（N14）：多平台结果同样全部落库（成功/失败都落）
+    _persist_check_results(db, current_user["id"], request, results)
+
+    failed = [r for r in results if r.error_message]
+    if failed:
+        # BE-R1-3 红线：有平台失败就不返回「检测完成」，按首条失败的三态抛错
+        _raise_by_state(failed[0].error_state, Exception(failed[0].error_message))
 
     summary = tracker.summarize_citations(results)
     if len(effective_platforms) == len(AI_PLATFORMS):
@@ -390,7 +586,7 @@ async def get_platforms(current_user = Depends(get_current_user)):
     设计依据 P-05：平台选项与档位由后端下发，避免前端用用户级 seo_quota 的 plan
     作鉴权依据（组织级 plan 与用户级 plan 可能不同源）。
     """
-    tracker = CitationTracker()
+    tracker = _build_tracker()
     platforms = tracker.get_supported_platforms()
 
     plan = "free"
@@ -448,7 +644,7 @@ async def create_tracking_task(
     requested = _normalize_requested_platforms(request.platforms, None)
     effective_platforms, _tier = _resolve_effective_platforms(quota.subject.plan, requested)
 
-    tracker = CitationTracker()
+    tracker = _build_tracker()
     
     # 为每个平台创建追踪任务
     created_tracks = []
@@ -466,7 +662,7 @@ async def create_tracking_task(
                 content_title=request.content_title,
                 content_url=request.content_url,
                 content_hash=content_hash,
-                tracking_keywords=json.dumps(request.keywords),
+                tracking_keywords=json.dumps(request.keywords, ensure_ascii=False),
                 platform=platform,
                 platform_name=platform_config["name"],
                 citation_status="pending",
@@ -475,7 +671,7 @@ async def create_tracking_task(
             db.add(track)
             db.flush()  # 获取 ID
             
-            # 执行首次检测
+            # 执行首次检测（不抛：失败也要落库并带可读原因，见 BE-R1-5/N14）
             result = await tracker.check_citation(
                 content=request.content,
                 title=request.content_title,
@@ -520,18 +716,29 @@ async def create_tracking_task(
                 "platform_name": track.platform_name,
                 "citation_status": track.citation_status,
                 "was_cited": result.was_cited,
+                # C-S5：失败原因必须可读（前端可直接展示，不再是「错误」却无原因）
+                "error_message": result.error_message,
             })
     except UnknownCitationPlatformError as exc:
         raise HTTPException(
             status_code=400,
             detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
-        )
+        ) from exc
     
     db.commit()
-    
+
+    failed = [t for t in created_tracks if t["citation_status"] == "error"]
+    if failed and len(failed) == len(created_tracks):
+        # 全部失败：如实告知原因，不谎称「创建成功、检测完成」
+        message = f"追踪任务已创建，但首次检测全部失败：{failed[0]['error_message']}"
+    elif failed:
+        message = f"创建了 {len(created_tracks)} 个追踪任务，其中 {len(failed)} 个首次检测失败"
+    else:
+        message = f"创建了 {len(created_tracks)} 个追踪任务"
+
     return BaseResponse(
         success=True,
-        message=f"创建了 {len(created_tracks)} 个追踪任务",
+        message=message,
         data={"tracks": created_tracks}
     )
 
@@ -576,6 +783,8 @@ async def get_tracking_tasks(
                     "platform_name": t.platform_name,
                     "citation_status": t.citation_status,
                     "citation_count": t.citation_count,
+                    # C-S5：状态为「错误」时必须带可读原因（此前只给状态不给原因）
+                    "scan_error": t.scan_error,
                     "first_cited_at": t.first_cited_at.isoformat() if t.first_cited_at else None,
                     "last_cited_at": t.last_cited_at.isoformat() if t.last_cited_at else None,
                     "last_scan_at": t.last_scan_at.isoformat() if t.last_scan_at else None,
@@ -619,6 +828,7 @@ async def get_tracking_task_detail(
                 "platform_name": track.platform_name,
                 "citation_status": track.citation_status,
                 "citation_count": track.citation_count,
+                "scan_error": track.scan_error,
                 "citation_url": track.citation_url,
                 "citation_snippet": track.citation_snippet,
                 "citation_position": track.citation_position,
@@ -670,7 +880,7 @@ async def rescan_tracking_task(
     )
     rescan_platform = effective_platforms[0]
     
-    tracker = CitationTracker()
+    tracker = _build_tracker()
     
     # 解析追踪关键词
     keywords = json.loads(track.tracking_keywords) if track.tracking_keywords else []
@@ -687,7 +897,7 @@ async def rescan_tracking_task(
         raise HTTPException(
             status_code=400,
             detail={"error_code": "INVALID_PLATFORM", "message": str(exc)},
-        )
+        ) from exc
     
     # 更新追踪记录
     was_previously_cited = track.citation_status == "cited"
@@ -727,6 +937,20 @@ async def rescan_tracking_task(
     db.add(history)
     db.commit()
     
+    # C-S5 红线：「错误」与「已完成」不得并存 ⇒ 失败时如实返回原因
+    if result.error_message:
+        return BaseResponse(
+            success=False,
+            message=f"重新扫描失败：{result.error_message}",
+            data={
+                "track_id": track.id,
+                "was_cited": False,
+                "citation_status": track.citation_status,
+                "error_message": result.error_message,
+                "citation_count": track.citation_count,
+            },
+        )
+
     return BaseResponse(
         success=True,
         message=f"重新扫描完成: {'发现引用' if result.was_cited else '未发现引用'}",
@@ -850,14 +1074,14 @@ async def observe_citation(
     """
     user_id = current_user["id"]
 
-    # 检查 Jina key 配置（P-06：'settings' in dir() 恒 False 的 bug 修复 ——
-    # settings 是模块全局，直接引用即可；未配置 key 返回 503，不扣费）
-    jina_key = getattr(settings, "JINA_READER_API_KEY", None) if settings else None
+    # 检查 Jina key 配置（BE-R1-3：与 /check 共用唯一取键点 _jina_api_key，
+    # 未配置 key 返回 503 + 可读文案，不扣费、不发请求）
+    jina_key = _jina_api_key()
     if not jina_key:
         # F8: 未配置 key 返回 503，不扣费
         raise HTTPException(
             status_code=503,
-            detail="OBSERVATION_PROVIDER_UNAVAILABLE: 检索服务未配置"
+            detail={"error_code": "OBSERVATION_PROVIDER_UNAVAILABLE", "message": JINA_UNCONFIGURED_MESSAGE},
         )
 
     try:
@@ -931,18 +1155,25 @@ async def observe_citation(
         # F8: 超时返回 502
         raise HTTPException(
             status_code=502,
-            detail="OBSERVATION_PROVIDER_ERROR: 上游请求超时"
+            detail={"error_code": "OBSERVATION_PROVIDER_ERROR", "message": JINA_UPSTREAM_FAILED_MESSAGE},
         )
     except httpx.HTTPStatusError as e:
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        if status in (401, 403):
+            # BE-R1-3 三态②：key 已配置但被拒 ⇒ 鉴权失败，与上游故障区分
+            raise HTTPException(
+                status_code=502,
+                detail={"error_code": "OBSERVATION_PROVIDER_AUTH_FAILED", "message": JINA_AUTH_FAILED_MESSAGE},
+            ) from e
         raise HTTPException(
             status_code=502,
-            detail=f"OBSERVATION_PROVIDER_ERROR: {str(e)}"
-        )
+            detail={"error_code": "OBSERVATION_PROVIDER_ERROR", "message": JINA_UPSTREAM_FAILED_MESSAGE},
+        ) from e
     except Exception as e:
         raise HTTPException(
-            status_code=500,
-            detail=f"OBSERVATION_FAILED: {str(e)}"
-        )
+            status_code=502,
+            detail={"error_code": "OBSERVATION_FAILED", "message": f"观察失败：{JINA_UPSTREAM_FAILED_MESSAGE}"},
+        ) from e
 
 
 @router.post("/verify/{track_id}", response_model=BaseResponse)

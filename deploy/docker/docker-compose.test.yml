@@ -160,6 +160,20 @@ services:
       SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
       # 重置链接的前端基址（空=回落 API_BASE_URL）
       PASSWORD_RESET_FRONTEND_BASE: ${PASSWORD_RESET_FRONTEND_BASE:-}
+      # ── Jina Reader 检索服务（BE-R1-3）──────────────────────────────────
+      # ⛔ 此前 compose **完全没有** JINA_READER_API_KEY 透传 ⇒ 即便在 .env.test
+      # 配了 key，容器内 settings.jina_reader_api_key 仍恒为空 ⇒ 引用检测永远
+      # 走「未配置」分支（或更早的「无 Authorization 头 → 401」）。
+      # 这里补齐透传通道（默认空 ⇒ 行为仍是「未配置」，不改变现状）。
+      # ⛔ key 只经 .env.test（已 gitignore）注入，⛔ 不硬编码、不进仓库。
+      JINA_READER_API_KEY: ${JINA_READER_API_KEY:-}
+      # ── 关键词指标数据源（BE-R1-2）─────────────────────────────────────
+      # 搜索量/竞争度/CPC 的真实来源是既有 DataForSEO 通道（serp_api_client.py /
+      # seo_api_config.py 已登记该 provider）；默认空 ⇒ /seo/keywords/discover
+      # 返回「未配置关键词指标数据源」可读错误，⛔ 不再返回 20 条空壳行。
+      DATAFORSEO_API_KEY: ${DATAFORSEO_API_KEY:-}
+      SERPAPI_API_KEY: ${SERPAPI_API_KEY:-}
+      SERP_PROVIDER: ${SERP_PROVIDER:-dataforseo}
       # 调度器在测试版关闭，避免后台任务反复打外部 API
       SKIP_SCHEDULER: "true"
     volumes:

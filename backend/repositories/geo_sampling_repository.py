@@ -73,18 +73,47 @@ class GEOSamplingRepository:
         items = query.order_by(GEOSamplingRun.created_at.desc()).offset(offset).limit(limit).all()
         return items, total
 
-    def update_run_status(self, user_id: int, run_id: int, status: str, now: datetime) -> GEOSamplingRun | None:
+    def update_run_status(
+        self,
+        user_id: int,
+        run_id: int,
+        status: str,
+        now: datetime,
+        *,
+        error_code: str | None = None,
+        error_summary: str | None = None,
+        clear_errors: bool = False,
+    ) -> GEOSamplingRun | None:
+        """终结运行。失败类终态必须同时写入可读原因（C-S4）。
+
+        修复前该迁移只写 status/completed_at：运行列表显示「失败 0/1」却没有任何
+        原因可读。原因与状态必须在同一次 UPDATE 里落库，避免出现「状态已终态、
+        原因没写上」的半截记录。
+
+        clear_errors=True 时显式写 NULL：成功终结必须清掉上一次失败的 error_*，
+        否则「成功」的运行仍显示旧的失败原因（None 不等于「写成空」）。
+        """
         expected = {"succeeded", "partial_failed", "failed", "needs_user_action"}
         if status not in expected:
             raise InvalidRunTransitionError(f"运行不能迁移到 {status}")
+        values: dict[str, object] = {
+            "status": status,
+            "completed_at": now,
+            "lease_owner": None,
+            "lease_expires_at": None,
+        }
+        if clear_errors:
+            values["error_code"] = None
+            values["error_summary"] = None
+        if error_code is not None:
+            values["error_code"] = error_code
+        if error_summary is not None:
+            values["error_summary"] = error_summary
         changed = self.db.query(GEOSamplingRun).filter(
             GEOSamplingRun.id == run_id,
             GEOSamplingRun.user_id == user_id,
             GEOSamplingRun.status == "running",
-        ).update(
-            {"status": status, "completed_at": now, "lease_owner": None, "lease_expires_at": None},
-            synchronize_session=False,
-        )
+        ).update(values, synchronize_session=False)
         return self._finish_conditional_update(user_id, run_id, changed)
 
     def claim_run(self, user_id: int, run_id: int, owner: str, expires_at: datetime, now: datetime) -> GEOSamplingRun | None:

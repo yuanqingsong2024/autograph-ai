@@ -65,6 +65,21 @@ _ADAPTER_ERROR_MAP = {
 }
 
 
+# 观测/结果错误码 → 可读中文解释（用于把库里的码翻成用户能看懂的原因）
+_OBS_ERROR_CN = {
+    "PROVIDER_ERROR": "AI 模型调用失败（未配置可用的 AI 模型或供应商返回错误）：请到 设置 → AI 模型 添加供应商与模型并设为默认",
+    "CREDENTIAL_INVALID": "AI 模型凭据无效：请到 设置 → AI 模型 检查 API Key 是否有效",
+    "MODEL_NOT_FOUND": "默认模型不存在：请到 设置 → AI 模型 重新选择可用模型",
+    "RATE_LIMITED": "AI 模型调用被限流：请稍后重试",
+    "QUOTA_EXCEEDED": "AI 模型额度已用尽：请检查供应商账户额度后重试",
+    "TIMEOUT": "AI 模型调用超时：请稍后重试",
+    "CONTENT_REJECTED": "问题内容被模型安全策略拒绝：请调整问题表述后重试",
+    "NO_ANSWER": "模型未返回可解析答案：请稍后重试或调整问题表述",
+    "QUESTION_MISSING": "观测对应的问题已被删除：请检查问题集后重新发起运行",
+    "SAMPLING_EXCEPTION": "采样执行异常：请检查后端服务日志",
+}
+
+
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
@@ -652,6 +667,11 @@ class GeoAIVisibilityService:
             "completed": completed,
             "failed": failed,
             "pending": pending,
+            # BE-R1-4（C-S4）：失败原因必须能被**列表**读出来。
+            # 修复前只有 get_run_detail 带 error_*，列表页拿到的是「失败 N」却
+            # 没有任何原因 ⇒ 用户无法自助判断该去配什么（配模型/配适配器/启用问题）。
+            "error_code": run.error_code,
+            "error_summary": run.error_summary,
             "created_at": run.created_at,
         }
 
@@ -1349,12 +1369,50 @@ class GeoAIVisibilityService:
 
         observations = self.repository.list_observations(run.user_id, run.id, status="pending")
         if not observations:
-            self._finish_run(sampling_service, run, 0, len(observations))
+            # BE-R1-4（C-S4）：「排队中 0/0」的另一种成因 —— 运行一条待执行观测都没有。
+            # 修复前这里直接 `_finish_run(..., 0, 0)` ⇒ failed==0 被判成「成功 0/0」，
+            # 用户看到的是「成功」却什么都没执行（列表进度恒 0/0）。现按真实成因分流：
+            #   ① 完全没有观测行 ⇒ failed + 可读原因（追踪器未生成观测，需检查追踪器配置）
+            #   ② 观测都已处理过 ⇒ 按真实状态重算计数，不谎报成功
+            all_observations = self.repository.list_observations(run.user_id, run.id)
+            if not all_observations:
+                self._finish_run(
+                    sampling_service,
+                    run,
+                    0,
+                    0,
+                    error_code="NO_OBSERVATIONS",
+                    error_summary=(
+                        "该采样运行没有任何待执行的观测行（追踪器未生成观测），无法执行采样。"
+                        "请检查追踪器的引擎与问题配置后重新发起运行"
+                    ),
+                )
+                return
+            done_ok = sum(1 for o in all_observations if o.status == "completed")
+            done_bad = sum(1 for o in all_observations if o.status == "failed")
+            if done_bad == 0 and done_ok > 0:
+                self._finish_run(sampling_service, run, done_ok, 0)
+                return
+            first_obs = next((o for o in all_observations if o.status == "failed"), all_observations[0])
+            code, summary = self._failure_reason(run, first_obs, "failed")
+            self._finish_run(
+                sampling_service,
+                run,
+                done_ok,
+                done_bad or (len(all_observations) - done_ok),
+                error_code=code,
+                error_summary=summary,
+            )
             return
 
         succeeded = 0
         failed = 0
         now = datetime.now(timezone.utc)
+        # BE-R1-4（C-S4）：记住**首个失败的可读原因**，供运行终态一并落库。
+        # 修复前 `_finish_run` 只迁移 status ⇒ 追踪器运行列表「失败 N」却无任何原因，
+        # 用户无法自助判断该去配模型 / 配适配器 / 启用问题（走查 C-S4）。
+        first_failure_code: Optional[str] = None
+        first_failure_summary: Optional[str] = None
         search_adapter = adapter or self._build_search_adapter()
         # 采集到的模型/供应商元数据（实际采样执行后才回填 run 级列）。
         # 取值优先级：首个 answered 观测 > 首个有值的观测；answer_status=failed
@@ -1397,6 +1455,10 @@ class GeoAIVisibilityService:
                     succeeded += 1
                 else:
                     failed += 1
+                    if first_failure_summary is None:
+                        code, summary = self._failure_reason(run, obs, outcome)
+                        first_failure_code = code
+                        first_failure_summary = summary
             except Exception as exc:  # noqa: BLE001 — 单观测失败不阻塞整 run
                 logger.exception("[ai-visibility] 观测 %s 执行异常", obs.id)
                 failed += 1
@@ -1404,6 +1466,10 @@ class GeoAIVisibilityService:
                 obs.error = "SAMPLING_EXCEPTION"[:64]
                 obs.updated_at = now
                 self.repository.save_observation(obs)
+                if first_failure_summary is None:
+                    first_failure_code = "SAMPLING_EXCEPTION"
+                    # 异常原文是唯一可得原因；截断后即为可读中文/英文技术原因
+                    first_failure_summary = f"采样执行异常：{str(exc)[:200] or type(exc).__name__}"
 
         # 实际采样执行之后回填 run 级 provider/model（验收要求：非创建时凭空填）。
         # 取值：首个 answered 观测 > 首个有值观测；两者都无则如实留空（不编造）。
@@ -1415,7 +1481,15 @@ class GeoAIVisibilityService:
             run.provider = resolved_provider
             self.db.commit()
             self.db.refresh(run)
-        self._finish_run(sampling_service, run, succeeded, failed)
+        # BE-R1-4（C-S4）：把失败原因随终态一并落库（列表据此展示可读原因）
+        self._finish_run(
+            sampling_service,
+            run,
+            succeeded,
+            failed,
+            error_code=first_failure_code,
+            error_summary=first_failure_summary,
+        )
 
     def _build_search_adapter(self):
         from backend.services.geo_search_adapter import GEOAISearchAdapter
@@ -1690,18 +1764,86 @@ class GeoAIVisibilityService:
         run: GEOSamplingRun,
         succeeded: int,
         failed: int,
+        *,
+        error_code: Optional[str] = None,
+        error_summary: Optional[str] = None,
     ) -> None:
+        """把运行推进到终态，并**同时**写入可读失败原因（C-S4）。
+
+        修复前只迁移 status ⇒ 追踪器运行列表「失败 0/1」却没有任何原因可读，
+        用户无法判断该去配 AI 模型 / 适配器 / 启用问题。失败/部分失败必须带原因，
+        成功不得残留旧原因（否则成功后仍显示上次的失败原因）。
+        """
         if succeeded == 0 and failed > 0:
             final_status = "failed"
-        elif failed == 0:
+        elif failed > 0:
+            final_status = "partial_failed"
+        elif succeeded > 0:
             final_status = "succeeded"
         else:
-            final_status = "partial_failed"
-        sampling_service.update_run_status(run.user_id, run.id, final_status, now=datetime.now(timezone.utc))
+            # 0 成功 0 失败且带原因 ⇒ 无任何可执行工作，判 failed（⛔ 不谎报「成功 0/0」）
+            final_status = "failed" if error_code else "succeeded"
+
+        if final_status == "succeeded":
+            # 成功清空原因：避免上一次失败的 error_* 残留造成「成功却显示失败原因」
+            final_code: Optional[str] = None
+            final_summary: Optional[str] = None
+        else:
+            final_code = error_code or "SAMPLING_FAILED"
+            final_summary = (
+                error_summary
+                or f"共 {succeeded + failed} 个观测，成功 {succeeded} 个、失败 {failed} 个；"
+                "适配器未返回可读原因，请检查后端服务日志"
+            )
+            final_summary = final_summary[:2000]
+
+        sampling_service.update_run_status(
+            run.user_id,
+            run.id,
+            final_status,
+            now=datetime.now(timezone.utc),
+            error_code=final_code,
+            error_summary=final_summary,
+            # 成功必须显式清空旧原因（None 只是「不写」，不等于写成 NULL）
+            clear_errors=(final_status == "succeeded"),
+        )
         logger.info(
             "[ai-visibility] Run %s 完成: %s（answered=%d failed=%d）",
             run.id, final_status, succeeded, failed,
         )
+
+    def _failure_reason(
+        self,
+        run: GEOSamplingRun,
+        obs: GEOAIObservation,
+        outcome: str,
+    ) -> tuple[str, str]:
+        """取单条观测失败的可读原因（code, summary）。
+
+        取值优先级：观测对应的采样结果行 error_*（真实原因，如「未配置任何AI模型」）
+        > 观测 error 码映射出的中文解释 > 通用兜底。
+        ⛔ 不编造：都没有时如实说明「未返回可读原因」。
+        """
+        code: Optional[str] = None
+        summary: Optional[str] = None
+
+        if obs.result_id:
+            row = self.db.query(GEOSamplingResult).filter(
+                GEOSamplingResult.id == obs.result_id,
+                GEOSamplingResult.user_id == run.user_id,
+            ).first()
+            if row is not None:
+                code = (row.error_code or "").strip() or None
+                summary = (row.error_summary or "").strip() or None
+
+        if code is None:
+            code = (obs.error or "").strip() or ("NO_ANSWER" if outcome == "no_answer" else "SAMPLING_FAILED")
+        if summary is None:
+            summary = _OBS_ERROR_CN.get(code)
+
+        if summary:
+            return code, summary[:2000]
+        return code, f"观测 {obs.id} 失败（{code}），适配器未返回可读原因"
 
 
 class GeoAIVisibilityError(RuntimeError):

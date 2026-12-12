@@ -491,6 +491,9 @@ class SamplingRunResponse(BaseModel):
     total_count: int
     succeeded_count: int
     failed_count: int
+    # BE-R1-4（C-S4）：失败原因随创建/取消响应一并下发，避免「失败」无原因
+    error_code: Optional[str] = None
+    error_summary: Optional[str] = None
     created_at: datetime
 
 

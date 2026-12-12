@@ -117,27 +117,183 @@ async def _expand_keywords_core(seed_keyword: str, limit: int, user_id: int) -> 
     return result
 
 
+# 疑问词前缀：出现即判为信息型（informational）
+_QUESTION_PREFIXES = ("如何", "怎么", "什么", "为什么", "哪个", "哪些", "是否", "how ", "what ", "why ", "which ")
+# 交易型信号：明确指向「买/价/优惠」
+_TRANSACTIONAL_MARKERS = ("多少钱", "价格", "报价", "购买", "下载", "优惠", "免费", "price", "buy", "download", "discount")
+# 商业型信号：选购比较
+_COMMERCIAL_MARKERS = ("哪个好", "对比", "评测", "推荐", "排行", "替代", "vs", "review", "best ", "compare")
+
+
+def _derive_intent(keyword: str, seed_keyword: str) -> str:
+    """由关键词形态**确定性推导**搜索意图（非猜测、非随机填充）。
+
+    推导依据（纯规则，可复现）：
+      - 与种子词完全相同 → navigational（导航型：用户直接找该对象）
+      - 含疑问词 → informational（信息型）
+      - 含价格/购买类词 → transactional（交易型）
+      - 含对比/评测类词 → commercial（商业型）
+      - 其余 → informational（信息型兜底：扩展词都是围绕主题的了解型查询）
+
+    返回值集合与前端 getIntentLabel 的映射一致：
+    navigational / informational / transactional / commercial。
+    """
+    kw = (keyword or "").strip().lower()
+    seed = (seed_keyword or "").strip().lower()
+    if kw and kw == seed:
+        return "navigational"
+    if any(marker in kw for marker in _TRANSACTIONAL_MARKERS):
+        return "transactional"
+    if any(marker in kw for marker in _COMMERCIAL_MARKERS):
+        return "commercial"
+    if kw.startswith(_QUESTION_PREFIXES):
+        return "informational"
+    return "informational"
+
+
+def _build_keyword_rows(
+    keywords: List[str],
+    metrics: Dict[str, Dict[str, Any]],
+    seed_keyword: str,
+) -> List[Dict[str, Any]]:
+    """把「关键词字符串 + 已校验指标」组装成前端契约要求的对象行。
+
+    契约（FE-R2a 依赖）：{keyword, search_volume, competition, intent, cpc,
+    search_volume_unit, cpc_currency}
+
+    ⛔ 只输出**指标齐全**的关键词：没有真实搜索量/竞争度/CPC 的词直接丢弃，
+    绝不补 0 / 补空串凑数 —— 那正是 B-S2 的「20 行空壳」根因。
+    """
+    rows: List[Dict[str, Any]] = []
+    for kw in keywords:
+        metric = metrics.get(kw)
+        if not metric:
+            continue
+        volume = metric.get("search_volume")
+        competition = metric.get("competition")
+        cpc = metric.get("cpc")
+        if volume is None or not competition or cpc is None:
+            continue
+        rows.append(
+            {
+                "keyword": kw,
+                "search_volume": volume,
+                # 单位随值下发，前端不再拼「/月」到空值后面
+                "search_volume_unit": "/月",
+                "competition": competition,
+                "intent": _derive_intent(kw, seed_keyword),
+                "cpc": cpc,
+                "cpc_currency": metric.get("currency") or "CNY",
+            }
+        )
+    return rows
+
+
 @router.get("/discover", response_model=BaseResponse)
 async def discover_keywords(seed_keyword: str = Query(..., min_length=1), limit: int = Query(20, ge=1, le=200), current_user: dict = Depends(get_current_user)):
-    """关键词发现：基于种子词规则扩展 + 按意图分组。"""
+    """关键词发现：内置规则扩展 + 真实指标数据源（B-S2 / N7）。
+
+    修复前：`expand_keywords()` 的字符串数组被原样透传，前端按对象属性取值
+    全为 undefined ⇒ 渲染成「/月」「¥」空壳。
+
+    修复后：
+      1. 关键词由内置研究引擎产出（真实，非占位）；
+      2. 搜索量 / 竞争度 / CPC 必须来自**已配置的指标数据源**（DataForSEO，
+         复用既有 `DATAFORSEO_API_KEY` 通道），未配置时返回**可读错误**
+         （结构化写明缺哪个配置项、去哪配），⛔ 不返回空壳行；
+      3. 每条结果的五个字段均非空，且带单位/币种。
+
+    响应契约（FE-R2a 依赖，稳定）：
+      data.keywords: [{keyword, search_volume, search_volume_unit, competition,
+                       intent, cpc, cpc_currency}]
+      data.provider: 关键词来源，恒为 "builtin"（内置引擎，非外部 AI 供应商）
+      data.metrics_provider: "dataforseo" | "not_configured" | "unavailable"
+      data.metrics_available: bool（是否带真实指标；False 时 keywords 恒为空）
+      data.missing_config: [str]（缺哪些配置项；仅在未配置时非空）
+      data.next_action: str（去哪配；仅在未配置时非空）
+    """
+    from backend.services.keyword_metrics_provider import (
+        DATAFORSEO_KEY_ENV,
+        KeywordMetricsInvalidError,
+        KeywordMetricsNotConfiguredError,
+        KeywordMetricsProvider,
+    )
+
+    def _payload(**extra: Any) -> Dict[str, Any]:
+        base = {
+            "keywords": [],
+            "groups": {},
+            "intent_distribution": {},
+            # 关键词来源恒为内置引擎：修复的是「字段为空」，不是「引擎不可用」
+            "provider": "builtin",
+            "metrics_provider": None,
+            "metrics_available": False,
+            "missing_config": [],
+            "next_action": "",
+        }
+        base.update(extra)
+        return base
+
     try:
         result = await _expand_keywords_core(seed_keyword, limit, _user_id(current_user))
-        keywords = result.get("keywords", [])
+        keywords = [kw for kw in result.get("keywords", []) if isinstance(kw, str) and kw.strip()]
+
+        provider = KeywordMetricsProvider()
+        metrics = await provider.fetch_metrics(keywords, language="zh")
+        rows = _build_keyword_rows(keywords, metrics, seed_keyword)
+
+        if not rows:
+            # 指标源可用但一条都对不上 ⇒ 如实报错，不回空壳
+            return BaseResponse(
+                success=False,
+                message=(
+                    f"关键词发现未返回可用结果：指标数据源未覆盖本次扩展出的 {len(keywords)} 个关键词，"
+                    "请更换种子词或稍后重试"
+                ),
+                data=_payload(
+                    groups=result.get("categories", {}),
+                    intent_distribution=result.get("intent_distribution", {}),
+                    metrics_provider="dataforseo",
+                    candidate_count=len(keywords),
+                ),
+            )
+
         return BaseResponse(
-            message="关键词发现完成" if keywords else "未发现相关关键词，请尝试其他种子词",
-            data={
-                "keywords": keywords,
-                "groups": result.get("categories", {}),
-                "intent_distribution": result.get("intent_distribution", {}),
-                "provider": "builtin",
-            },
+            message=f"关键词发现完成，共 {len(rows)} 条（含搜索量/竞争度/意图/CPC）",
+            data=_payload(
+                keywords=rows,
+                groups=result.get("categories", {}),
+                intent_distribution=result.get("intent_distribution", {}),
+                metrics_provider="dataforseo",
+                metrics_available=True,
+                candidate_count=len(keywords),
+            ),
+        )
+    except KeywordMetricsNotConfiguredError as e:
+        # 未配置数据源：可读、可操作、不返回空壳
+        logger.warning("关键词发现被阻断（指标数据源未配置）: %s", e)
+        return BaseResponse(
+            success=False,
+            message=str(e),
+            data=_payload(
+                metrics_provider="not_configured",
+                missing_config=[DATAFORSEO_KEY_ENV],
+                next_action="设置 → API 服务 → 配置 DataForSEO API Key",
+            ),
+        )
+    except KeywordMetricsInvalidError as e:
+        logger.warning("关键词发现失败（指标数据源异常）: %s", e)
+        return BaseResponse(
+            success=False,
+            message=str(e),
+            data=_payload(metrics_provider="unavailable"),
         )
     except Exception as e:
         logger.warning("关键词发现失败: %s", e)
         return BaseResponse(
             success=False,
             message="关键词发现失败：内置研究引擎暂时不可用，请稍后重试；若持续失败请联系管理员检查服务日志",
-            data={"keywords": [], "groups": {}, "provider": None},
+            data=_payload(),
         )
 
 

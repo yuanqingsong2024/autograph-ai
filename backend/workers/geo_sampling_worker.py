@@ -60,6 +60,31 @@ def _next_queued_run(db: object) -> Optional[GEOSamplingRun]:
     )
 
 
+def _fail_run(
+    service: GEOSamplingService,
+    run: GEOSamplingRun,
+    *,
+    code: str,
+    summary: str,
+) -> None:
+    """把运行终结为 failed，并**同时**写入可读失败原因（C-S4）。
+
+    ⛔ 修复前失败分支只迁移状态、不写 error_code/error_summary ⇒ 运行列表显示
+    「失败 0/1」却没有任何原因可读，用户无法自助判断该去配什么。
+    error_summary 一律为可读中文；调用方传空串时兜底成通用可读文案。
+    """
+    reason = (summary or "").strip() or "采样执行失败，但未产生可读原因（请检查后端服务日志）"
+    service.update_run_status(
+        run.user_id,
+        run.id,
+        "failed",
+        now=datetime.now(timezone.utc),
+        error_code=code,
+        error_summary=reason,
+    )
+    logger.error("[sampling-worker] Run %s 终结为 failed：%s (%s)", run.id, reason, code)
+
+
 def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, worker_id: str) -> None:
     """领取并处理一个采样运行。"""
     claimed = service.claim_run(run.user_id, run.id, worker_id, LEASE_DURATION)
@@ -69,9 +94,16 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
 
     adapter = registry.get(run.source_type)
     if adapter is None:
-        service.update_run_status(
-            run.user_id, run.id, "failed",
-            now=datetime.now(timezone.utc),
+        # BE-R1-4：失败必须带可读原因。修复前这里只迁移状态不写 error_summary，
+        # 运行列表显示「失败 0/1」却无任何原因（C-S4）。
+        _fail_run(
+            service,
+            run,
+            code="ADAPTER_NOT_CONFIGURED",
+            summary=(
+                f"未配置 {run.source_type} 采样适配器，无法执行本次采样。"
+                "请在部署配置中启用对应适配器后重试"
+            ),
         )
         logger.error("[sampling-worker] Run %s 无适配器 source_type=%s", run.id, run.source_type)
         return
@@ -99,12 +131,23 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
         .all()
     )
     if not questions:
-        service.update_run_status(run.user_id, run.id, "failed", now=datetime.now(timezone.utc))
+        # BE-R1-4：无活跃问题同样必须带可读原因（此前只迁移状态、无原因）
+        _fail_run(
+            service,
+            run,
+            code="NO_ACTIVE_QUESTIONS",
+            summary=(
+                "该采样运行对应的问题集中没有启用中的问题，无法执行采样。"
+                "请在问题集中启用至少一个问题后重新发起运行"
+            ),
+        )
         logger.error("[sampling-worker] Run %s 无活跃问题", run.id)
         return
 
     succeeded = 0
     failed = 0
+    first_error_code: str | None = None
+    first_error_summary: str | None = None
     now = datetime.now(timezone.utc)
     for question in questions:
         request = type(
@@ -208,11 +251,36 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
             succeeded += 1
         else:
             failed += 1
+            # BE-R1-4：记住首个失败的可读原因，供运行终态落库（C-S4 要求失败有原因）
+            if first_error_summary is None:
+                first_error_code = getattr(envelope, "error_code", None) or "SAMPLING_FAILED"
+                first_error_summary = (
+                    getattr(envelope, "error_summary", None)
+                    or f"第 {failed} 个问题采样失败，适配器未返回可读原因"
+                )
 
     final_status = "succeeded" if failed == 0 else "partial_failed"
     if succeeded == 0:
         final_status = "failed"
-    service.update_run_status(run.user_id, run.id, final_status, now=datetime.now(timezone.utc))
+    error_code = None
+    error_summary = None
+    if final_status != "succeeded":
+        # 失败/部分失败都必须让用户看到「为什么」：汇总计数 + 首个可读原因
+        error_code = first_error_code or "SAMPLING_FAILED"
+        error_summary = (
+            f"共 {len(questions)} 个问题，成功 {succeeded} 个、失败 {failed} 个；"
+            f"首个失败原因：{first_error_summary or '未知'}"
+        )
+    service.update_run_status(
+        run.user_id,
+        run.id,
+        final_status,
+        now=datetime.now(timezone.utc),
+        error_code=error_code,
+        error_summary=error_summary,
+        # 成功终结必须显式清空旧原因，避免「成功」却带着上一次的失败原因
+        clear_errors=(final_status == "succeeded"),
+    )
     logger.info(
         "[sampling-worker] Run %s 完成: %s (成功=%d 失败=%d)",
         run.id, final_status, succeeded, failed,

@@ -120,8 +120,19 @@ class GEOSamplingService:
         status: str,
         *,
         now: datetime | None = None,
+        error_code: str | None = None,
+        error_summary: str | None = None,
+        clear_errors: bool = False,
     ) -> GEOSamplingRun | None:
-        return self.repository.update_run_status(user_id, run_id, status, now or datetime.now(timezone.utc))
+        return self.repository.update_run_status(
+            user_id,
+            run_id,
+            status,
+            now or datetime.now(timezone.utc),
+            error_code=error_code,
+            error_summary=error_summary,
+            clear_errors=clear_errors,
+        )
 
     def cancel_run(
         self,

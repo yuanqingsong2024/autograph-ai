@@ -192,12 +192,11 @@ def test_geo_optimize_ai_not_503_when_model_available():
 # ──────────────────────────── B-S2：关键词三端点接通真实引擎 ────────────────────────────
 
 @pytest.mark.parametrize("path,params,data_key", [
-    ("/api/v1/seo/keywords/discover", {"seed_keyword": "人工智能"}, "keywords"),
     ("/api/v1/seo/keywords/research", {"keyword": "人工智能"}, "suggestions"),
     ("/api/v1/seo/keywords/suggestions", {"content": "人工智能写作助手"}, "suggestions"),
 ])
 def test_keyword_endpoints_not_stub_unconfigured(path, params, data_key):
-    """三端点接通内置引擎 ⇒ provider=builtin 且不再恒「provider 未配置」。
+    """research/suggestions 两端点接通内置引擎 ⇒ provider=builtin 且不再恒「provider 未配置」。
 
     变异：把端点还原成 stub（恒返回「provider 未配置」）→ 本用例打红。
     """
@@ -215,6 +214,36 @@ def test_keyword_endpoints_not_stub_unconfigured(path, params, data_key):
         assert len(body["data"].get(data_key, [])) >= 1, (
             f"{path} 内置引擎未产出关键词: {body['data']}"
         )
+    finally:
+        teardown()
+
+
+def test_keyword_discover_engine_wired_but_metrics_source_required(monkeypatch):
+    """/discover 契约（BE-R1-2 升级）：引擎已接通，指标字段需真实数据源。
+
+    原意图保留 —— 不是「provider 未配置」占位桩，provider 恒为 builtin。
+    新契约（修复 B-S2 空壳）：搜索量/竞争度/CPC 未配置数据源时**不返回空壳行**，
+    而是可读错误 + 结构化缺失项（⛔ 空串、「/月」、「¥」凑字段一律不允许）。
+
+    变异：把 discover 还原成直接透传字符串数组 → 本用例打红
+    （data.keywords 会变成非空字符串数组）。
+    """
+    monkeypatch.delenv("DATAFORSEO_API_KEY", raising=False)
+    client, teardown = _make_client(providers_rows=[], models_rows=[], adapters={})
+    try:
+        r = client.get("/api/v1/seo/keywords/discover", params={"seed_keyword": "人工智能"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert "provider 未配置" not in body.get("message", ""), body.get("message")
+        data = body["data"]
+        # 不是占位桩：关键词来源标注为内置引擎
+        assert data.get("provider") == "builtin", data
+        # 不返回空壳：未配置指标数据源 ⇒ 0 行 + 可读原因 + 结构化缺失项
+        assert data.get("keywords") == [], data
+        assert data.get("metrics_provider") == "not_configured", data
+        assert data.get("missing_config") == ["DATAFORSEO_API_KEY"], data
+        assert body.get("success") is False, body
+        assert "未配置" in body.get("message", ""), body.get("message")
     finally:
         teardown()
 
