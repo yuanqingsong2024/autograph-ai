@@ -3,7 +3,7 @@ import { ElMessage } from "element-plus";
 import { useUserStore } from "@/stores/user";
 import { useAppStore } from "@/stores/app";
 import router from "@/router";
-import { showFriendlyError } from "@/utils/error-handler";
+import { showFriendlyError, getNoticeEpoch } from "@/utils/error-handler";
 import { buildLoginRedirectQuery } from "@/utils/navigation";
 import {
   applyAuthorizationHeader,
@@ -18,9 +18,19 @@ import {
 let isLoggingOut = false;
 let authErrorShown = false;
 
-// 扩展 axios config 类型，添加 showLoading
+// 扩展 axios config 类型，添加 showLoading 与会话世代戳
 interface CustomAxiosConfig extends InternalAxiosRequestConfig {
   showLoading?: boolean;
+  /**
+   * A-S4：发起请求时所在的「提示会话世代」。
+   *
+   * 缺陷现场：登录时仪表盘仍弹出上个会话的旧 Toast（约 15 秒后消失）。
+   * 根因是响应拦截器对**每个**非 401 错误都 showFriendlyError，而旧会话发起的
+   * 请求往往在登录完成后才失败返回 ⇒ 迟到的错误被渲染到新会话的页面上。
+   * 只在「显示时」关闭已有提示挡不住这种情况（错误是**之后**才产生的），
+   * 所以把发起时的世代记在 config 上，返回时若世代已变则整条提示都不再渲染。
+   */
+  noticeEpoch?: number;
 }
 
 // 创建axios实例
@@ -47,6 +57,10 @@ service.interceptors.request.use(
     // 陈旧 token ⇒ 未登录请求也带 token ⇒ 401 被误判成「会话过期」。
     // 显式删除把这条污染路径关死。
     applyAuthorizationHeader(config.headers, userStore.token);
+
+    // A-S4：记下**发起时**的提示会话世代。响应回来时若世代已变（期间发生了
+    // 登录/登出/换号），说明这条请求属于旧会话 ⇒ 其错误不得弹给新会话的用户。
+    config.noticeEpoch = getNoticeEpoch();
 
     // API 请求使用页面级 loading，不阻塞整个应用。
 
@@ -77,7 +91,13 @@ service.interceptors.response.use(
       data.success === false ||
       (data.code !== undefined && data.code !== 200)
     ) {
-      ElMessage.error(data.message || "请求失败");
+      // A-S4：旧会话的业务失败同样不弹给新会话（与下方 error 分支同一判据）。
+      const requestedEpoch = (response.config as CustomAxiosConfig | undefined)?.noticeEpoch;
+      const isCurrentSession =
+        requestedEpoch === undefined || requestedEpoch === getNoticeEpoch();
+      if (isCurrentSession) {
+        ElMessage.error(data.message || "请求失败");
+      }
       return Promise.reject(new Error(data.message || "请求失败"));
     }
 
@@ -141,6 +161,14 @@ service.interceptors.response.use(
     }
 
     // 使用友好的错误处理
+    // A-S4：旧会话发起、新会话才回来的错误**不弹**——这正是「登录时仪表盘
+    // 仍弹出上个会话的旧 Toast」的现场（错误由旧会话的请求在登录后产生）。
+    // 只在世代未变（请求属于当前会话）时才渲染提示。
+    const requestedEpoch = (error.config as CustomAxiosConfig | undefined)?.noticeEpoch;
+    if (requestedEpoch !== undefined && requestedEpoch !== getNoticeEpoch()) {
+      return Promise.reject(error);
+    }
+
     showFriendlyError(error, {
       context: "请求",
       showActions: true,

@@ -15,7 +15,11 @@
           <!-- 工作流状态：A-G5 与配置统计同源（configStats + 工作流推进度），不再随单个字段抖动 -->
           <span class="geo-live-chip" :class="{ 'is-pending': !workflowReady }">
             <span class="geo-live-dot"></span>
-            {{ workflowReady ? 'GEO 工作流就绪' : '待完成设置' }}
+            {{ workflowStatusText(workflowReady) }}
+          </span>
+          <!-- A-G5：未就绪时把「缺什么」放在状态旁的可见文字里（不只靠 tooltip） -->
+          <span v-if="!workflowReady && workflowMissing" class="geo-live-hint">
+            {{ workflowMissing }}
           </span>
         </div>
       </header>
@@ -167,6 +171,11 @@ import {
 import { ElMessage } from "element-plus";
 import { useConfigIntegration } from "./composables/useConfigIntegration";
 import { useRipple } from "@/composables/useRipple";
+import {
+  isWorkflowReady,
+  workflowMissingHint,
+  workflowStatusText,
+} from "@/utils/workflow-readiness";
 import type { SamplingSummary } from "@/api/modules/geoWorkflow";
 
 type WorkflowTab = "collection" | "generation" | "publishing" | "marketing";
@@ -193,23 +202,16 @@ const workflowStore = useWorkflowStore();
 const { loadAllConfigs, realStats, configStats } = useConfigIntegration();
 
 /**
- * A-G5：右上状态与配置统计**同源**。
+ * A-G5：右上状态与配置统计**同源**，且**只有配置齐全才叫「就绪」**。
  *
- * 缺陷根因：右上状态原来只读 workflowStore.collectionState.form.keyword（关键词填没填），
- * 而下方配置统计读 useConfigIntegration.configStats（模型/API/平台），二者不同源 ⇒
- * 状态在「GEO 工作流就绪」与「待完成设置」间来回变化、且与「AI 模型 0/0」矛盾。
- * 现改由 configStats 派生就绪判定：默认模型 + 至少一个可用 API + 至少一个平台连接 ⇒ 就绪；
- * 再叠加「已有关键词/数据源/内容」视为工作流推进中。文案不再随单个字段抖动。
+ * 缺陷（本卡修复）：上一版把「工作流有推进」（填了关键词 / 选了平台）也算成就绪
+ * —— 采集一开始就翻成「GEO 工作流就绪」，而下方统计仍是「AI 模型 0/0」，两处互相打脸。
+ *
+ * 契约（见 utils/workflow-readiness.ts）：就绪只取决于真实配置（默认模型 + 可用 API 服务），
+ * 工作流推进度不得抬高状态；未就绪时在状态旁给出「缺少什么」的可见文字。
  */
-const workflowReady = computed(() => {
-  const cfg = configStats.value;
-  const cfgReady = cfg.aiModels.hasDefault && cfg.apiServices.configured > 0;
-  const wf = workflowStore.collectionState;
-  const wfProgressed =
-    !!wf.form.keyword ||
-    (Array.isArray(wf.form.platforms) && wf.form.platforms.length > 0);
-  return cfgReady || wfProgressed;
-});
+const workflowReady = computed(() => isWorkflowReady(configStats.value));
+const workflowMissing = computed(() => workflowMissingHint(configStats.value));
 
 // ==================== 工作流进度条 ====================
 

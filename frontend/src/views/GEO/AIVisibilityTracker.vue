@@ -213,7 +213,11 @@
             </el-table-column>
           </el-table>
 
-          <div v-if="total > 0" class="ai-visibility-tracker__pagination">
+          <!-- N1：计数块跟随列表显示——有行就显示「共 N 个追踪器」，不再因 total 漏算而整块消失 -->
+          <div
+            v-if="trackers.length > 0"
+            class="ai-visibility-tracker__pagination"
+          >
             <span class="ai-visibility-tracker__total"
               >共 {{ total }} 个追踪器</span
             >
@@ -265,6 +269,7 @@ import {
   type TrackerDetail,
 } from "@/api/modules/aiVisibility";
 import { listBrands, listQuestionSets } from "@/api/modules/geo_trusted";
+import { resolveTrackerTotal } from "@/utils/tracker-count";
 import {
   ENABLED_LABELS,
   ENGINE_LABELS,
@@ -336,7 +341,9 @@ async function loadTrackers(): Promise<void> {
       offset: (page.value - 1) * PAGE_SIZE,
     });
     trackers.value = data.trackers;
-    total.value = data.total;
+    // N1：总数与列表条数同源（见 utils/tracker-count.ts）——
+    // 接口 total 漏算时不再出现「列表有 1 行、总数却说 0」的自相矛盾。
+    total.value = resolveTrackerTotal(data);
     // 有 last_run_id 的行懒加载最近运行时间
     trackers.value
       .filter(

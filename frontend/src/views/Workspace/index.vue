@@ -204,8 +204,13 @@
 
             <!-- AI 审核结果 -->
             <div v-if="result.audit" class="audit-result">
+              <!--
+                A-S5：分数为 null 时**不显示分数**（接口没给真实分数）。
+                绝不回落成 85 之类的常量，也不编一个假分数糊弄。
+              -->
               <div class="audit-score">
                 <el-progress
+                  v-if="result.audit.score !== null"
                   type="circle"
                   :percentage="result.audit.score"
                   :color="getScoreColor(result.audit.score)"
@@ -216,6 +221,10 @@
                     <span class="score-label">内容质量分</span>
                   </template>
                 </el-progress>
+                <div v-else class="score-pending">
+                  <span class="score-label">内容质量分</span>
+                  <span class="score-pending-text">待审核接口返回</span>
+                </div>
               </div>
 
               <div class="audit-issues">
@@ -287,7 +296,8 @@ import PageHeader from '@/components/PageHeader.vue'
 import BrandSelector from './components/BrandSelector.vue'
 import PlatformSelector from './components/PlatformSelector.vue'
 import AuditModeSelector from './components/AuditModeSelector.vue'
-import { getLatestSeoAnalysis, getLatestGeoAnalysis } from '@/api/modules/workspace'
+import { getLatestSeoAnalysis, getLatestGeoAnalysis, processContent } from '@/api/modules/workspace'
+import { mapAuditResponseToQuality } from '@/utils/content-quality'
 import { useUserStore } from '@/stores/user'
 
 // 来源选项
@@ -487,24 +497,35 @@ async function handleProcess() {
 
   processing.value = true
   try {
-    // A-G6：处理结果必须包含输入文本。后端适配 API 未接通前，这里基于
-    // 实际输入文本做确定性的平台格式包装，绝不返回占位文案冒充结果。
-    const source = contentForm.content.trim()
-    const adapted: Record<string, string> = {}
-    for (const p of selectedPlatforms.value) {
-      adapted[p] = `【${getPlatformLabel(p)} 适配（基于你输入的正文）】\n${source}`
+    /**
+     * A-S5 / A-G6：处理结果必须来自**真实接口**。
+     *
+     * 缺陷：score 原来写死 85 —— 4 段全文和 1 行短文本都返回 85，
+     * 是常量而不是任何打分结果（红线：写死常量/恒定分数算不通过）。
+     *
+     * 现改为调用 POST /workspace/process（真实审核 + 适配），
+     * 分数只取接口返回的 score 字段（见 utils/content-quality.ts）。
+     * 接口没给分或给脏值 ⇒ score 为 null，页面隐藏分数而不是回落成常量；
+     * 前端**不自行实现打分算法**——那只是把假分换个地方放。
+     */
+    const payload = {
+      content: contentForm.content.trim(),
+      title: contentForm.title || undefined,
+      brand_id: selectedBrand.value ?? undefined,
+      platforms: selectedPlatforms.value,
+      audit_mode: auditMode.value,
     }
+    const res: any = await processContent(payload)
+    const data = res?.data ?? res
+    const quality = mapAuditResponseToQuality(data?.audit ?? data)
+
     result.value = {
       status: 'success',
       audit: {
-        score: 85,
-        // A-G6：分数语义已统一为「内容质量分（越高越好）」，与绿色一致；
-        // 不再用「风险分」标签制造 85 分却显示绿色的矛盾。
-        issues: [
-          { id: 1, priority: 'low', message: '内容质量良好' }
-        ]
+        score: quality.score,
+        issues: quality.issues,
       },
-      adapted
+      adapted: data?.adapted ?? {},
     }
     ElMessage.success('处理完成')
   } catch (error) {

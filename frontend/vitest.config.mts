@@ -40,6 +40,11 @@ export default defineConfig({
     // 恢复 vitest 1.6 时代的按用例隔离，否则后执行用例读到前序用例的 toast 文案。
     // 注：clearMocks 只清调用记录（mockClear 语义），不清实现，不影响 beforeEach 的 mock 注入。
     clearMocks: true,
+    // FE-R1d：全量并发下单个用例的首次 transform + 动态 import（如 defineLazyView
+    // 加载整页组件）会明显超过默认 5s，导致「随机某一条超时」的假失败
+    // （同一用例单独跑必绿）。这里只放宽超时预算，断言强度不变。
+    testTimeout: 20000,
+    hookTimeout: 20000,
     exclude: ['e2e/**', 'node_modules/**'],
     // element-plus 的 ES 产物会 import .css，必须交给 vite 处理，否则 Node 报 Unknown file extension ".css"
     server: { deps: { inline: [/element-plus/] } },
