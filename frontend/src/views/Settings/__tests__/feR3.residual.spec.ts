@@ -232,3 +232,46 @@ describe("FE-R3 · D-G10 系统信息英文代码翻译", () => {
     expect(src).toContain('production: "生产环境"');
   });
 });
+
+describe("FE-R3 · D-G10 平台计数措辞统一（消除「0 平台配置」歧义）", () => {
+  const settingsIndexSrc = readSrc("../../Settings/index.vue");
+
+  /** 取出 headerStats computed 的源码块，避免匹配到别处的同名字符串 */
+  const headerStatsBlock = () => {
+    const start = settingsIndexSrc.indexOf("const headerStats = computed");
+    expect(start, "必须存在 headerStats computed").toBeGreaterThan(-1);
+    return settingsIndexSrc.slice(start, settingsIndexSrc.indexOf("]);", start));
+  };
+
+  it("页眉统计用「已配置/总数」分数式，分母取 platforms.total", () => {
+    const block = headerStatsBlock();
+    expect(block).toContain("platforms.configured}/${overviewData.platforms.total");
+    expect(block).toContain("platforms.enabled}/${overviewData.platforms.total");
+  });
+
+  it("标签不再用歧义的「平台配置」，统一为「已配置平台」", () => {
+    const block = headerStatsBlock();
+    expect(block).toContain('label: "已配置平台"');
+    expect(block).not.toContain('label: "平台配置"');
+  });
+
+  it("与平台配置页摘要同一口径：平台页仍是 总平台 / 已配置 / 已启用", () => {
+    const platformConfigSrc = readSrc(
+      "../../Settings/components/PlatformConfig.vue",
+    );
+    expect(platformConfigSrc).toContain(">总平台<");
+    expect(platformConfigSrc).toContain(">已配置<");
+    expect(platformConfigSrc).toContain(">已启用<");
+    // 平台页「已配置」的取值口径必须同样是 platforms.configured
+    expect(settingsIndexSrc).toContain("overviewData.platforms.configured");
+  });
+
+  it("变异防线：把分母改掉（退回裸数字）应打红", () => {
+    const mutated = headerStatsBlock().replace(
+      "platforms.configured}/${overviewData.platforms.total",
+      "platforms.configured",
+    );
+    expect(mutated).not.toBe(headerStatsBlock());
+    expect(mutated).not.toContain("platforms.configured}/${overviewData.platforms.total");
+  });
+});
