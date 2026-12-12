@@ -52,7 +52,7 @@
             <el-col :span="12">
               <el-form-item label="数据库类型">
                 <el-input
-                  v-model="systemInfo.databaseType"
+                  v-model="databaseTypeText"
                   placeholder="数据库类型"
                   readonly
                   disabled
@@ -65,7 +65,7 @@
             <el-col :span="12">
               <el-form-item label="运行环境">
                 <el-input
-                  v-model="systemInfo.environment"
+                  v-model="environmentText"
                   placeholder="运行环境"
                   readonly
                   disabled
@@ -115,7 +115,7 @@
 
 import { createLogger } from "@/utils/logger";
 const log = createLogger("SystemConfig");
-import { reactive, onMounted } from "vue";
+import { reactive, onMounted, computed } from "vue";
 import { service } from "@/api";
 
 // 系统信息数据模型
@@ -128,6 +128,29 @@ const systemInfo = reactive({
   startTime: "",
   uptime: "",
 });
+
+// D-G10：后端返回的 environment / database_type 是英文代码
+// （Production / POSTGRESQL 等），界面上直出会让用户看到未翻译代码。
+// 这里做展示层文案映射，不改后端返回值本身。
+const ENV_LABELS = {
+  production: "生产环境",
+  development: "开发环境",
+  staging: "预发环境",
+  test: "测试环境",
+};
+const DB_LABELS = {
+  postgresql: "PostgreSQL",
+  postgres: "PostgreSQL",
+  mysql: "MySQL",
+  sqlite: "SQLite",
+  mariadb: "MariaDB",
+};
+const environmentText = computed(
+  () => ENV_LABELS[String(systemInfo.environment).toLowerCase()] || systemInfo.environment,
+);
+const databaseTypeText = computed(
+  () => DB_LABELS[String(systemInfo.databaseType).toLowerCase()] || systemInfo.databaseType,
+);
 
 /**
  * 加载系统信息

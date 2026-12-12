@@ -7,7 +7,8 @@
     <div class="user-profile-container">
       <div class="main-content-area">
         <!-- Profile Header with Avatar and Quick Stats -->
-        <ProfileHeader :user-info="userInfo" :stats="quickStats" />
+        <!-- D-G4：headerUserInfo 携带真实注册时间（来自 /auth/user-info 的 created_at） -->
+        <ProfileHeader :user-info="headerUserInfo" :stats="quickStats" />
 
         <!-- Main Content Tabs -->
         <el-tabs
@@ -114,6 +115,17 @@ const activeTab = ref("overview");
 
 // User info from store
 const userInfo = computed(() => userStore.userInfo);
+
+// D-G4：真实注册时间（created_at）只能从 /auth/user-info 拿到，登录响应里没有该字段。
+// 拿到之前保持空串 ⇒ ProfileHeader 的 hasJoinDate 为 false ⇒「加入于」整行不显示，
+// 不再出现「加入于 未知」这种既无信息又占位的行。
+const registeredAt = ref("");
+
+// 传给页眉的用户信息：在 store 的 userInfo 之上补 joinDate
+const headerUserInfo = computed(() => ({
+  ...userInfo.value,
+  joinDate: registeredAt.value,
+}));
 
 // Quick stats for header
 const quickStats = computed(() => ({
@@ -313,11 +325,27 @@ const handlePasswordChangeSuccess = () => {
   ElMessage.success("密码修改成功");
 };
 
+// D-G4：拉取 /auth/user-info 拿到真实注册时间（created_at），失败时保持空串（整行不显示）
+const loadProfileInfo = async () => {
+  try {
+    const resp = await api.user.getInfo();
+    const data = resp?.data?.data ?? resp?.data ?? null;
+    const createdAt = data?.created_at ?? data?.createdAt ?? "";
+    if (typeof createdAt === "string" && createdAt.trim()) {
+      registeredAt.value = createdAt;
+    }
+  } catch (error) {
+    // 非阻断：拿不到注册时间就不显示该行，不打扰用户
+    log.error("加载用户注册时间失败:", error);
+  }
+};
+
 // Initialize on mount
 onMounted(() => {
   loadStatistics();
   loadActivities();
   loadPreferences();
+  loadProfileInfo();
 });
 </script>
 

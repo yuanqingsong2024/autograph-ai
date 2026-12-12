@@ -17,7 +17,7 @@
         </div>
         <div class="service-details">
           <h4 class="service-name">{{ service.name }}</h4>
-          <p class="service-desc">{{ service.description }}</p>
+          <p class="service-desc" :title="service.description">{{ service.description }}</p>
           <!-- 配置时间显示 - Requirements 4.2 -->
           <p
             v-if="service.configured && service.configuredAt"
@@ -316,10 +316,14 @@ function formatConfigTime(timeStr) {
   margin: 0;
   font-size: 12px;
   color: var(--text-secondary, #7f8c8d);
-  line-height: 1.3;
+  line-height: 1.4;
+  /* D-M1：描述不再单行截断成「提供微博、知…」，改两行完整展示 + title 悬停兜底全文 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* 配置时间显示 - Requirements 4.2 */
