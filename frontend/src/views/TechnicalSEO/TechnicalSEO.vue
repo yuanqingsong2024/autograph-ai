@@ -31,16 +31,36 @@
                   placeholder="https://example.com/page"
                   clearable
                   class="tech-url-input"
+                  @keyup.enter="handleAnalyze"
                 >
                   <template #prefix>
                     <el-icon><Link /></el-icon>
                   </template>
                 </el-input>
+                <!-- B-G4：校验原因放在输入框下方的可见文字里，不靠 tooltip -->
+                <div v-if="urlError" class="form-inline-hint is-error" role="alert">
+                  {{ urlError }}
+                </div>
               </el-form-item>
-              <el-button type="primary" :loading="analyzeLoading" @click="handleAnalyze" style="width: 100%">
+              <el-button
+                type="primary"
+                :loading="analyzeLoading"
+                :disabled="analyzeDisabled"
+                @click="handleAnalyze"
+                style="width: 100%"
+              >
                 <el-icon v-if="!analyzeLoading"><Search /></el-icon>
                 开始分析
               </el-button>
+              <!-- B-S8 / N8 / B-G4：禁用时按钮旁常驻可见原因（额度用尽 + 重置时间） -->
+              <div
+                v-if="analyzeDisabledReason"
+                class="form-inline-hint is-error"
+                role="alert"
+                data-test="tech-analyze-blocked-reason"
+              >
+                {{ analyzeDisabledReason }}
+              </div>
             </el-form>
           </el-card>
 
@@ -207,26 +227,23 @@
                   <span class="score-label">分</span>
                 </div>
                 <div class="score-details">
-                  <div class="score-item">
-                    <span class="score-label">移动端适配</span>
-                    <el-progress :percentage="analyzeResult.mobile_friendly?.viewport_found ? 100 : 0" :show-text="false" />
-                    <!-- B-G3：色条旁补数字分值，避免「只有色条无数字」 -->
-                    <span class="score-number">{{ analyzeResult.mobile_friendly?.viewport_found ? 100 : 0 }} 分</span>
+                  <!-- B-G3：六项分量各给数字分值 + 权重，并与后端总分同源 -->
+                  <div
+                    v-for="item in scoreBreakdown"
+                    :key="item.key"
+                    class="score-item"
+                    :data-test="`tech-score-${item.key}`"
+                  >
+                    <span class="score-label">{{ item.label }}</span>
+                    <el-progress :percentage="item.score" :show-text="false" :stroke-width="10" />
+                    <span class="score-number">{{ item.score }} 分</span>
+                    <span class="score-weight">占比 {{ weightPercent(item.weight) }}</span>
+                    <span v-if="item.hint" class="score-hint">{{ item.hint }}</span>
                   </div>
-                  <div class="score-item">
-                    <span class="score-label">OG 标签覆盖</span>
-                    <el-progress :percentage="Math.round(analyzeResult.open_graph?.coverage || 0)" :show-text="false" />
-                    <span class="score-number">{{ Math.round(analyzeResult.open_graph?.coverage || 0) }} 分</span>
-                  </div>
-                  <div class="score-item">
-                    <span class="score-label">结构化数据</span>
-                    <el-progress :percentage="analyzeResult.structured_data?.found ? 100 : 0" :show-text="false" />
-                    <span class="score-number">{{ analyzeResult.structured_data?.found ? 100 : 0 }} 分</span>
-                  </div>
-                  <div class="score-item" v-if="pageSpeedScore !== null">
-                    <span class="score-label">页面加载速度</span>
-                    <el-progress :percentage="pageSpeedScore" :show-text="false" />
-                    <span class="score-number">{{ pageSpeedScore }} 分</span>
+                  <!-- B-G3：把权重算式与等级规则写在页面上，说明总分怎么来的 -->
+                  <div class="score-footnote">
+                    六项加权合计 {{ weightedTotal(scoreBreakdown) }} 分（总分 {{ analyzeResult.score }} 分同源）；
+                    等级：≥90 A、≥80 B、≥70 C、≥60 D、其余 F
                   </div>
                 </div>
               </div>
@@ -401,6 +418,24 @@
             </el-card>
           </div>
 
+          <!-- B-S8 / N8：分析进行中必须有可见加载态（此前点击后右侧毫无变化） -->
+          <el-skeleton
+            v-else-if="analyzeLoading"
+            :rows="8"
+            animated
+            class="result-skeleton"
+            data-test="tech-analyze-loading"
+          />
+
+          <!-- B-S8 / N8：失败原因常驻本页，不只依赖全局 Toast（全局提示可能被关掉/被挡） -->
+          <div v-else-if="analyzeError" class="result-error" role="alert" data-test="tech-analyze-error">
+            <el-icon class="result-error-icon"><Warning /></el-icon>
+            <div class="result-error-body">
+              <div class="result-error-title">技术 SEO 分析未完成</div>
+              <div class="result-error-message">{{ analyzeError }}</div>
+            </div>
+          </div>
+
           <!-- 空状态 -->
           <div v-else class="empty-state">
             <el-empty description="输入 URL 开始技术 SEO 分析">
@@ -418,9 +453,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { analyzeUrl, analyzeBatch, checkAiCrawlerAccess, generateLlmsTxtDraft, type TechnicalSEOResult, type AICrawlerAccessResult } from '@/api/modules/technicalSeo'
+import { fetchQuotaUsage, type QuotaFeatureUsage } from '@/api/modules/quota'
+import { pickFeatureUsage, quotaExhaustedReason } from '@/utils/quota-display'
+import {
+  computeScoreBreakdown,
+  weightedTotal,
+  weightPercent,
+} from './composables/useTechnicalSeoScoring'
 import PageHeader from '@/components/PageHeader.vue'
 
 // 页面头部统计
@@ -434,20 +476,50 @@ const analyzeLoading = ref(false)
 const batchLoading = ref(false)
 const analyzeResult = ref<TechnicalSEOResult | null>(null)
 const batchResults = ref<any[]>([])
+/** B-S8 / N8：本页常驻的失败原因（不只依赖全局 Toast） */
+const analyzeError = ref('')
 
-// B-G3：页面加载速度评分（来自后端 page_speed_hints.score），
-// 同时用它约束文案结论，避免「色条近满格却提示加载慢」的矛盾。
-const pageSpeedScore = computed<number | null>(() => {
-  if (!analyzeResult.value?.page_speed_hints) return null
-  const raw = analyzeResult.value.page_speed_hints.score
-  if (typeof raw !== 'number') return null
-  return Math.max(0, Math.min(100, Math.round(raw)))
-})
+// B-G3：六项分量（Meta / OG / 结构化数据 / 移动端 / 加载速度 / Canonical）
+// 按后端 _calculate_score 的同一公式与权重复算，保证「六项数字」与总分同源，
+// 且加载速度的文案结论由同一个分数派生（数字与文案不可能互相矛盾）。
+const scoreBreakdown = computed(() => computeScoreBreakdown(analyzeResult.value))
 
 // 表单
 const analyzeForm = reactive({
   url: ''
 })
+
+// B-G4：URL 校验原因用可见文字给在输入框下方（禁用/校验统一口径）
+const urlError = computed(() => {
+  const raw = analyzeForm.url.trim()
+  if (!raw) return ''
+  try {
+    const parsed = new URL(raw)
+    return ['http:', 'https:'].includes(parsed.protocol) ? '' : 'URL 需以 http:// 或 https:// 开头'
+  } catch {
+    return 'URL 格式不正确，请填写完整网址，如 https://example.com/page'
+  }
+})
+
+// B-S5 / B-G4：额度前置查询 —— 额度用尽时按钮旁直接给出重置时间，
+// 而不是让用户点下去才从 429 弹窗里猜原因。
+const quotaUsage = ref<QuotaFeatureUsage | null>(null)
+
+const quotaBlockedReason = computed(() =>
+  quotaExhaustedReason(quotaUsage.value, '技术 SEO 分析'),
+)
+
+/** 按钮禁用原因（优先级：额度 > URL 为空） */
+const analyzeDisabledReason = computed(() => {
+  if (quotaBlockedReason.value) return quotaBlockedReason.value
+  if (!analyzeForm.url.trim()) return '请输入页面 URL 后再开始分析'
+  return ''
+})
+
+/** 校验/额度与按钮启用状态同源：任一原因成立即禁用 */
+const analyzeDisabled = computed(
+  () => analyzeLoading.value || Boolean(analyzeDisabledReason.value) || Boolean(urlError.value),
+)
 
 const batchForm = reactive({
   urls: '',
@@ -570,28 +642,79 @@ const batchSummary = computed(() => {
 })
 
 // 方法
+/**
+ * 从错误对象里抽出一条**可读**原因。
+ *
+ * 为什么需要它（B-S8 / N8）：此前 catch 里直接用 `error.message`，而 axios 的
+ * message 是英文的 "Request failed with status code 429"，用户读不出为什么失败；
+ * 若后端 detail 是对象，直接拼字符串还会得到 `[object Object]`。
+ * 这里按「后端 detail → 后端 message → axios message → 兜底文案」取第一条可读的。
+ */
+function extractAnalyzeError(error: any): string {
+  const data = error?.response?.data ?? error?.data
+  const candidates = [
+    data?.detail,
+    data?.message,
+    error?.response?.data?.error?.message,
+    error?.message,
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim()
+    if (candidate && typeof candidate === 'object') {
+      // FastAPI 422 的 detail 是数组；序列化成可读文本而不是 [object Object]
+      try {
+        return JSON.stringify(candidate)
+      } catch {
+        /* 忽略循环引用 */
+      }
+    }
+  }
+  return '分析失败，请稍后重试'
+}
+
+/** 拉取技术 SEO 配额（失败即降级为不拦截，不影响主功能） */
+async function loadQuota() {
+  const usage = await fetchQuotaUsage()
+  quotaUsage.value = pickFeatureUsage(usage, 'technical_seo')
+}
+
 const handleAnalyze = async () => {
-  if (!analyzeForm.url) {
-    ElMessage.warning('请输入要分析的 URL')
+  // 与按钮禁用同源：回车/程序化触发时也先给原因，不再静默 return
+  if (analyzeDisabled.value) {
+    const reason = analyzeDisabledReason.value || urlError.value
+    if (reason) ElMessage.warning(reason)
     return
   }
 
+  // 先同步置 loading 再发请求：任何等待都必须先有可见反馈（B-S8 的零反馈根因）
   analyzeLoading.value = true
+  analyzeError.value = ''
   try {
-    const res = await analyzeUrl(analyzeForm.url) as any
-    if (res.success && res.data) {
+    const res = (await analyzeUrl(analyzeForm.url.trim())) as any
+    if (res?.success && res.data) {
       analyzeResult.value = res.data
       batchResults.value = []
       ElMessage.success('分析完成')
     } else {
-      ElMessage.error(res.message || '分析失败')
+      // 后端用 success=false 表达业务失败（如无法抓取页面）：必须把 message 摆出来
+      const message = res?.message || '分析失败，后端未返回结果'
+      analyzeError.value = message
+      ElMessage.error(message)
     }
   } catch (error: any) {
-    ElMessage.error(error.message || '分析失败')
+    const message = extractAnalyzeError(error)
+    analyzeError.value = message
+    ElMessage.error(message)
+    // 429 = 额度已用尽：立刻回读配额，让按钮旁的重置时间当场出现
+    if (error?.response?.status === 429) await loadQuota()
   } finally {
     analyzeLoading.value = false
   }
 }
+
+onMounted(() => {
+  loadQuota()
+})
 
 const handleBatchAnalyze = async () => {
   const urls = batchForm.urls.split('\n').map(u => u.trim()).filter(u => u)
@@ -869,6 +992,74 @@ const formatIssueType = (type: string) => {
   font-weight: 600;
   color: var(--el-text-color-primary);
   flex-shrink: 0;
+}
+
+/* B-G4：校验/禁用原因（inline 可见文字，不依赖 tooltip） */
+.form-inline-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
+.form-inline-hint.is-error {
+  color: var(--el-color-danger);
+}
+
+/* B-G3：权重与速度结论文案，与数字同一行显示 */
+.score-item .score-weight {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.score-item .score-hint {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.score-footnote {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+/* B-S8 / N8：加载态与失败态 */
+.result-skeleton {
+  padding: 24px;
+  background: white;
+  border-radius: var(--radius-md, 12px);
+}
+
+.result-error {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--el-color-danger-light-9);
+  border: 1px solid var(--el-color-danger-light-7);
+  border-radius: var(--radius-md, 12px);
+}
+
+.result-error-icon {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: var(--el-color-danger);
+}
+
+.result-error-title {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.result-error-message {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  word-break: break-word;
 }
 
 .issues-section {

@@ -35,11 +35,8 @@
                   </template>
                 </el-input>
                 <!-- B-S5 / B-G4 / B-G8：禁用原因用 inline 文字给在按钮旁，不依赖 tooltip -->
-                <div v-if="!form.url.trim()" class="form-inline-hint">
-                  请输入网站 URL 后再开始审计
-                </div>
-                <div v-else-if="!isValidUrl(form.url)" class="form-inline-hint is-error">
-                  URL 格式不正确，需以 http:// 或 https:// 开头
+                <div v-if="urlError" class="form-inline-hint" :class="{ 'is-error': Boolean(form.url.trim()) }">
+                  {{ urlError }}
                 </div>
               </el-form-item>
               <el-form-item label="最大页面数" prop="max_pages">
@@ -51,9 +48,15 @@
                   style="width: 100%"
                 />
                 <div class="form-tip">限制爬取的页面数量，默认 50</div>
-                <!-- B-S5：给最大页面数一个自洽的校验提示，避免「始终 invalid 但填 5 又可用」的矛盾 -->
-                <div v-if="form.max_pages < 1 || form.max_pages > 500" class="form-inline-hint is-error">
-                  最大页面数需在 1–500 之间
+                <!--
+                  B-S5：校验与按钮启用状态**同源**（都读 maxPagesError）。
+                  此前 max_pages 挂了 required 规则，async-validator 在 el-input-number 上的
+                  触发时机与按钮 disabled 条件各算一套 ⇒ 出现「标 [invalid] 但按钮可用」的矛盾。
+                  现在 rules 里去掉 max_pages，改由同一个 computed 驱动显式提示与 disabled，
+                  两边不可能再不一致。
+                -->
+                <div v-if="maxPagesError" class="form-inline-hint is-error" data-test="audit-max-pages-error">
+                  {{ maxPagesError }}
                 </div>
               </el-form-item>
               <el-form-item label="目标关键词（可选）">
@@ -79,13 +82,22 @@
                 <el-button
                   type="primary"
                   :loading="loading"
-                  :disabled="!form.url.trim() || !isValidUrl(form.url)"
+                  :disabled="startDisabled"
                   @click="handleStartAudit"
                   style="width: 100%"
                 >
                   <el-icon><Search /></el-icon>
                   开始审计
                 </el-button>
+                <!-- B-S5：额度用尽时按钮旁明示重置时间（不只靠点下去才弹的 429） -->
+                <div
+                  v-if="quotaBlockedReason"
+                  class="form-inline-hint is-error"
+                  role="alert"
+                  data-test="audit-quota-blocked-reason"
+                >
+                  {{ quotaBlockedReason }}
+                </div>
               </el-form-item>
             </el-form>
           </el-card>
@@ -475,6 +487,8 @@ import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Search, Link, Cpu, Document, CircleCheck, Refresh, ArrowRight, Setting, DataLine, User, Connection } from '@element-plus/icons-vue';
 import { websiteAudit, type AuditStatus, type AuditReport, type AuditFixCategory, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
+import { fetchQuotaUsage, type QuotaFeatureUsage } from '@/api/modules/quota';
+import { pickFeatureUsage, quotaExhaustedReason } from '@/utils/quota-display';
 import SkeletonGrid from '@/components/SkeletonGrid.vue';
 import ReportExport from '@/components/ReportExport/ReportExport.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -524,6 +538,8 @@ const pageDetail = ref<PageDetail | null>(null);
 let statusPollingTimer: ReturnType<typeof setInterval> | null = null;
 
 // 表单验证规则
+// ⚠️ B-S5：max_pages 不在这里挂规则。它的校验改由下方 maxPagesError 这个 computed
+//    统一提供，按钮 disabled 也读同一个值 —— 校验与启用状态不可能再各算一套。
 const rules = {
   url: [
     { required: true, message: '请输入网站 URL', trigger: 'blur' },
@@ -535,10 +551,49 @@ const rules = {
       }
     }, trigger: 'blur' }
   ],
-  max_pages: [
-    { required: true, message: '请输入最大页面数', trigger: 'change' },
-  ],
 };
+
+// URL 校验原因（inline 可见文字，与按钮 disabled 同源）
+const urlError = computed(() => {
+  if (!form.url.trim()) return '请输入网站 URL 后再开始审计';
+  if (!isValidUrl(form.url)) return 'URL 格式不正确，需以 http:// 或 https:// 开头';
+  return '';
+});
+
+// B-S5：最大页面数校验 —— 与按钮启用状态同源。
+// 合法区间 1–500（含端点，整数）；填 5 属于合法值，不得标 invalid。
+const maxPagesError = computed(() => {
+  const value = Number(form.max_pages);
+  if (form.max_pages === null || form.max_pages === undefined || Number.isNaN(value)) {
+    return '请输入最大页面数';
+  }
+  if (!Number.isInteger(value) || value < 1 || value > 500) {
+    return '最大页面数需为 1–500 之间的整数';
+  }
+  return '';
+});
+
+// B-S5 / B-G4：额度前置查询 —— 额度用尽时按钮旁直接给重置时间
+const auditQuota = ref<QuotaFeatureUsage | null>(null);
+const quotaBlockedReason = computed(() =>
+  quotaExhaustedReason(auditQuota.value, '网站审计'),
+);
+
+/** 按钮禁用原因（优先级：额度 > URL > 最大页面数） */
+const startDisabledReason = computed(() => {
+  if (quotaBlockedReason.value) return quotaBlockedReason.value;
+  if (urlError.value) return urlError.value;
+  if (maxPagesError.value) return maxPagesError.value;
+  return '';
+});
+
+/** 校验/额度与按钮启用状态同源：任一原因成立即禁用 */
+const startDisabled = computed(() => loading.value || Boolean(startDisabledReason.value));
+
+async function loadQuota() {
+  const usage = await fetchQuotaUsage();
+  auditQuota.value = pickFeatureUsage(usage, 'website_audit');
+}
 
 // URL 验证
 function isValidUrl(url: string): boolean {
@@ -565,52 +620,56 @@ function removeKeyword(index: number) {
 
 // 开始审计
 async function handleStartAudit() {
-  if (!formRef.value) return;
-  
-  await formRef.value.validate(async (valid: boolean) => {
-    if (!valid) return;
-    
-    loading.value = true;
-    try {
-      const res = await websiteAudit.startAudit({
-        url: form.url,
-        max_pages: form.max_pages,
-        target_keywords: form.target_keywords.length > 0 ? form.target_keywords : undefined,
-      });
-      
-      currentAudit.value = {
-        id: res.data.report_id,
-        url: res.data.url,
-        domain: res.data.domain,
-        status: res.data.status,
-        total_pages: 0,
-        analyzed_pages: 0,
-        seo_score_avg: 0,
-        geo_score_avg: 0,
-        issues: {
-          critical: 0,
-          warning: 0,
-          suggestion: 0,
-        },
-        started_at: null,
-        completed_at: null,
-        error_message: null,
-      };
-      ElMessage.success('审计任务已启动');
-      startStatusPolling();
-      loadHistory();
-    } catch (error: any) {
-      // B-S5：失败原因必须可读。优先用后端 message / detail，避免只给「启动审计失败」一句。
-      const raw = error?.response?.data ?? error?.data ?? error;
-      const detail =
-        typeof raw === 'string'
-          ? raw
-          : raw?.message || raw?.detail || error?.message || '';
-      ElMessage.error(detail ? `启动审计失败：${detail}` : '启动审计失败，请稍后重试或联系管理员');
-    } finally {
-      loading.value = false;
-    }
-  });
+  // B-G4：与按钮 disabled 同源。走到这里仍可能被程序化触发（回车等），
+  // 必须把原因说给用户，而不是静默 return（此前 validate 回调里 `if (!valid) return` 就是静默）。
+  if (startDisabledReason.value) {
+    ElMessage.warning(startDisabledReason.value);
+    return;
+  }
+
+  // 先同步置 loading 再发请求：任何等待都必须先有可见反馈
+  loading.value = true;
+  try {
+    const res = await websiteAudit.startAudit({
+      url: form.url,
+      max_pages: form.max_pages,
+      target_keywords: form.target_keywords.length > 0 ? form.target_keywords : undefined,
+    });
+
+    currentAudit.value = {
+      id: res.data.report_id,
+      url: res.data.url,
+      domain: res.data.domain,
+      status: res.data.status,
+      total_pages: 0,
+      analyzed_pages: 0,
+      seo_score_avg: 0,
+      geo_score_avg: 0,
+      issues: {
+        critical: 0,
+        warning: 0,
+        suggestion: 0,
+      },
+      started_at: null,
+      completed_at: null,
+      error_message: null,
+    };
+    ElMessage.success('审计任务已启动');
+    startStatusPolling();
+    loadHistory();
+  } catch (error: any) {
+    // B-S5：失败原因必须可读。优先用后端 message / detail，避免只给「启动审计失败」一句。
+    const raw = error?.response?.data ?? error?.data ?? error;
+    const detail =
+      typeof raw === 'string'
+        ? raw
+        : raw?.message || raw?.detail || error?.message || '';
+    ElMessage.error(detail ? `启动审计失败：${detail}` : '启动审计失败，请稍后重试或联系管理员');
+    // 429 = 额度已用尽：立刻回读配额，让按钮旁的重置时间当场出现
+    if (error?.response?.status === 429) await loadQuota();
+  } finally {
+    loading.value = false;
+  }
 }
 
 // 状态轮询
@@ -829,6 +888,7 @@ function formatDate(dateStr: string): string {
 
 onMounted(() => {
   loadHistory();
+  loadQuota();
 });
 
 onUnmounted(() => {

@@ -127,12 +127,17 @@
             </el-table-column>
           </el-table>
 
-          <!-- B-G7：空状态下给引导说明，覆盖 headerStats 的 0/0/0.0 -->
-          <div v-if="!loading && competitors.length === 0" class="empty-guidance">
+          <!-- B-G7 / B-M2：空状态下给引导说明，替代「下半屏大面积空白」 -->
+          <div v-if="!loading && competitors.length === 0" class="empty-guidance" data-test="competitors-empty">
             <el-icon><InfoFilled /></el-icon>
-            <span>
-              当前竞品总数 {{ competitors.length }}。添加竞品后系统会自动抓取域名权重、外链数据，并在「本周分析」中显示统计。
-            </span>
+            <div class="empty-guidance-body">
+              <div class="empty-guidance-title">还没有添加任何竞品</div>
+              <ol class="empty-guidance-steps">
+                <li>点击右上角「添加竞品」，填入竞品名称与网址（需以 http:// 或 https:// 开头）。</li>
+                <li>添加后点该行的「分析」，系统会抓取域名权重、外链与页面指标。</li>
+                <li>数据回来后，上方「本周分析」「平均域名权重」会同步更新，并可与自己的站点做对比。</li>
+              </ol>
+            </div>
           </div>
         </el-card>
 
@@ -206,6 +211,9 @@ const addErrors = reactive({ name: '', url: '' })
 // B-G7：页头「竞品数」与统计卡**同源**，避免同一个数字出现两个来源。
 // 统计接口可用时取它的 total_competitors（与后端 count_competitors 同源）；
 // 接口不可用时退回列表长度（列表本身是真实数据），但绝不写死。
+// ⚠️ 合并裁决（2026-12-14）：B-G7 统计卡由 FE-R1e 与 FE-R2c 各实现一遍，
+//    取 FE-R1e 版（走 /seo/dashboard/competitor-overview 真实接口，BE-R2b 已交付该端点）。
+//    FE-R2c 的 computed 列表派生版已弃用（会与上方 reactive stats 重复声明）。
 const headerStats = computed(() => [
   {
     value: statsAvailable.value ? stats.total_competitors : competitors.value.length,
@@ -534,7 +542,7 @@ onMounted(() => {
 /* B-G7 / B-M2：空状态引导文案，替代「下半屏大面积空白」 */
 .empty-guidance {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   margin-top: 12px;
   padding: 12px 16px;
@@ -546,6 +554,18 @@ onMounted(() => {
   .el-icon {
     color: var(--el-color-primary);
     flex-shrink: 0;
+    margin-top: 2px;
   }
+}
+
+.empty-guidance-title {
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+
+.empty-guidance-steps {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
 }
 </style>
