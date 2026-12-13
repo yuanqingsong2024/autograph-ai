@@ -120,6 +120,16 @@ function createResponseInterceptor(context: string) {
       // 会话确实过期：打标记，下游不再重复弹过期 toast（横幅已承载）。
       return Promise.reject(markSessionExpiredError(err));
     }
+
+    // 可选静默：调用方显式传 { silent: true } 时**不弹全局错误提示**。
+    // 用于「端点可能尚未部署」的探测型请求（如 /ai/config-readiness）——
+    // 这类请求失败已由调用方在自己的 UI 上给出如实说明，再叠一层全局 Toast 就是噪声。
+    // ⛔ 只跳过提示，错误照常 reject，调用方仍能感知失败（不掩盖错误）。
+    if ((err as { config?: { silent?: boolean } })?.config?.silent === true) {
+      log.error(`${context}响应错误（静默）:`, err);
+      return Promise.reject(err);
+    }
+
     showFriendlyError(err as Error, { context, showActions: true });
     log.error(`${context}响应错误:`, err);
     return Promise.reject(err);

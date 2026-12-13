@@ -18,6 +18,31 @@
         <span class="summary-text">所有配置正常</span>
       </div>
 
+      <!-- A-S3：就绪度接口不可用时如实告知，不显示 0/0 让人误以为「没配」 -->
+      <div
+        v-if="configStats.unavailable"
+        class="config-unavailable"
+        data-testid="config-stats-unavailable"
+      >
+        <el-icon><Warning /></el-icon>
+        <span>配置统计读取失败（就绪度接口不可用），请稍后刷新重试</span>
+      </div>
+
+      <!-- A-S3：缺什么 / 怎么配 —— 由后端 missing[] + next_action 结构化带出 -->
+      <div
+        v-if="configStats.missing && configStats.missing.length"
+        class="config-guidance"
+        data-testid="config-guidance"
+      >
+        <div class="guidance-title">当前还缺：</div>
+        <ul class="guidance-list">
+          <li v-for="item in configStats.missing" :key="item">{{ item }}</li>
+        </ul>
+        <div v-if="nextActionText" class="guidance-next">
+          下一步：{{ nextActionText }}
+        </div>
+      </div>
+
       <!-- AI模型配置 - Requirements 1.3 -->
       <div
         class="config-item"
@@ -35,13 +60,13 @@
             <span class="status-total">{{ configStats.aiModels.total }}</span>
             <span class="status-label">已启用</span>
           </div>
-          <!-- 警告提示文字 - Requirements 7.3 -->
+          <!-- 警告提示文字 - Requirements 7.3；A-S3：文案来自后端 missing/next_action -->
           <div
             v-if="!configStats.aiModels.hasDefault"
             class="config-warning-text"
           >
             <el-icon><Warning /></el-icon>
-            <span>未设置默认模型，请前往设置</span>
+            <span>{{ aiModelWarningText }}</span>
           </div>
         </div>
         <!-- 警告指示器 - Requirements 1.4 -->
@@ -259,6 +284,26 @@ const { configStats, loading, loadAllConfigs, refreshConfigs } =
 const refreshing = ref(false);
 
 /**
+ * A-S3：AI 模型缺失原因 —— 优先用后端 missing[] 的第一条（它区分「未添加供应商」与
+ * 「有模型但没设默认」），接口不可用时退回通用说明。
+ */
+const aiModelWarningText = computed(() => {
+  const missing = configStats.value.aiModels?.missing || [];
+  if (missing.length) return missing[0];
+  return "未设置默认模型，请前往设置";
+});
+
+/** A-S3：下一步去哪配 —— 由后端 next_action 直接给出，前端不自行编造路径 */
+const nextActionText = computed(() => {
+  const actions = [
+    configStats.value.aiModels?.nextAction,
+    configStats.value.platforms?.nextAction,
+    configStats.value.apiServices?.nextAction,
+  ].filter(Boolean);
+  return actions.length ? actions.join("；") : "";
+});
+
+/**
  * 计算平台是否有警告 - Requirements 1.4
  */
 const platformHasWarning = computed(() => {
@@ -392,6 +437,47 @@ defineExpose({
   background: rgba(16, 185, 129, 0.1);
   color: #047857;
   border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+/* A-S3：就绪度接口不可用时的如实提示（不显示 0/0） */
+.config-unavailable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #b91c1c;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* A-S3：缺什么 / 怎么配 */
+.config-guidance {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+
+  .guidance-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .guidance-list {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .guidance-next {
+    margin-top: 6px;
+    color: var(--el-text-color-secondary);
+  }
 }
 
 .summary-icon {

@@ -53,6 +53,19 @@ export const aiGeneration = {
 export const aiModels = {
   getModels: () => service.get("/configs/ai/models"),
 
+  /**
+   * 生成链路前置配置就绪度（A-S3 契约，BE-R1 交付）。
+   *
+   * 结构化返回 ai / platforms / api_services 三段，每段带 missing[] 与 next_action，
+   * 让前端直接渲染「缺什么、去哪配」，而不是从 0/0 反推含义。
+   * 后端未部署该端点时由调用方降级到既有接口（不造假数据）。
+   *
+   * silent：端点未部署时返回 404，不该在每次进入创作中心时弹全局错误提示 ——
+   * 调用方（useConfigIntegration）会自行给出「配置统计读取失败」的可见说明。
+   */
+  getConfigReadiness: () =>
+    service.get("/ai/config-readiness", { silent: true }),
+
   getModelInfo: (modelName: string) =>
     service.get(`/configs/ai/models/${modelName}`),
 

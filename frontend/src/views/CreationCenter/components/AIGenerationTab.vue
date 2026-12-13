@@ -45,6 +45,7 @@
           class="source-select"
           :disabled="isGenerating"
           :loading="dataSourceLoading"
+          data-testid="data-source-select"
         >
           <el-option
             v-for="source in dataSources"
@@ -59,6 +60,13 @@
               <span class="source-title">{{ source.title }}</span>
             </span>
           </el-option>
+          <!-- A-S3：无数据源时给明确引导，而不是只留一个空下拉 -->
+          <template #empty>
+            <div class="source-select-empty" data-testid="data-source-empty">
+              <el-icon><Warning /></el-icon>
+              <span>暂无可用数据源，请先在「数据采集」步骤采集内容</span>
+            </div>
+          </template>
         </el-select>
         <el-input v-model="form.title" placeholder="标题" class="title-input" :disabled="isGenerating" />
         <el-input v-model="form.summary" placeholder="摘要" class="summary-input" :disabled="isGenerating" />
@@ -423,10 +431,6 @@ const {
 const showNextStepGuide = ref(false);
 
 // 计算属性
-const canGenerate = computed(() => {
-  return form.value.dataSource.length > 0 && form.value.contentType;
-});
-
 // ==================== A-S3：置灰原因 + 引导入口 ====================
 // 与 ConfigStatsContent / 右上状态同源（useConfigIntegration.configStats），
 // 保证「未设置默认模型」的判定口径全站一致，不再各页自算。
@@ -434,12 +438,34 @@ const { configStats, loadAllConfigs } = useConfigIntegration();
 const hasDefaultModel = computed(() => !!configStats.value.aiModels?.hasDefault);
 
 /**
+ * A-S3：「开始生成」的启用条件必须与**真实配置**一致。
+ *
+ * 走查实测：按钮置灰原因写着「未设置默认模型」，但原实现只看 dataSource + contentType，
+ * 两者口径分裂 —— 一旦有数据源，按钮会亮起，点下去后端才抛「尚未配置可用的 AI 模型」。
+ * 现在把 hasDefaultModel 并进启用条件，让「按钮能不能点」与「点了会不会失败」同源。
+ */
+const canGenerate = computed(() => {
+  return (
+    form.value.dataSource.length > 0 &&
+    !!form.value.contentType &&
+    hasDefaultModel.value
+  );
+});
+
+/**
  * 「开始生成」置灰时，按钮**旁**的可见原因文案（按缺失条件优先级拼接）。
  * 不再让按钮永久哑置灰、用户不知道缺什么。
  */
 const generateBlockedText = computed(() => {
   const reasons = [];
-  if (!form.value.dataSource.length) reasons.push("未选择数据源");
+  if (!form.value.dataSource.length) {
+    // A-S3：区分「还没选」与「根本没有可选」——后者要引导去采集
+    reasons.push(
+      dataSources.value.length === 0
+        ? "未选择数据源（当前没有可用数据源，请先完成数据采集）"
+        : "未选择数据源",
+    );
+  }
   if (!form.value.contentType) reasons.push("未选择内容类型");
   if (!hasDefaultModel.value) reasons.push("未设置默认模型");
   return reasons.length ? `无法生成：${reasons.join("、")}` : "";
@@ -1256,6 +1282,16 @@ onUnmounted(() => {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+
+/* A-S3：数据源下拉为空时的可见引导（不是空白下拉） */
+.source-select-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .type-option {

@@ -326,30 +326,40 @@ function goToKeywords() {
 async function loadData() {
   loading.value = true
   try {
-    // 并行加载所有数据
-    const [overviewRes, alertsRes, competitorRes, distributionRes] = await Promise.all([
+    // B-G2 根因：原实现用 Promise.all，四个接口里**任何一个**失败（例如
+    // competitor-overview 500）都会让整个 try 走 catch，于是「评分分布」「热门关键词」
+    // 明明有数据也保持空态 —— 走查看到的「有数据时不展示」正是这个连带失败。
+    // 改 allSettled：每张卡片只依赖自己那个接口，互不拖累。
+    const [overviewRes, alertsRes, competitorRes, distributionRes] = await Promise.allSettled([
       seoDashboard.getOverview(),
       seoDashboard.getAlerts(5),
       seoDashboard.getCompetitorOverview(),
       seoDashboard.getScoreDistribution()
     ])
 
-    if (overviewRes?.success || overviewRes?.code === 200) {
-      Object.assign(overview, overviewRes.data?.overview || overviewRes.data)
-      trend.value = overviewRes.data?.trend || []
-      topKeywords.value = overviewRes.data?.top_keywords || []
+    const unwrap = (settled: PromiseSettledResult<any>) =>
+      settled.status === 'fulfilled' ? settled.value : null
+
+    const ov = unwrap(overviewRes)
+    if (ov?.success || ov?.code === 200) {
+      Object.assign(overview, ov.data?.overview || ov.data || {})
+      trend.value = ov.data?.trend || []
+      topKeywords.value = ov.data?.top_keywords || []
     }
 
-    if (alertsRes?.success || alertsRes?.code === 200) {
-      alerts.value = alertsRes.data?.alerts || []
+    const al = unwrap(alertsRes)
+    if (al?.success || al?.code === 200) {
+      alerts.value = al.data?.alerts || []
     }
 
-    if (competitorRes?.success || competitorRes?.code === 200) {
-      Object.assign(competitorOverview, competitorRes.data || {})
+    const comp = unwrap(competitorRes)
+    if (comp?.success || comp?.code === 200) {
+      Object.assign(competitorOverview, comp.data || {})
     }
 
-    if (distributionRes?.success || distributionRes?.code === 200) {
-      distribution.value = distributionRes.data?.distribution || []
+    const dist = unwrap(distributionRes)
+    if (dist?.success || dist?.code === 200) {
+      distribution.value = dist.data?.distribution || []
     }
   } catch (error) {
     console.error('加载 SEO 仪表盘数据失败:', error)
