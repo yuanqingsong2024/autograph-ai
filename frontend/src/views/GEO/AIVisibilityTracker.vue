@@ -182,7 +182,7 @@
                 >
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="220" fixed="right">
+            <el-table-column label="操作" width="300" fixed="right">
               <template #default="{ row }">
                 <div class="ai-visibility-tracker__actions">
                   <el-button
@@ -215,7 +215,13 @@
                     data-testid="toggle-enabled"
                     @update:model-value="toggleEnabled(row, $event)"
                   />
-                  <span class="ai-visibility-tracker__switch-label" data-testid="toggle-enabled-label">{{ row.enabled ? "启用中" : "已暂停" }}</span>
+                  <!-- C-G7：开关旁必须有可见文字标签（不能只靠 aria-label / tooltip）。
+                       走查看到的是「编辑」旁一个蓝色开关，用户不知道它是「启用」还是「暂停」。 -->
+                  <span
+                    class="ai-visibility-tracker__switch-label"
+                    :class="row.enabled ? 'is-enabled' : 'is-paused'"
+                    data-testid="toggle-enabled-label"
+                  >{{ row.enabled ? "启用中" : "已暂停" }}</span>
                 </div>
               </template>
             </el-table-column>
@@ -731,13 +737,22 @@ onMounted(() => {
 .ai-visibility-tracker__actions {
   display: flex;
   align-items: center;
+  /* C-G7：列内空间不足时换行而不是裁掉开关标签 */
+  flex-wrap: wrap;
   gap: 4px;
 }
 
 .ai-visibility-tracker__switch-label {
   margin-left: 2px;
   font-size: 12px;
+  /* C-G7：标签必须完整可见，不能被操作列宽度挤掉或换行截断 */
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--el-text-color-secondary);
+
+  &.is-enabled {
+    color: var(--el-color-success);
+  }
 }
 
 .ai-visibility-tracker__pagination {

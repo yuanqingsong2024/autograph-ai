@@ -144,6 +144,26 @@ class GEOQuestionService:
     def archive_question_set(self, user_id: int, set_id: int) -> GEOQuestionSet | None:
         return self.repository.update_status(user_id, set_id, "archived")
 
+    def delete_draft_question_set(self, user_id: int, set_id: int) -> bool:
+        """硬删草稿问题集（C-G2：草稿的「删除」必须真的能删）。
+
+        ⚠️ 只允许 draft：frozen 集可能被采样运行/生成任务/监测计划引用
+        （那些表对 geo_question_sets 都是 ondelete="RESTRICT"，硬删会被 DB 拒绝），
+        所以 frozen 走归档；archived 无操作意义，直接拒绝，避免「点了没反应」。
+
+        返回 True = 已删除；False = 问题集不存在（不属于当前用户）。
+        状态不允许时抛 QuestionSetImmutableError（路由转 409，不谎报成功）。
+        """
+        question_set = self.repository.get(user_id, set_id)
+        if question_set is None:
+            return False
+        if question_set.status != "draft":
+            raise QuestionSetImmutableError(
+                f"问题集状态 {question_set.status} 不允许删除；已冻结问题集请使用归档",
+            )
+        self.repository.delete_with_questions(user_id, set_id)
+        return True
+
     @staticmethod
     def _question_hash(text: str) -> str:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()

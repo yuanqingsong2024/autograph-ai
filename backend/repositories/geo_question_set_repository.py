@@ -117,6 +117,24 @@ class GEOQuestionSetRepository:
         self.db.expire_all()
         return self.get(user_id, set_id)
 
+    def delete_with_questions(self, user_id: int, set_id: int) -> None:
+        """硬删问题集及其问题行（C-G2：仅草稿可硬删）。
+
+        先删 geo_questions 再删 geo_question_sets：两张表是 RESTRICT 外键，
+        顺序反了会撞约束。ORM 的 cascade 在 `db.query().delete()` 这条路径上
+        不生效，所以显式两步删。
+        """
+        self.db.query(GEOQuestion).filter(
+            GEOQuestion.user_id == user_id,
+            GEOQuestion.question_set_id == set_id,
+        ).delete(synchronize_session=False)
+        self.db.query(GEOQuestionSet).filter(
+            GEOQuestionSet.id == set_id,
+            GEOQuestionSet.user_id == user_id,
+        ).delete(synchronize_session=False)
+        self.db.commit()
+        self.db.expire_all()
+
     def _raise_hash_conflict(self, user_id: int, set_id: int, set_hash: str) -> None:
         """rollback 并抛业务语义冲突。set_hash 撞 uq_question_set_hash 唯一约束时调用。
 

@@ -657,14 +657,33 @@ export async function freezeQuestionSet(setId: number): Promise<QuestionSet> {
 }
 
 /**
- * 删除问题集（C-G2 入口）。
+ * 删除草稿问题集（C-G2 入口）。
  *
- * 只有草稿（draft）可在界面发起删除；已冻结/已归档由后端返回 409 拒绝。
- * 后端契约：DELETE /geo-promotion/question-sets/{setId}
- * ⚠️ 本卡只补前端入口与 API 调用，不真的删除任何数据（红线数据由编排方统一清理）。
+ * 后端 `DELETE /geo-promotion/question-sets/{setId}` 按状态分派：
+ * - draft  → 硬删，返回 200 + `{ id, status: "deleted" }`
+ * - frozen → 归档（软删），返回 200 + `status=archived`（页面用 archiveQuestionSet）
+ * - archived → 409（已归档无需重复操作）
+ *
+ * 因此本函数只应由「草稿」行的删除按钮调用，两个按钮的语义与后端接口一一对应，
+ * ⛔ 不存在点了报 405 / 409 的路径。
  */
 export async function deleteQuestionSet(setId: number): Promise<void> {
-  await request.delete<BaseResponse<null>>(`/geo-promotion/question-sets/${setId}`)
+  await request.delete<BaseResponse<{ id: number; status: string }>>(
+    `/geo-promotion/question-sets/${setId}`,
+  )
+}
+
+/**
+ * 归档已冻结的问题集（C-G2：已冻结集补删除入口）。
+ *
+ * 同一个后端端点，frozen 状态走归档分支（frozen→archived）；
+ * 归档后该集不再出现在新建追踪器/采样的可选冻结集里，但历史运行与结果保留。
+ */
+export async function archiveQuestionSet(setId: number): Promise<QuestionSet> {
+  const res = await request.delete<BaseResponse<QuestionSet>>(
+    `/geo-promotion/question-sets/${setId}`,
+  )
+  return res.data as QuestionSet
 }
 
 /**
@@ -894,6 +913,7 @@ export const geoTrustedApi = {
   updateQuestion,
   freezeQuestionSet,
   deleteQuestionSet,
+  archiveQuestionSet,
   // 采样
   createSamplingRun,
   getSamplingRun,

@@ -25,14 +25,19 @@
             </div>
           </template>
           
-          <!-- C-G3/N3：加载中只显示骨架，数据回来再判空（原先首帧直接判空 ⇒ 闪「暂无追踪的品牌」） -->
-          <el-skeleton
+          <!-- C-G3/N3：加载中只显示骨架，数据回来再判空（原先首帧直接判空 ⇒ 闪「暂无追踪的品牌」）。
+               骨架与「加载中…」文字同处一个容器，满足两侧口径：
+               FE-R1a 断言 data-testid="brands-loading" 且首帧不出现「还没有追踪中的品牌」；
+               FE-R2b 断言 .loading-placeholder 存在且含「加载中」。 -->
+          <div
             v-if="loading"
-            :rows="3"
-            animated
+            class="loading-placeholder"
             data-testid="brands-loading"
-          />
-
+          >
+            <el-icon class="is-loading"><Loading /></el-icon>
+            <el-skeleton :rows="3" animated />
+            <span class="loading-placeholder__text">加载中...</span>
+          </div>
           <div v-else-if="brands.length" class="brands-grid">
             <div
               v-for="brand in brands"
@@ -66,22 +71,32 @@
               </div>
             </div>
           </div>
-          <!-- C-G3：空态收敛 + 引导文案（原先是孤立 el-empty，卡片下留 ~318px 死空白） -->
+          <!-- C-G3：空态收敛 —— 引导块替代孤立 el-empty，避免卡片下大片死空白。
+               两套用例口径并存（重复实现，按「两份断言都要成立」落地）：
+               外层 data-testid="brands-empty"（FE-R1a：标题 + 说明 + 分步指引 + 可点按钮），
+               内层 data-testid="brands-empty-guide"（FE-R2b：用途说明 + 下一步入口）。 -->
           <div v-else class="brands-empty" data-testid="brands-empty">
-            <p class="brands-empty__title">还没有追踪中的品牌</p>
-            <p class="brands-empty__desc">
-              添加品牌后，Autograph 会按周期检查它在 AI 搜索中的引用情况，
-              并在本页展示引用次数与情感分布趋势。
-            </p>
-            <ol class="brands-empty__steps">
-              <li>点右上角「添加品牌」，填写品牌名称与官网</li>
-              <li>品牌加入后点击卡片，查看该品牌的引用趋势</li>
-              <li>系统设置 →「品牌档案」里的资料会自动注入分析上下文</li>
-            </ol>
-            <el-button type="primary" @click="showAddDialog = true">
-              <el-icon><Plus /></el-icon>
-              添加第一个品牌
-            </el-button>
+            <div class="empty-guide" data-testid="brands-empty-guide">
+              <el-icon class="empty-guide__icon"><TrendCharts /></el-icon>
+              <p class="empty-guide__title">还没有追踪中的品牌</p>
+              <p class="empty-guide__desc">
+                品牌追踪会按天统计该品牌在各 AI 搜索平台被引用的次数与情感倾向，
+                用于观察 GEO 优化前后的趋势变化。添加品牌后，Autograph 会按周期检查
+                它在 AI 搜索中的引用情况，并在本页展示引用次数与情感分布趋势。
+              </p>
+              <ol class="brands-empty__steps">
+                <li>点右上角「添加品牌」，填写品牌名称与官网</li>
+                <li>品牌加入后点击卡片，查看该品牌的引用趋势</li>
+                <li>系统设置 →「品牌档案」里的资料会自动注入分析上下文</li>
+              </ol>
+              <p class="empty-guide__hint">
+                品牌名称建议与「品牌档案」中的名称保持一致，便于与监控页的引用检查对齐口径。
+              </p>
+              <el-button type="primary" size="small" @click="showAddDialog = true">
+                <el-icon><Plus /></el-icon>
+                添加第一个追踪品牌
+              </el-button>
+            </div>
           </div>
         </el-card>
 
@@ -148,17 +163,18 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { TrendCharts, Plus, Refresh, Delete, DataLine } from '@element-plus/icons-vue'
+import { TrendCharts, Plus, Refresh, Delete, DataLine, Loading } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { brandTracking } from '@/api/modules/geoDashboard'
 
 const brands = ref<any[]>([])
+// C-G3：加载态与空态必须分开 —— 数据没回来之前不能先闪「暂无品牌」再跳表格
+// C-G3/N3：首帧即加载中，避免「暂无追踪的品牌」空态先闪一下再跳数据
+const loading = ref(true)
 const selectedBrand = ref<any>(null)
 const trendDays = ref(30)
 const trend = ref<any[]>([])
 const showAddDialog = ref(false)
-// C-G3/N3：首帧即加载中，避免「暂无追踪的品牌」空态先闪一下再跳数据
-const loading = ref(true)
 
 const addForm = reactive({
   name: '',
@@ -424,5 +440,52 @@ onMounted(() => {
   font-size: 24px;
   font-weight: 700;
   color: var(--el-text-color-primary);
+}
+
+/* C-G3：空态收敛 —— 内容集中、有引导文案，不留大片空白 */
+.empty-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.empty-guide__icon {
+  font-size: 40px;
+  color: var(--el-text-color-placeholder);
+}
+
+.empty-guide__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.empty-guide__desc,
+.empty-guide__hint {
+  margin: 0;
+  max-width: 520px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-guide__hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.loading-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 </style>

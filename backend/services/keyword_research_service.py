@@ -92,6 +92,11 @@ class KeywordResearchService:
         ]
 
         all_keywords = set()
+        # N10：扩展去重必须「去掉全部空白后相同即判重复」。
+        # 模板里同时存在「如何{kw}」与「如何 {kw}」（前者来自 _expand_from_semantic /
+        # answer_block_optimizer，后者来自 _expand_long_tail），精确字符串判重会把
+        # 「如何QA走查-B-搜索引擎优化」与「如何 QA走查-B-搜索引擎优化」当成两条不同问题。
+        seen_signatures: set[str] = set()
         category_keywords = {
             "exact_match": [],
             "related": [],
@@ -105,18 +110,22 @@ class KeywordResearchService:
         for result in expanded_results:
             if isinstance(result, dict):
                 for kw in result.get("keywords", []):
-                    if kw not in all_keywords:
-                        all_keywords.add(kw)
-                        results["keywords"].append(kw)
+                    # N10：以「去空白 + 小写」作为唯一性签名
+                    signature = self._dedup_signature(kw)
+                    if signature in seen_signatures:
+                        continue
+                    seen_signatures.add(signature)
+                    all_keywords.add(kw)
+                    results["keywords"].append(kw)
 
-                        if kw == seed_keyword:
-                            category_keywords["exact_match"].append(kw)
-                        elif "?" in kw or kw.startswith(("如何", "怎么", "什么", "为什么", "哪个")):
-                            category_keywords["question"].append(kw)
-                        elif len(kw.split()) > 3 or len(kw) > 15:
-                            category_keywords["long_tail"].append(kw)
-                        else:
-                            category_keywords["related"].append(kw)
+                    if kw == seed_keyword:
+                        category_keywords["exact_match"].append(kw)
+                    elif "?" in kw or kw.startswith(("如何", "怎么", "什么", "为什么", "哪个")):
+                        category_keywords["question"].append(kw)
+                    elif len(kw.split()) > 3 or len(kw) > 15:
+                        category_keywords["long_tail"].append(kw)
+                    else:
+                        category_keywords["related"].append(kw)
 
         # 限制结果数量
         results["keywords"] = results["keywords"][:max_results]
@@ -685,6 +694,15 @@ class KeywordResearchService:
         "进阶", "新手", "小白", "专业", "详细", "简单", "容易",
         "有必要", "适合",
     )
+
+    @staticmethod
+    def _dedup_signature(text: str) -> str:
+        """N10：扩展问题去重签名 —— 去掉全部空白字符（含全角空格）并统一小写。
+
+        「如何QA走查-B-搜索引擎优化」与「如何 QA走查-B-搜索引擎优化」去空格后相同，
+        应判为同一条，避免扩展结果里出现仅差一个空格的近重复问题。
+        """
+        return re.sub(r"\s+", "", str(text or "")).lower()
 
     def _extract_core_term(self, keyword: str) -> str:
         """

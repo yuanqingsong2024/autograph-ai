@@ -55,3 +55,41 @@ async def freeze_question_set(
     if question_set is None:
         return not_found("问题集不存在")
     return response("问题集冻结成功", question_set_response(question_set).model_dump(mode="json"))
+
+
+@router.delete("/question-sets/{set_id}", response_model=BaseResponse)
+async def delete_or_archive_question_set(
+    set_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    service: GEOQuestionService = Depends(get_geo_question_service),
+) -> BaseResponse | Any:
+    """删除 / 归档问题集（C-G2）。
+
+    同一个端点承载两种语义，按状态分派，保证前端两个按钮都**真的能用**：
+
+    - `draft`    → **硬删**（草稿还没被任何采样/生成/监测引用，删掉不留垃圾）
+    - `frozen`   → **归档**（软删）：仓储 `update_status` 只允许 frozen→archived
+      这一条迁移；已冻结集可能被采样运行/生成任务/监测计划引用，那些外键是
+      `ondelete="RESTRICT"`，硬删会被 DB 拒绝，因此只能归档以保留可追溯性。
+    - `archived` → 409（已归档无需重复操作，⛔ 不谎报成功）
+
+    返回 404 = 问题集不存在（不属于当前用户）；409 = 状态不允许该操作。
+    """
+    owner_id = user_id(current_user)
+    existing = service.get_question_set_detail(owner_id, set_id)
+    if existing is None:
+        return not_found("问题集不存在")
+
+    try:
+        if existing.status == "draft":
+            service.delete_draft_question_set(owner_id, set_id)
+            return response("问题集已删除", {"id": set_id, "status": "deleted"})
+
+        question_set = service.archive_question_set(owner_id, set_id)
+        if question_set is None:
+            return not_found("问题集不存在")
+        return response("问题集已归档", question_set_response(question_set).model_dump(mode="json"))
+    except QuestionSetImmutableError as exc:
+        return error(409, str(exc), GEOErrorCode.QUESTION_SET_IMMUTABLE)
+    except GEOStateError as exc:
+        return error(409, str(exc), GEOErrorCode.QUESTION_SET_IMMUTABLE)

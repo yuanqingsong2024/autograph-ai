@@ -297,9 +297,22 @@
                   </el-card>
                 </template>
 
-                <!-- 空态（C-G3：撑满结果栏 + 引导文案，替代原先「上半个空态 + 下半屏空白」） -->
+                <!-- 空态（C-G3：撑满结果栏 + 引导文案，替代原先「上半个空态 + 下半屏空白」）。
+                     两套用例口径并存（重复实现，按「两份断言都要成立」落地）：
+                     外层 data-testid="eeat-result-empty" + .result-empty__steps 分步指引（FE-R1a），
+                     内层 data-testid="eeat-empty-guide" 维度说明（FE-R2b）。 -->
                 <div v-else class="result-empty" data-testid="eeat-result-empty">
-                  <el-empty description="输入内容后点击「开始检测」查看分析结果" :image-size="80" />
+                  <el-empty description="输入内容后点击「开始检测」查看分析结果" :image-size="80">
+                    <div class="empty-guide" data-testid="eeat-empty-guide">
+                      <p class="empty-guide__desc">
+                        E-E-A-T 会从经验（Experience）、专业（Expertise）、权威（Authoritativeness）、
+                        可信（Trustworthiness）四个维度评估内容，并给出可执行的改进建议。
+                      </p>
+                      <p class="empty-guide__hint">
+                        左侧粘贴待评估内容，或从已有内容中选择一条后开始检测。
+                      </p>
+                    </div>
+                  </el-empty>
                   <ul class="result-empty__steps">
                     <li>在左侧粘贴正文（建议 ≥ 200 字），按需补充标题、URL 与元数据</li>
                     <li>点「开始检测」，得到四维度评分、等级与改进建议</li>
@@ -449,15 +462,44 @@ const currentPage = ref(1)
 const pageSize = ref(12)
 
 // 合并建议（去重 + 优先级排序）
+//
+// C-G5：E-E-A-T 建议里 experience 维度会重复出现同一条建议（后端四个维度各自
+// 产出 suggestions，experience 条目在两个维度里都挂了一份）。这里按
+// 「维度 + 标题 + 动作」归一化签名去重，并保留首次出现的那条（顺序稳定）。
 const suggestions = computed(() => {
   if (!analysisResult.value) return []
   const all: Array<{ dimension: string; priority: string; title: string; action: string; example?: string }> = []
-  for (const dim of Object.values(analysisResult.value.dimensions)) {
-    all.push(...dim.suggestions)
+  for (const [dimKey, dim] of Object.entries(analysisResult.value.dimensions)) {
+    for (const s of dim?.suggestions ?? []) {
+      // 用维度内实际归属补齐 dimension，便于签名区分「同文案不同维度」
+      all.push({ ...s, dimension: (s as { dimension?: string }).dimension || dimKey })
+    }
   }
+
+  // 归一化签名：只看「标题 + 动作」，**不含维度**。
+  //
+  // 缺陷形态是：同一条 experience 建议同时挂在 experience 与另一个维度下，
+  // 界面上就出现两行一模一样的「Experience 经验 / <同一句建议>」。
+  // 若把维度并入签名，这种重复就判不出来，所以这里刻意不包含维度。
+  // 展示维度取首次出现的那条，避免同一建议在列表里重复占位。
+  const signatureOf = (s: { title: string; action: string }) =>
+    `${s.title}|${s.action}`
+      .replace(/[\s，,。.、：:；;！!？?（）()【】]+/g, '')
+      .toLowerCase()
+
+  const seen = new Set<string>()
+  const deduped = all.filter((s) => {
+    const sig = signatureOf(s)
+    if (seen.has(sig)) return false
+    seen.add(sig)
+    return true
+  })
+
   // 按优先级排序
   const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 }
-  return all.sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3)).slice(0, 6)
+  return deduped
+    .sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3))
+    .slice(0, 6)
 })
 
 // 维度标签映射
@@ -723,6 +765,8 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  /* C-G3：结果区高度由内容决定，不再撑出半屏空白 */
+  min-height: 0;
 }
 
 /*
@@ -1179,5 +1223,28 @@ onMounted(() => {
   .checklist-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* C-G3：空态收敛 —— 引导文案随空态一起给出，避免大片留白 */
+.empty-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 460px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.empty-guide__desc,
+.empty-guide__hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-guide__hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
 }
 </style>
