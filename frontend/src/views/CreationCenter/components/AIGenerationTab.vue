@@ -1204,38 +1204,35 @@ onUnmounted(() => {
  * - 统一按钮高度 (32px for default size)
  */
 .compact-form {
+  /* A-G4：生成表单改为**纵向排布**。
+   * 原来 .form-row 是 flex 单行（nowrap→wrap），数据源/标题/摘要/关键词/平台/类型/按钮
+   * 7 个控件在同一行抢宽度，标题被压成「QA走查-A-生…」截断。
+   * 现在一行只放一个控件：控件纵向堆叠、各自占满整行宽度，输入内容不再被挤压截断。 */
   .form-row {
     display: flex;
-    gap: 12px;
-    align-items: center;
-    /* A-G4：原来 nowrap，把数据源/标题/摘要/关键词/平台/类型/按钮 7 个控件挤同一行，
-     * 导致「QA走查-A-生…」截断；放开换行，让放不下的控件自动折到下一行。 */
-    flex-wrap: wrap;
-    row-gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
 
-  /* A-G4：文本输入给最小宽度，避免被挤压成几个字（截断）；
-   * 放不下时靠上面的 wrap 自动换到下一行，而不是缩字。 */
+  /* 每个控件独占一行、占满宽度；min-width:0 让 flex 项可以真正撑满而不溢出 */
   .title-input,
   .summary-input,
-  .keywords-input {
-    flex: 1 1 220px;
-    min-width: 220px;
-  }
-
-  .source-select {
-    flex: 1;
-    min-width: 180px;
-    max-width: 320px;
-  }
-
-  .platform-select {
-    min-width: 140px;
-  }
-
+  .keywords-input,
+  .source-select,
+  .platform-select,
   .type-select {
-    width: 150px;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  /* 入口按钮不需要拉伸，左对齐保持按钮自然宽度 */
+  .el-button.entry-button {
+    align-self: flex-start;
     flex-shrink: 0;
+    height: 32px;
   }
 
   .el-button {
@@ -1243,11 +1240,9 @@ onUnmounted(() => {
     height: 32px;
   }
 
-  /* 表单分隔线优化 */
+  /* 纵向排布下竖分隔线失去意义，隐藏避免一条竖线悬在堆叠控件之间 */
   .form-divider {
-    height: 20px;
-    margin: 0 4px;
-    border-color: var(--el-border-color-lighter);
+    display: none;
   }
 }
 
@@ -1725,19 +1720,17 @@ onUnmounted(() => {
 
 /* 响应式布局 */
 @media (max-width: 768px) {
+  /* A-G4：窄屏同样保持纵向单列排布（控件已在上面统一为 width:100%） */
   .compact-form .form-row {
-    flex-wrap: wrap;
+    flex-direction: column;
   }
 
   .compact-form .source-select {
-    flex: 1;
-    min-width: 150px;
     max-width: none;
   }
 
   .compact-form .type-select {
-    width: 140px;
-    flex-shrink: 0;
+    width: 100%;
   }
 
   .compact-form .el-button {

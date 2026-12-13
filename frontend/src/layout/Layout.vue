@@ -161,6 +161,7 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .app-layout {
+  --app-navbar-height: 60px;
   position: relative;
   height: 100vh;
   width: 100%;
@@ -274,8 +275,14 @@ onUnmounted(() => {
   }
 }
 
+/* A-G4 / B-G6 / A-M3：顶栏高度必须单一来源。
+   历史缺陷：.navbar-container 写死 50px，而 Navbar.vue 内 .navbar 写死 60px，
+   两者相差 10px ⇒ 顶栏标题行盒被父容器裁掉一半，且 .app-main 的
+   min-height 基准（100vh - 50px）与实际顶栏高度不符，滚动时内容与顶栏错位叠印。
+   改为共享变量 --app-navbar-height，Navbar 自身用 height:100% 填满容器。 */
 .navbar-container {
-  height: 50px;
+  height: var(--app-navbar-height, 60px);
+  flex: 0 0 auto;
   position: relative;
   background: var(--theme-bg-secondary);
   box-shadow: 0 1px 2px rgba(0, 21, 41, 0.04);
@@ -312,7 +319,8 @@ onUnmounted(() => {
   overflow-y: auto;
   overflow-x: hidden;
   height: auto;
-  min-height: calc(100vh - 50px);
+  /* A-M3 / B-G6：与顶栏高度同源，避免滚动时内容与顶栏错位叠印 */
+  min-height: calc(100vh - var(--app-navbar-height, 60px));
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -406,6 +414,19 @@ onUnmounted(() => {
 @media (max-width: 480px) {
   .app-main {
     padding: 0;
+  }
+}
+
+/* A-G4：响应式顶栏高度也只改这一个变量，Navbar 内部不再各自写死 */
+@media (max-width: 768px) {
+  .app-layout {
+    --app-navbar-height: 56px;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-layout {
+    --app-navbar-height: 52px;
   }
 }
 

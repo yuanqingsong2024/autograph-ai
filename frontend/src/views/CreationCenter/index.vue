@@ -840,7 +840,10 @@ html.dark .creation-center.geo-flow,
   border: 1px solid var(--geo-border);
   border-radius: 14px;
   padding: 16px;
-  min-height: 420px;
+  /* A-G4：原来写死 min-height: 420px —— 采集步空历史时卡片被撑到 420px，
+     内容只占 188px，下方留出 232px 死空白（实测 getBoundingClientRect）。
+     改为由内容决定高度，卡片只保留 0 下限，不再制造空白。 */
+  min-height: 0;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   position: relative;
 }
@@ -955,9 +958,9 @@ html.dark .creation-center.geo-flow,
     grid-template-columns: 1fr;
   }
 
-  /* 移动端主区域全宽 */
+  /* 移动端主区域全宽（A-G4：不再用 60vh 撑高，避免小屏半屏空白） */
   .step-content {
-    min-height: 60vh;
+    min-height: 0;
   }
 
   /* 移动端底部下一步按钮固定 */
