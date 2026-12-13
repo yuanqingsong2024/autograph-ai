@@ -46,12 +46,37 @@
           <template #header>
             <div class="card-header">
               <span>竞争对手</span>
-              <el-button type="primary" @click="openAddDialog">
-                <el-icon><Plus /></el-icon>
-                添加竞品
-              </el-button>
+              <div class="header-actions">
+                <el-button
+                  data-testid="competitor-refresh"
+                  :loading="loading"
+                  @click="refreshList"
+                >
+                  <el-icon><Refresh /></el-icon>
+                  刷新
+                </el-button>
+                <el-button type="primary" @click="openAddDialog">
+                  <el-icon><Plus /></el-icon>
+                  添加竞品
+                </el-button>
+              </div>
             </div>
           </template>
+
+          <!-- B-S4 / N9：列表行数与后端总数不一致时如实提示，不静默 -->
+          <el-alert
+            v-if="listMismatched"
+            data-testid="competitor-list-mismatch"
+            class="list-mismatch"
+            type="warning"
+            show-icon
+            :closable="false"
+            :title="`列表显示 ${competitors.length} 条，但后端总数是 ${listTotal ?? '未知'} 条`"
+          >
+            <div class="list-mismatch-hint">
+              刷新可能未取全数据（列表默认按分页返回）。请点「刷新」重新拉取后再确认新增/覆盖是否生效。
+            </div>
+          </el-alert>
 
           <!-- B-G7：空表用中文说明文案；不再出现英文 No Data -->
           <el-table
@@ -123,7 +148,7 @@
           </el-form>
           <template #footer>
             <el-button @click="showAddDialog = false">取消</el-button>
-            <el-button type="primary" :loading="adding" @click="handleAdd">添加</el-button>
+            <el-button type="primary" :loading="adding" @click="handleAdd()">添加</el-button>
           </template>
         </el-dialog>
       </div>
@@ -135,15 +160,26 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
-import { ElMessage } from 'element-plus'
-import { User, Plus, Link, InfoFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { User, Plus, Link, InfoFilled, Refresh } from '@element-plus/icons-vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { seoCompetitors, seoDashboard } from '@/api/modules/seo'
+import {
+  readCompetitorAddResult,
+  isCompetitorAlreadyExistsError,
+  readCompetitorExistsInfo,
+  checkListConsistency,
+} from './composables/competitorAdd'
 
 const loading = ref(false)
 const adding = ref(false)
 const showAddDialog = ref(false)
 const competitors = ref<any[]>([])
+// B-S4 / N9：后端 /list 的 total 与列表同源，用于「刷新后列表与总数一致」校验
+const listTotal = ref<number | null>(null)
+// consistent / mismatch / unknown（后端未回传 total 时无法校验）
+const listStatus = ref<'consistent' | 'mismatch' | 'unknown'>('unknown')
+const listMismatched = computed(() => listStatus.value === 'mismatch')
 
 /**
  * B-G7：竞品统计卡数据 —— 读 `/seo/dashboard/competitor-overview` 真实接口。
@@ -190,6 +226,14 @@ function openAddDialog() {
   showAddDialog.value = true
 }
 
+/** B-S4 / N9：手动刷新列表（新增/覆盖后核对列表与总数是否一致） */
+async function refreshList() {
+  await loadCompetitors()
+  if (listStatus.value === 'consistent') {
+    ElMessage.success(`列表已刷新，共 ${competitors.value.length} 条`)
+  }
+}
+
 function validateAddForm(): boolean {
   addErrors.name = addForm.name.trim() ? '' : '请填写竞品名称'
   if (!addForm.url.trim()) {
@@ -213,6 +257,10 @@ async function loadCompetitors() {
     const res = await seoCompetitors.list()
     if (res?.success || res?.code === 200) {
       competitors.value = res.data?.competitors || []
+      // B-S4 / N9：列表行数与 total 不一致时如实提示（⛔ 不静默当成刷新成功）
+      const check = checkListConsistency(res.data?.total, competitors.value.length)
+      listTotal.value = check.total
+      listStatus.value = check.status
     } else {
       ElMessage.error(res?.message || '加载竞品列表失败')
     }
@@ -241,18 +289,54 @@ async function loadStats() {
   }
 }
 
-async function handleAdd() {
+// B-S4/N9：overwrite 由「竞品已存在」确认框传入
+async function handleAdd(overwrite = false) {
   if (!validateAddForm()) return
   adding.value = true
   try {
-    await seoCompetitors.add(addForm.name.trim(), addForm.url.trim())
-    ElMessage.success('竞品已添加')
+    const res = await seoCompetitors.add(addForm.name.trim(), addForm.url.trim(), overwrite)
+    // B-S4 / N9：只认后端状态标 —— 仅 created / updated 才报成功，
+    // ⛔ 不再无条件 ElMessage.success('竞品已添加')
+    const { outcome } = readCompetitorAddResult(res)
+    if (outcome === 'created') {
+      ElMessage.success('竞品已添加')
+    } else if (outcome === 'updated') {
+      ElMessage.success('竞品名称已更新')
+    } else {
+      // 成功响应却没有状态标：如实说明，不谎报「已添加」
+      ElMessage.warning('后端未返回添加结果状态，请刷新列表确认是否已保存')
+    }
     showAddDialog.value = false
     addForm.name = ''
     addForm.url = ''
     await loadCompetitors()
     await loadStats()
   } catch (error: any) {
+    // B-S4 / N9：同 URL 已存在 → 后端 409 + error_code=COMPETITOR_ALREADY_EXISTS，
+    // 弹「已存在」并给覆盖/取消选择；覆盖 = 带 overwrite=true 重新提交（只改名称）。
+    if (isCompetitorAlreadyExistsError(error)) {
+      const info = readCompetitorExistsInfo(error)
+      const existingName = info.name || info.domain || '该竞品'
+      try {
+        await ElMessageBox.confirm(
+          `竞品「${existingName}」已在您的列表中。是否用「${addForm.name.trim()}」覆盖它的名称？`,
+          '竞品已存在',
+          {
+            type: 'warning',
+            confirmButtonText: '覆盖名称',
+            cancelButtonText: '取消',
+            distinguishCancelAndClose: true,
+          },
+        )
+      } catch {
+        // 取消 / 关闭：保持弹窗与输入不变，让用户改完再提交
+        ElMessage.info('已取消，未修改竞品名称')
+        return
+      }
+      // 用户确认覆盖 → 再次提交（overwrite=true）
+      await submitOverwrite()
+      return
+    }
     // B-G4：提交失败必须给可读原因，不再静默
     const raw = error?.response?.data ?? error?.data ?? error
     const detail =
@@ -262,6 +346,30 @@ async function handleAdd() {
     ElMessage.error(detail ? `添加竞品失败：${detail}` : '添加竞品失败，请稍后重试')
   } finally {
     adding.value = false
+  }
+}
+
+/** 覆盖名称：带 overwrite=true 重新提交，成功后关弹窗并刷新列表 */
+async function submitOverwrite() {
+  try {
+    const res = await seoCompetitors.add(addForm.name.trim(), addForm.url.trim(), true)
+    const { outcome } = readCompetitorAddResult(res)
+    if (outcome === 'updated') {
+      ElMessage.success('竞品名称已更新')
+    } else if (outcome === 'created') {
+      ElMessage.success('竞品已添加')
+    } else {
+      ElMessage.warning('后端未返回更新结果状态，请刷新列表确认是否已保存')
+    }
+    showAddDialog.value = false
+    addForm.name = ''
+    addForm.url = ''
+    await loadCompetitors()
+  } catch (error: any) {
+    const raw = error?.response?.data ?? error?.data ?? error
+    const detail =
+      typeof raw === 'string' ? raw : raw?.message || raw?.detail || error?.message || ''
+    ElMessage.error(detail ? `覆盖名称失败：${detail}` : '覆盖名称失败，请稍后重试')
   }
 }
 
@@ -336,6 +444,22 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* B-S4 / N9：列表与总数不一致时的可见说明 */
+.list-mismatch {
+  margin-bottom: 12px;
+}
+
+.list-mismatch-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .competitors-card {
