@@ -26,7 +26,10 @@
       <!-- 内容区域 -->
       <div class="app-main">
         <router-view v-slot="{ Component, route }">
-          <transition name="fade-transform" mode="out-in">
+          <!-- A-G1：整页淡入只在「首次加载」播一次。之后 pageTransitionName 置空，
+               路由切换不再有任何整页 opacity 过渡（原来每次切页都 0.3s 淡入 + out-in
+               叠加，加上页眉/卡片入场动画接近 1 秒，首帧整页发白）。 -->
+          <transition :name="pageTransitionName" mode="out-in">
             <keep-alive :include="cachedViews">
               <component :is="Component" :key="route.path" />
             </keep-alive>
@@ -55,11 +58,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
 import { useAgentStore } from "@/stores/agent";
+// A-G1：一次性「首次加载」开关（见 utils/page-intro.ts 的取舍说明）
+import { isFirstPageLoad, markPageIntroPlayed } from "@/utils/page-intro";
 import Sidebar from "./components/Sidebar.vue";
 import Navbar from "./components/Navbar.vue";
 import AgentLauncher from "@/components/Agent/AgentLauncher.vue";
@@ -74,6 +79,40 @@ const router = useRouter();
 const cachedViews = computed(() => {
   // 这里可以根据需要配置需要缓存的页面
   return ["Dashboard", "DataCollection", "AiGeneration", "SeoOptimize", "SeoKeywords", "SeoAnalyze"];
+});
+
+/* ============================================================================
+   A-G1：整页淡入只在「首次加载」播一次
+   ----------------------------------------------------------------------------
+   走查复验：每次进入/切换页面，整页文字都淡入发白约 1 秒。
+   实现：首次加载仍用 `fade-transform`（保留品牌入场感），入场动画播完
+   （0.3s 过渡 + 页眉/卡片动画最长 0.65s）后在 <html> 打 `page-intro-played`，
+   CSS 以 `html:not(.page-intro-played)` 为前缀承载所有整页入场动画
+   ⇒ 之后所有路由切换不再有任何整页淡入，且刷新页面会重新算「首次加载」。
+   ⛔ 不是全局关动画：动画样式仍在，只是不再对「非首次加载」生效。
+   ============================================================================ */
+const INTRO_TOTAL_MS = 650;
+const pageTransitionName = ref(isFirstPageLoad() ? "fade-transform" : "");
+let introTimer;
+
+function finishPageIntro() {
+  document.documentElement.classList.add("page-intro-played");
+  markPageIntroPlayed();
+  // 首次过渡已结束，把过渡名置空 ⇒ 后续路由切换无整页淡入
+  pageTransitionName.value = "";
+}
+
+onMounted(() => {
+  if (pageTransitionName.value) {
+    introTimer = setTimeout(finishPageIntro, INTRO_TOTAL_MS);
+  } else {
+    // 非首次加载（同一次页面生命周期内的第二次 Layout 挂载）：立刻标记，跳过入场
+    finishPageIntro();
+  }
+});
+
+onUnmounted(() => {
+  if (introTimer) clearTimeout(introTimer);
 });
 
 // 处理窗口大小变化
@@ -388,18 +427,21 @@ onUnmounted(() => {
   to { transform: rotate(360deg); }
 }
 
-// 页面切换动画
-.fade-transform-enter-active,
-.fade-transform-leave-active {
+/* 页面切换动画 —— A-G1：整页淡入只在首次加载时生效。
+   过渡名由 Layout 在首次入场后置空（pageTransitionName），这里再用
+   `html:not(.page-intro-played)` 兜一层：即便过渡名被误设回来，
+   首次加载结束后也不会再出现整页 opacity 过渡。 */
+html:not(.page-intro-played) .fade-transform-enter-active,
+html:not(.page-intro-played) .fade-transform-leave-active {
   transition: all 0.3s;
 }
 
-.fade-transform-enter-from {
+html:not(.page-intro-played) .fade-transform-enter-from {
   opacity: 0;
   transform: translateX(30px);
 }
 
-.fade-transform-leave-to {
+html:not(.page-intro-played) .fade-transform-leave-to {
   opacity: 0;
   transform: translateX(-30px);
 }

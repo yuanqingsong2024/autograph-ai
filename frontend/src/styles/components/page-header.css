@@ -238,9 +238,19 @@
   flex-wrap: wrap;
   gap: 12px;
   transition: opacity 0.25s ease, transform 0.25s ease;
-  animation: headerFadeIn 0.4s ease-out;
+  /* A-G1：整页淡入只在首次加载时播放。
+     原来每次进入任何页面，页眉标题都会 0.4s 淡入 + 0.5s 位移淡入（延迟 0.1s），
+     与路由过渡叠加后首帧整页文字发白约 1 秒。现在 animation 只挂在
+     `html:not(.page-intro-played)` 前缀下（见紧随其后的规则）⇒ 首次加载后
+     不再有任何入场动画；刷新页面会重新算首次加载（Layout 负责在入场结束后打标记）。
+     ⛔ 这里不要再写无前缀的 animation，否则条件规则会被无条件声明盖掉。 */
   overflow: hidden;
   will-change: opacity, transform;
+}
+
+html:not(.page-intro-played) .header-content,
+html:not(.page-intro-played) .header-content-compact {
+  animation: headerFadeIn 0.4s ease-out;
 }
 
 .header-content-compact {
@@ -286,6 +296,13 @@
   text-shadow: var(--header-text-shadow, none);
   transition: color 300ms ease, text-shadow 300ms ease;
   will-change: transform, opacity;
+  /* A-G1：标题入场动画只挂首次加载（否则每次进页面标题都从 opacity:0 淡入，
+     `both` 填充模式让它在 0.1s 延迟内一直是透明的 ⇒ 首帧"发白"）。 */
+}
+
+html:not(.page-intro-played) .header-title,
+html:not(.page-intro-played) .header-title-compact,
+html:not(.page-intro-played) .settings-header-title {
   animation: titleSlideIn 0.5s ease-out 0.1s both;
 }
 
@@ -331,6 +348,13 @@
   transition: color 300ms ease;
   will-change: transform, opacity;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
+  /* A-G1：图标弹入只挂首次加载（同标题动画的"发白"问题） */
+}
+
+html:not(.page-intro-played) .title-icon-compact,
+html:not(.page-intro-played) .title-icon,
+html:not(.page-intro-played) .settings-title-icon,
+html:not(.page-intro-played) .header-icon {
   animation: iconBounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.1s both;
 }
 
@@ -353,6 +377,16 @@
   text-shadow: var(--header-text-shadow, none);
   transition: color 300ms ease, text-shadow 300ms ease;
   will-change: transform, opacity;
+  /* A-G1：副标题入场动画同样只挂首次加载。
+     改前这里是**无条件** `animation: subtitleFadeIn ... 0.15s both` —— `both`
+     填充模式让副标题在 0.15s 延迟内一直 opacity:0，于是每次进页面副标题都先
+     空白再淡入，与标题/图标叠加后正是「整页文字淡入发白约 1 秒」的一部分。
+     ⛔ 这里不要再写无条件 animation，否则紧随其后的条件规则会被盖掉。 */
+}
+
+html:not(.page-intro-played) .header-subtitle,
+html:not(.page-intro-played) .header-subtitle-compact,
+html:not(.page-intro-played) .settings-header-subtitle {
   animation: subtitleFadeIn 0.5s ease-out 0.15s both;
 }
 
@@ -389,7 +423,8 @@
   flex-shrink: 0;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.1));
   will-change: transform, opacity;
-  animation: iconBounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) 0.1s both;
+  /* A-G1：animation 已上移到 `html:not(.page-intro-played)` 条件规则里，
+     这里不要再写无条件 animation（否则首次加载后的每次进页面都会弹入）。 */
 }
 
 .header-info {
@@ -412,9 +447,17 @@
   gap: 8px;
   flex-wrap: wrap;
   will-change: transform, opacity;
-  animation: statsSlideIn 0.5s ease-out 0.2s both;
   margin-right: 16px;
   /* 向右移动统计区域 */
+}
+
+/* A-G1：统计区入场动画同样只挂首次加载。
+   改前是无条件 `animation: statsSlideIn ... 0.2s both`，每次进页面统计卡都
+   先 opacity:0 空白 0.2s 再滑入，也是「整页发白」的叠加来源之一。 */
+html:not(.page-intro-played) .header-stats,
+html:not(.page-intro-played) .header-stats-compact,
+html:not(.page-intro-played) .settings-header-stats {
+  animation: statsSlideIn 0.5s ease-out 0.2s both;
 }
 
 .header-stats-compact {

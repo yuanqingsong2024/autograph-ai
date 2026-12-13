@@ -79,7 +79,7 @@
       align-items: center;
       justify-content: center;
       z-index: 9999;
-      transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity 0.25s ease-out;
     }
 
     @keyframes gradient-animation {
@@ -99,11 +99,20 @@
       }
     }
 
+    /* A-G1：首屏 #loading 淡出从 0.8s + blur(10px) + scale(1.05) 收紧到 0.25s，
+       且去掉 blur —— 原来的模糊+放大会让页面内容在近 1 秒里处于"发白/糊"状态，
+       正是走查里「每次加载整页文字淡入发白约 1 秒」的来源之一。
+
+       ⚠️ 关键根因：`#loading` 上有 15s 无限循环的 `gradient-animation`，它在动
+       `opacity`（0.8 ↔ 1）。CSS 动画的优先级高于普通声明与 transition，
+       所以只写 `.fade-out { opacity: 0 }` 根本压不住 ⇒ 遮罩不会淡出，
+       只会被 setTimeout 里的 `display: none` 直接切掉（视觉上是"糊住半秒再闪一下"）。
+       这里必须先 `animation: none` 把循环动画停掉，淡出才真正生效。 */
     #loading.fade-out {
+      animation: none;
       opacity: 0;
       pointer-events: none;
-      filter: blur(10px);
-      transform: scale(1.05);
+      transition: opacity 0.25s ease-out;
     }
 
     .loading-logo-img {
@@ -325,9 +334,10 @@
       const loading = document.getElementById('loading');
       if (loading) {
         loading.classList.add('fade-out');
+        // A-G1：与 0.25s 淡出对齐，遮罩尽快让出内容（原 500ms 会让首屏多糊半秒）
         setTimeout(() => {
           loading.style.display = 'none';
-        }, 500);
+        }, 300);
       }
     }
 

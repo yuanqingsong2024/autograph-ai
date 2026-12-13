@@ -27,6 +27,9 @@
             <el-icon><Refresh /></el-icon>
             刷新
           </el-button>
+          <!-- A-G3：刷新按钮在加载中会置灰（el-button 的 loading 会同时 disabled），
+               必须在**旁边**给可见原因，⛔ 不只靠 tooltip / 只靠转圈图标。 -->
+          <span v-if="loading" class="refresh-reason" role="status">正在加载成本数据…</span>
         </div>
       </div>
     </template>
@@ -781,23 +784,46 @@ onMounted(() => {
 /* 玻璃拟态输入框和按钮 */
 .glass-input {
   :deep(.el-input__wrapper) {
-    background: rgba(255, 255, 255, 0.5) !important;
+    /* A-G3：原 rgba(255,255,255,0.5) 半透明白 + 共享规则给的 #fff 文字
+       ⇒ 白字叠近白底。这里改实心白底，并把内部文字/图标显式压成深色。 */
+    background: #ffffff !important;
     backdrop-filter: blur(8px);
     box-shadow: none !important;
-    border: 1px solid rgba(0, 0, 0, 0.1) !important;
+    border: 1px solid #ffffff !important;
 
     .dark & {
       background: rgba(0, 0, 0, 0.3) !important;
       border-color: rgba(255, 255, 255, 0.1) !important;
     }
   }
+
+  :deep(.el-input__inner) {
+    color: #1f2937 !important;
+
+    .dark & {
+      color: #e2e8f0 !important;
+    }
+  }
+
+  :deep(.el-select__caret),
+  :deep(.el-input__suffix .el-icon) {
+    color: #6b7280 !important;
+
+    .dark & {
+      color: #94a3b8 !important;
+    }
+  }
 }
 
 .glass-button {
-  background: rgba(255, 255, 255, 0.5) !important;
+  /* A-G3：原为半透明白 `rgba(255,255,255,0.5)`，压在深色渐变头部上会被染成灰调，
+     看起来像"禁用态"（QA 复验：「成本监控 刷新 置灰且无原因」）。
+     改为实心白底 + 深色字，与 `.unified-card-header .header-actions .el-button`
+     共享口径一致：正常态是可点的实心按钮，只有加载中才变灰并给可见原因。 */
+  background: #ffffff !important;
   backdrop-filter: blur(8px) !important;
-  border: 1px solid rgba(0, 0, 0, 0.1) !important;
-  color: #374151 !important;
+  border: 1px solid #ffffff !important;
+  color: #1f2937 !important;
 
   .dark & {
     background: rgba(0, 0, 0, 0.3) !important;
@@ -806,14 +832,23 @@ onMounted(() => {
   }
 
   &:hover {
-    background: rgba(255, 255, 255, 0.8) !important;
-    border-color: #3b82f6 !important;
+    background: #f8f9ff !important;
+    border-color: #f8f9ff !important;
     color: #3b82f6 !important;
     .dark & {
       background: rgba(59, 130, 246, 0.2) !important;
       color: #60a5fa !important;
     }
   }
+}
+
+/* A-G3：刷新置灰时的可见原因（放在按钮旁边） */
+.refresh-reason {
+  font-size: 12px;
+  line-height: 1.2;
+  color: #ffffff;
+  opacity: 0.92;
+  white-space: nowrap;
 }
 
 @media (max-width: 768px) {

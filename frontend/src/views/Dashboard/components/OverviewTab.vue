@@ -128,10 +128,15 @@ const handlePeriodChange = (period) => {
 }
 
 /* 交错入场动画
-   A-G1：原 0.6s + 0.1s×index 延迟会让整页文字在 ~1s 内"发白淡入"，
-   拉长首屏可读时间。这里压缩到 0.25s + 0.04s×index，最大延迟约 0.16s，
-   既保留层级感又让淡入可忽略。 */
+   A-G1：原 0.6s + 0.1s×index 延迟会让整页文字在 ~1s 内"发白淡入"。
+   现在入场动画只在**首次加载**时播（Layout 入场结束后在 <html> 打
+   `page-intro-played`）；非首次加载时元素直接是完全可见的静态态。
+   ⛔ 关键：无入场时的 `opacity` 必须是 1，否则动画被关掉后卡片会永久透明。 */
 .stagger-enter {
+  opacity: 1;
+}
+
+html:not(.page-intro-played) .stagger-enter {
   opacity: 0;
   transform: translateY(12px);
   animation: slideInFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;

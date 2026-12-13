@@ -158,8 +158,14 @@ onMounted(() => {
   cursor: help;
 }
 
+/* A-G1：原实现给 `.unified-card-header.gradient-info` 再叠一层
+   `rgba(64,158,255,.08) → rgba(103,194,58,.08)` 的浅蓝/浅绿渐变覆盖，
+   而共享样式里 `.unified-card-header .header-title` 是 `color:#fff !important`，
+   ⇒ 白字压在近白底上，实测对比度约 1.1:1，等于读不出来（走查 A-G1 复现点）。
+   这里删掉这层浅色覆盖，只保留圆角与内边距，底色统一回到
+   `card-header-unified.css` 里对比度 ≥4.5:1 的深色令牌 `--card-header-gradient`。
+   ⛔ 不要在这里再写 background，否则会把共享令牌重新盖掉。 */
 .gradient-info {
-  background: linear-gradient(135deg, rgba(64, 158, 255, 0.08), rgba(103, 194, 58, 0.08));
   border-radius: 8px;
   padding: 8px 12px;
 }
