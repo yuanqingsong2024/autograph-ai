@@ -10,7 +10,12 @@
         </div>
       </div>
       <div class="config-header-actions">
-        <el-button type="success" :loading="loading" @click="loadAll">
+        <el-button
+          type="success"
+          :loading="loading"
+          data-testid="gsc-refresh-button"
+          @click="refreshAll"
+        >
           <el-icon><Refresh /></el-icon>
           刷新
         </el-button>
@@ -18,6 +23,17 @@
     </div>
 
     <div v-loading="loading" class="config-sections">
+      <!-- D-G7：刷新结果的可读反馈（Toast 之外再留一份页面内可见文字，避免错过提示） -->
+      <p
+        v-if="lastRefreshSummary"
+        class="refresh-summary"
+        data-testid="gsc-refresh-summary"
+        role="status"
+        aria-live="polite"
+      >
+        {{ lastRefreshSummary }}
+      </p>
+
       <!-- 连接状态 -->
       <el-card class="config-card" shadow="hover">
         <template #header>
@@ -118,9 +134,21 @@
             平台已完成 Google 授权配置，你只需用自己的 Google 账号授权一次：
           </p>
           <ol class="guide-steps">
-            <li>点击上方「连接 Google Search Console」按钮</li>
+            <!-- D-G7：不再用「上方/下方」描述按钮位置（实际布局会随响应式与卡片顺序变化），
+                 改为可直接定位到按钮的动作链接，位置描述与实际永远一致。 -->
+            <li>
+              <el-button
+                type="primary"
+                link
+                data-testid="gsc-jump-to-connect"
+                @click="focusConnectButton"
+              >
+                定位到「连接 Google Search Console」按钮
+              </el-button>
+              <span class="step-hint">（即本页「连接状态」卡片中的主按钮）</span>
+            </li>
             <li>在 Google 授权页选择你的账号，并同意授予 Search Console 数据读取权限</li>
-            <li>授权完成后浏览器会自动返回本页面，已授权的网站随即出现在下方列表</li>
+            <li>授权完成后浏览器会自动返回本页面，已授权的网站随即出现在网站列表</li>
           </ol>
         </div>
 
@@ -240,6 +268,53 @@ function loadAll() {
   return Promise.all([loadStatus(), loadConfig()]);
 }
 
+/** 刷新后的结果摘要（D-G7：未连接时也必须给出可读反馈，不能「点了没反应」） */
+const lastRefreshSummary = ref("");
+
+/**
+ * D-G7：刷新按钮的显式反馈。
+ *
+ * 根因：此前刷新按钮直接绑 loadAll，未连接状态下两个请求都很快返回且页面内容不变
+ * （未连接 → 空态不变），用户看不到加载、也看不到任何结果 ⇒ 像是「点了没反应」。
+ *
+ * 现在：loading 由按钮自身 loading 态承接；结束后按真实状态给出差异化结果文案
+ * （仍未连接 / 配置未就绪 / 已连接且站点数），并写到页面可见的 refresh-summary 上。
+ */
+async function refreshAll() {
+  if (loading.value) return; // 防抖：刷新进行中不重复发起
+  lastRefreshSummary.value = "";
+
+  await Promise.all([loadStatus(), loadConfig()]);
+
+  let summary;
+  if (connected.value) {
+    const siteCount = (status.value?.sites || []).length;
+    summary = `已刷新：已连接 ${status.value?.email || "Google 账号"}，授权网站 ${siteCount} 个`;
+    ElMessage.success(summary);
+  } else if (configMissing.value) {
+    summary = "已刷新：仍未连接，平台侧的 Google 授权配置尚未就绪";
+    ElMessage.warning(summary);
+  } else if (configFailed.value) {
+    summary = "已刷新：仍未连接，暂时读不到平台配置状态，可尝试连接或联系管理员";
+    ElMessage.warning(summary);
+  } else {
+    summary = "已刷新：仍未连接 Google Search Console，可点击「连接状态」卡片中的按钮开始授权";
+    ElMessage.info(summary);
+  }
+
+  lastRefreshSummary.value = summary;
+}
+
+/** 指引步骤 1 的动作：把焦点直接落到真实的连接按钮上（不靠「上方/下方」描述位置） */
+function focusConnectButton() {
+  const btn = document.querySelector(
+    '[data-testid="gsc-connect-button"]',
+  );
+  if (!btn) return;
+  btn.scrollIntoView({ behavior: "smooth", block: "center" });
+  btn.focus?.();
+}
+
 async function handleConnect() {
   // 防御：按钮已禁用时不应发起请求（避免用户点到必然失败的链路）
   if (connectDisabled.value) return;
@@ -325,5 +400,22 @@ onMounted(loadAll)
   font-size: 13px;
   line-height: 1.9;
   color: var(--el-text-color-regular);
+}
+
+.step-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+/* D-G7：刷新结果反馈条，未连接时也能看到「刚才那次刷新查到了什么」 */
+.refresh-summary {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+  background: var(--el-color-info-light-9);
+  border-left: 3px solid var(--el-color-info);
+  border-radius: var(--el-border-radius-base);
 }
 </style>

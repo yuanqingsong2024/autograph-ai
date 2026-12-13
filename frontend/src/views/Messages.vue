@@ -132,8 +132,10 @@
             class="message-item"
             :class="{
               unread: !message.isRead,
-              error: message.type === 'error',
-              success: message.type === 'success',
+              'type-system': message.type === 'system',
+              'type-task': message.type === 'task',
+              'type-error': message.type === 'error',
+              'type-success': message.type === 'success',
             }"
             @click="markAsRead(message)"
           >
@@ -382,29 +384,54 @@ const {
       align-items: flex-start;
       gap: 16px;
       padding: 20px;
+      /* N19：卡片一律「浅底 + 彩色边框/图标」，禁止饱和全底色填充。
+         border-left 常驻 4px（默认透明）以保持各类型卡片内容对齐。 */
+      border-left: 4px solid transparent;
       border-bottom: 1px solid var(--el-border-color-light);
+      background-color: var(--surface-card, var(--el-bg-color));
+      border-radius: var(--radius-sm, 8px);
+      margin-bottom: 12px;
       cursor: pointer;
-      transition: all 0.3s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
 
       &:hover {
         background-color: var(--el-fill-color-light);
       }
 
-      &.unread {
-        background-color: var(--el-color-primary-light-9);
-        border-left: 4px solid var(--action-primary);
-      }
-
-      &.error {
-        border-left: 4px solid var(--color-danger);
-      }
-
-      &.success {
-        border-left: 4px solid var(--color-success);
-      }
-
       &:last-child {
         border-bottom: none;
+        margin-bottom: 0;
+      }
+
+      /* 未读：浅主色底 + 主色左边框（不是饱和实色块） */
+      &.unread {
+        background-color: var(--el-color-primary-light-9);
+        border-left-color: var(--action-primary);
+
+        .message-title {
+          font-weight: 700;
+        }
+      }
+
+      /* 各类型：浅色底 + 同色系左边框，颜色全部走设计令牌 */
+      &.type-system {
+        background-color: var(--el-color-info-light-9);
+        border-left-color: var(--el-color-info);
+      }
+
+      &.type-task {
+        background-color: var(--el-color-warning-light-9);
+        border-left-color: var(--el-color-warning);
+      }
+
+      &.type-error {
+        background-color: var(--el-color-danger-light-9);
+        border-left-color: var(--color-danger, var(--el-color-danger));
+      }
+
+      &.type-success {
+        background-color: var(--el-color-success-light-9);
+        border-left-color: var(--color-success, var(--el-color-success));
       }
     }
 
@@ -418,24 +445,25 @@ const {
       font-size: 18px;
       flex-shrink: 0;
 
+      /* N19：图标颜色与卡片类型边框同源，浅底彩图标（不叠加饱和底色） */
       &.icon-system {
-        background: #e1f3d8;
-        color: var(--color-success);
+        background: var(--el-color-info-light-9);
+        color: var(--el-color-info);
       }
 
       &.icon-task {
-        background: #fdf6ec;
-        color: #f59e0b;
+        background: var(--el-color-warning-light-9);
+        color: var(--el-color-warning);
       }
 
       &.icon-error {
-        background: #fef0f0;
-        color: var(--color-danger);
+        background: var(--el-color-danger-light-9);
+        color: var(--color-danger, var(--el-color-danger));
       }
 
       &.icon-success {
-        background: var(--el-color-primary-light-9);
-        color: var(--action-primary);
+        background: var(--el-color-success-light-9);
+        color: var(--color-success, var(--el-color-success));
       }
     }
 

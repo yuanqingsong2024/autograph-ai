@@ -243,7 +243,10 @@
           role="button"
           tabindex="0"
           :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
+          :title="fullscreenSupported ? undefined : '当前浏览器不支持全屏'"
           @click="toggleFullscreen"
+          @keydown.enter.prevent="toggleFullscreen"
+          @keydown.space.prevent="toggleFullscreen"
         >
           <el-icon>
             <FullScreen v-if="!isFullscreen" />
@@ -347,6 +350,8 @@ import {
 import { tooltipConfig } from "@/config/tooltips";
 // 注意：本文件是 <script setup>（JS，非 TS），不得写 `type X` 导入或类型注解
 import { resolveCounterTarget, counterAriaLabel } from "@/utils/navbar-counters";
+// D-S1：全屏状态与切换统一由 composable 管理（含 webkit 前缀与真实状态同步）
+import { useFullscreen } from "@/composables/useFullscreen";
 
 const route = useRoute();
 const router = useRouter();
@@ -395,7 +400,12 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener("resize", measureUsernameTruncation);
 });
-const isFullscreen = ref(false);
+// D-S1：全屏状态与切换统一由 composable 管理（含 webkit 前缀与真实状态同步）
+const {
+  isFullscreen,
+  supported: fullscreenSupported,
+  toggle: fullscreenToggle,
+} = useFullscreen();
 
 // 用户统计数据
 const userStats = ref({
@@ -597,30 +607,26 @@ const toggleTheme = () => {
   appStore.setTheme(newTheme);
 };
 
-// 切换全屏：全屏 API 在未授权/被拒绝/iframe 受限时会 reject，
-// 必须就地捕获，禁止让 unhandled rejection 冒泡到全局错误边界吞掉整页（D-S1）。
+// 切换全屏（D-S1）：
+// - 状态一律以真实 fullscreenElement 为准（不做乐观赋值），含 Safari 的 webkit 前缀
+// - 区分「浏览器不支持」与「浏览器拒绝」，给出各自可操作的提示
+// - 任何 rejection 就地捕获，禁止冒泡到全局错误边界吞掉整页
 const toggleFullscreen = async () => {
-  try {
-    if (!document.fullscreenElement) {
-      await document.documentElement.requestFullscreen();
-      isFullscreen.value = true;
-    } else {
-      await document.exitFullscreen();
-      isFullscreen.value = false;
-    }
-  } catch (err) {
-    // 权限降级：不抛出，仅提示用户为何未能全屏
-    isFullscreen.value = false;
+  const result = await fullscreenToggle();
+
+  if (result.ok) {
+    // 真实状态已由 fullscreenchange 同步，无需手动置位
+    return;
+  }
+
+  if (result.reason === "unsupported") {
+    ElMessage.warning("当前浏览器不支持全屏，已保持窗口模式");
+  } else {
     ElMessage.warning(
       "未能进入全屏：浏览器拒绝了全屏请求（请检查权限或在页面内重试）",
     );
-    log.warn("全屏切换失败（已降级，不影响页面）:", err);
   }
-};
-
-// 监听全屏状态变化
-const handleFullscreenChange = () => {
-  isFullscreen.value = !!document.fullscreenElement;
+  log.warn("全屏切换失败（已降级，不影响页面）:", result);
 };
 
 // 查看全部通知
@@ -803,8 +809,7 @@ onMounted(() => {
   // 获取用户统计数据（仅在挂载时获取一次，不开启轮询刷新）
   fetchUserStats();
 
-  // 监听全屏变化事件
-  document.addEventListener("fullscreenchange", handleFullscreenChange);
+  // 监听全屏变化事件（由 useFullscreen 内部注册，此处不再重复注册）
 
   // 添加通知服务监听器
   const notificationListener = (action, notification) => {
@@ -829,7 +834,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  // 全屏事件监听由 useFullscreen 负责注销
 });
 </script>
 

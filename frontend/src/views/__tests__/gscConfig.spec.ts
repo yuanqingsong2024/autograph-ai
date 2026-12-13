@@ -165,9 +165,11 @@ describe("B · 配置就绪 + 用户未授权", () => {
 
     const guide = wrapper.find('[data-testid="gsc-config-ready-guide"]');
     expect(guide.exists()).toBe(true);
-    expect(guide.text()).toContain(
-      "点击上方「连接 Google Search Console」按钮",
-    );
+    // D-G7：不再用「上方/下方」描述按钮位置（布局会随响应式变化 ⇒ 描述必然失真），
+    // 改为可直接定位到真实按钮的动作链接。
+    expect(guide.text()).not.toContain("点击上方");
+    expect(guide.text()).not.toContain("点击下方");
+    expect(guide.text()).toContain("连接 Google Search Console");
     expect(guide.text()).toContain("自动返回本页面");
 
     expect(text).not.toContain(OLD_MISLEADING_TEXT);

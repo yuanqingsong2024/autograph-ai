@@ -18,6 +18,23 @@ interface Message {
   createdAt: string;
 }
 
+/**
+ * N21：同类 Toast 合并。
+ *
+ * 快速连续删除时，每次 deleteMessage 都无条件弹一条「消息已删除」，
+ * Element Plus 会为每条各创建一个实例 ⇒ 屏幕上堆叠多条。
+ * `grouping: true` 会让 EP 复用**同 placement + 同 message** 的实例
+ * （见 element-plus message/src/method.mjs：grouping 命中即 repeatNum += 1），
+ * 因此连续删除只会留一条「消息已删除 ×N」。
+ */
+const notifyMessageDeleted = () => {
+  ElMessage({
+    message: "消息已删除",
+    type: "success",
+    grouping: true,
+  });
+};
+
 export function useMessages() {
   // ==================== 响应式数据 ====================
   const loading = ref(false);
@@ -202,9 +219,8 @@ export function useMessages() {
       if (index > -1) {
         messages.value.splice(index, 1);
         saveMessages();
-        // D-M3：去重——此前删除成功后既触发本条「消息已删除」，又因列表刷新/二次调用叠加一次。
-        // 这里只提示一次。
-        ElMessage.success("消息已删除");
+        // N21：同类提示合并为一条（grouping），不再逐次堆叠「消息已删除」
+        notifyMessageDeleted();
       } else {
         ElMessage.warning("未找到要删除的消息");
       }
