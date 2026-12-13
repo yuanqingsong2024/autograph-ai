@@ -39,28 +39,30 @@
           </el-option>
         </el-select>
         <div class="platform-checkboxes">
+          <!-- A-M2：平台图标改用 Element Plus 矢量图标，⛔ 不再用 emoji（💬🔥📕📰）。
+               映射与 components/PlatformButtonGroup.vue 保持同一套，全站平台图标样式统一。 -->
           <el-checkbox-group v-model="form.platforms" :disabled="isPublishing">
             <el-checkbox label="wechat">
               <span class="platform-label">
-                <span class="platform-icon">💬</span>
+                <el-icon class="platform-icon"><ChatLineSquare /></el-icon>
                 微信
               </span>
             </el-checkbox>
             <el-checkbox label="weibo">
               <span class="platform-label">
-                <span class="platform-icon">🔥</span>
+                <el-icon class="platform-icon"><ChatDotRound /></el-icon>
                 微博
               </span>
             </el-checkbox>
             <el-checkbox label="xiaohongshu">
               <span class="platform-label">
-                <span class="platform-icon">📕</span>
+                <el-icon class="platform-icon"><Notebook /></el-icon>
                 小红书
               </span>
             </el-checkbox>
             <el-checkbox label="toutiao">
               <span class="platform-label">
-                <span class="platform-icon">📰</span>
+                <el-icon class="platform-icon"><Document /></el-icon>
                 头条
               </span>
             </el-checkbox>
@@ -126,9 +128,9 @@
             class="progress-item"
           >
             <div class="platform-info">
-              <span class="platform-icon-wrapper">{{
-                getPlatformIcon(status.platform)
-              }}</span>
+              <el-icon class="platform-icon-wrapper">
+                <component :is="getPlatformIcon(status.platform)" />
+              </el-icon>
               <span class="platform-name">{{
                 getPlatformName(status.platform)
               }}</span>
@@ -235,6 +237,16 @@ import {
   QuestionFilled,
   FullScreen,
 } from "@element-plus/icons-vue";
+// A-M2：平台图标收敛到 config/platformIcons.ts 单一来源（与 PlatformButtonGroup 共用）
+// ⚠️ 模板里仍直接写 <ChatLineSquare /> 等标签 ⇒ 需保留具名导入；
+// 但「哪个平台用哪个图标」只由 platformIcons.ts 决定，页面不再各自维护映射表。
+import {
+  ChatLineSquare,
+  ChatDotRound,
+  Notebook,
+} from "@element-plus/icons-vue";
+// 注：`Document` 已在上面基础图标清单里导入，模板的「发布」按钮与头条平台图标共用它。
+import { platformIconOf } from "@/config/platformIcons";
 import { ElMessage } from "element-plus";
 import api from "@/api";
 import { useRipple } from "@/composables/useRipple";
@@ -344,20 +356,11 @@ const getPlatformName = (platform) => {
 };
 
 /**
- * 获取平台图标
+ * 获取平台图标（A-M2：返回 Element Plus 矢量图标组件，⛔ 不再返回 emoji 字符串）
+ * 映射表在 config/platformIcons.ts（全站唯一来源），与 components/PlatformButtonGroup.vue
+ * 共用 ⇒ 同一平台在任何页面都是同一个图标，尺寸/线宽随 el-icon 统一。
  */
-const getPlatformIcon = (platform) => {
-  const icons = {
-    weibo: "🔥",
-    zhihu: "💡",
-    douyin: "🎵",
-    wechat: "💬",
-    xiaohongshu: "📕",
-    bilibili: "📺",
-    toutiao: "📰",
-  };
-  return icons[platform] || "📱";
-};
+const getPlatformIcon = (platform) => platformIconOf(platform);
 
 /**
  * 获取内容类型标签

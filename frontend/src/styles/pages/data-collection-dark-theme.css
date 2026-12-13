@@ -955,14 +955,12 @@ html.dark .data-collection .el-pagination .el-pager li.is-active,
 }
 
 /* ==================== 空状态深色主题 ==================== */
-
-body.dark .data-collection .el-empty,
-html.dark .data-collection .el-empty,
-[data-theme="dark"] .data-collection .el-empty {
-  --el-empty-fill-color-0: var(--dc-border-dark, #334155) !important;
-  --el-empty-fill-color-1: #475569 !important;
-  --el-empty-fill-color-2: #64748b !important;
-}
+/* 插画填充色（--el-empty-fill-color-0..9）不在此页单独声明：
+ * 全局 themes/element-plus-overrides.css 的 `:root .el-empty` 已把 10 档统一映射到
+ * theme-contract.css 的 --empty-illustration-*（随亮/暗模式翻转）。
+ * 本文件原来只给 0/1/2 三档加了 `!important` 的 slate 值，其余 3~9 档回落到全局令牌，
+ * 结果档位**非单调**（实测暗色下 0=1.54:1 → 2=3.34:1 → 3=1.74:1 又变暗），插画中段出现断层。
+ * ⇒ 删掉本页覆盖，让本页与全站同一套令牌（⛔ 不要再按页硬编码插画颜色）。 */
 
 body.dark .data-collection .el-empty__description,
 html.dark .data-collection .el-empty__description,

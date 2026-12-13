@@ -20,46 +20,9 @@
 </template>
 
 <script setup>
-import {
-  ChatDotRound,
-  Reading,
-  Search,
-  Cellphone,
-  Compass,
-  Promotion,
-  Monitor,
-  TrendCharts,
-  DataLine,
-  ChatLineSquare,
-  Document,
-  Notebook,
-  VideoCamera,
-  Film,
-  VideoPlay,
-  Platform,
-} from "@element-plus/icons-vue";
-
-// A-M2：每个平台映射到一个 Element Plus 图标组件，替代原 emoji。
-// 取值仍优先 platform.icon（若上游显式给出），否则按 value 兜底，最后回落到 Platform。
-// ⚠️ 原兜底用的是 Globe —— @element-plus/icons-vue 并无该导出，import 得到 undefined，
-// 未知平台会渲染成空白图标。改用真实存在且已登记的 Platform。
-const PLATFORM_ICON = {
-  weibo: ChatDotRound,
-  zhihu: Reading,
-  baidu: Search,
-  "36kr": Cellphone,
-  huxiu: Compass,
-  sspai: Promotion,
-  ithome: Monitor,
-  wallstreetcn: TrendCharts,
-  cls: DataLine,
-  wechat: ChatLineSquare,
-  toutiao: Document,
-  xiaohongshu: Notebook,
-  douyin: VideoCamera,
-  bilibili: Film,
-  kuaishou: VideoPlay,
-};
+// A-M2：平台图标映射收敛到 config/platformIcons.ts 单一来源，
+// 与发布步骤（CreationCenter/PublishingTab.vue）共用同一套矢量图标，样式天然统一。
+import { platformIconOf } from "@/config/platformIcons";
 
 const props = defineProps({
   platforms: { type: Array, required: true },
@@ -70,7 +33,7 @@ const props = defineProps({
 const emit = defineEmits(["update:modelValue"]);
 
 function iconOf(platform) {
-  return PLATFORM_ICON[platform.value] || Platform;
+  return platformIconOf(platform?.value);
 }
 
 function isSelected(value) {

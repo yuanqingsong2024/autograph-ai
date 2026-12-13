@@ -43,20 +43,40 @@ describe("FE-2 R2 · A-G8/A-M2 空态中文 locale", () => {
 
 describe("FE-2 R2 · Element Plus 图标登记回归", () => {
   const REGISTRY = "plugins/element-plus-icons.ts";
+  // A-M2：平台图标映射收敛到 src/config/platformIcons.ts（全站唯一来源），
+  // 组件本身不再直接 import 图标，而是委派给 platformIconOf。
+  // ⇒ 守卫必须沿委派链去找「实际被用到的图标名」，否则会把「已登记」误判成「漏登记」。
+  const PLATFORM_ICON_MODULE = "config/platformIcons.ts";
+
+  /** 收集某文件里实际用到的图标名：直接 import 的 + 委派给 platformIcons.ts 的 */
+  function iconNamesOf(file: string): string[] {
+    const src = read(file);
+    const direct = src.match(
+      /import\s*\{([^}]*)\}\s*from\s*['"]@element-plus\/icons-vue['"]/,
+    );
+    if (direct) {
+      return (direct[1] || "")
+        .split(",")
+        .map((s) => s.trim().split(/\s+as\s+/)[0].trim())
+        .filter(Boolean);
+    }
+    // 委派链：组件 import 了 @/config/platformIcons ⇒ 图标名在映射模块里
+    if (/from\s*['"]@\/config\/platformIcons['"]/.test(src)) {
+      const shared = read(PLATFORM_ICON_MODULE);
+      const names = [...shared.matchAll(/\b([A-Z][A-Za-z0-9]*)\s*,?\s*$/gm)].map(
+        (m) => m[1],
+      );
+      // 同一图标在 import 清单与映射表里各出现一次 ⇒ 去重，避免报错信息里重复
+      return [...new Set(names)];
+    }
+    return [];
+  }
 
   it("PlatformButtonGroup.vue 用到的图标必须全部登记（漏登记 ⇒ 运行时空图标）", () => {
     const registry = read(REGISTRY);
-    const group = read("components/PlatformButtonGroup.vue");
+    const names = iconNamesOf("components/PlatformButtonGroup.vue");
 
-    // 抽出 PlatformButtonGroup 里显式 import 的图标名
-    const m = group.match(
-      /import\s*\{([^}]*)\}\s*from\s*['"]@element-plus\/icons-vue['"]/,
-    );
-    expect(m, "PlatformButtonGroup 应显式 import 图标").toBeTruthy();
-    const names = (m![1] || "")
-      .split(",")
-      .map((s) => s.trim().split(/\s+as\s+/)[0].trim())
-      .filter(Boolean);
+    expect(names.length, "PlatformButtonGroup 必须能追到实际用到的图标名").toBeGreaterThan(0);
 
     const missing = names.filter(
       (n) => !new RegExp(`\\b${n}\\b`).test(registry),

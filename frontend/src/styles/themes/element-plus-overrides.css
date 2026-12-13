@@ -137,6 +137,34 @@
   --el-border-radius-small: 2px;
   --el-border-radius-round: 50%;
   --el-border-radius-circle: 50%;
+
+  /* ==================== Empty state ==================== */
+  /* 空态插画的填充色**不能**在这里映射（原因见下方 :root .el-empty 段落）。 */
+
+  /* 描述文案同步提一档对比度，避免「插画看得见了、字还是灰得发白」 */
+  --el-empty-description-margin-top: 16px;
+}
+
+/* ==================== Empty state illustration (D-M5 / B-M2) ==================== */
+/* ⚠️ 为什么必须写 `.el-empty` 而不能只写 `:root`：
+ *   Element Plus 把 --el-empty-fill-color-0..9 直接声明在 `.el-empty` 自身上
+ *   （见 element-plus/dist/index.css 的 `.el-empty{--el-empty-fill-color-1:#fcfcfd;…}`）。
+ *   自定义属性只要在元素自身上有声明，从 :root 继承下来的值就永远不生效 ——
+ *   所以先前写在 :root 里的那套映射是**静默失效**的，插画依旧是近乎看不见的浅白方块。
+ * 这里用 `:root .el-empty`(0,2,0) 压过 EP 的 `.el-empty`(0,1,0)，
+ * 且不依赖两份样式的加载顺序（EP 走组件按需引入，顺序不固定）。
+ * 取值来自 theme-contract.css 的 --empty-illustration-*，随亮/暗模式翻转，一处改到全站。 */
+:root .el-empty {
+  --el-empty-fill-color-0: var(--empty-illustration-0);
+  --el-empty-fill-color-1: var(--empty-illustration-1);
+  --el-empty-fill-color-2: var(--empty-illustration-2);
+  --el-empty-fill-color-3: var(--empty-illustration-3);
+  --el-empty-fill-color-4: var(--empty-illustration-4);
+  --el-empty-fill-color-5: var(--empty-illustration-5);
+  --el-empty-fill-color-6: var(--empty-illustration-6);
+  --el-empty-fill-color-7: var(--empty-illustration-7);
+  --el-empty-fill-color-8: var(--empty-illustration-8);
+  --el-empty-fill-color-9: var(--empty-illustration-9);
 }
 
 /* ==================== Dark-specific EP values ==================== */
