@@ -155,6 +155,46 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     }
   }
 
+  /**
+   * D-G1：平台代码 → 中文显示名（与 crawlerPlatforms 的 name 同源）
+   * 提示文案里一旦出现这些代码，就替换成显示名。
+   */
+  const PLATFORM_CODE_LABELS = {
+    weibo: "微博热搜",
+    zhihu: "知乎热榜",
+    douyin: "抖音热点",
+  };
+
+  /**
+   * D-G1：把提示文案里的平台代码替换成中文平台名。
+   *
+   * 后端 `/crawler/enable|disable/{id}` 返回的 message 形如「平台 weibo 爬虫已禁用」，
+   * 直接把 message 弹给用户 = 界面上出现未翻译代码（走查 D-G1 的原始现象）。
+   * 这里只做「代码 → 显示名」的替换，不改变后端的其它语义。
+   */
+  function localizePlatformCode(message, platformId, platformName) {
+    if (!message || typeof message !== "string") return "";
+    const name = platformName || "";
+    const id = platformId || "";
+    let text = message;
+    if (id && name) {
+      // 只在「独立出现」时替换，避免误伤 weibo_hot 之类的复合词
+      text = text.replace(new RegExp(`\\b${id}\\b`, "gi"), name);
+    }
+    // 兜底：文案里若仍残留任何已知平台代码，统一映射
+    for (const [code, cn] of Object.entries(PLATFORM_CODE_LABELS)) {
+      if (code === id && name) continue;
+      text = text.replace(new RegExp(`\\b${code}\\b`, "gi"), cn);
+    }
+    return text;
+  }
+
+  /**
+   * D-G1：提示里**不得出现平台代码**。后端返回的是
+   * 「平台 weibo 爬虫已禁用/已启用」，`weibo` 是未翻译的 platformId，
+   * 走查里用户看到的就是这串。这里把 message 里的 platformId 统一
+   * 映射成平台显示名（保留后端语义，不丢信息），映射不到再用前端文案。
+   */
   async function toggleCrawler(platformId, enabled) {
     const target = crawlerPlatforms.value.find((p) => p.id === platformId);
     // 未接入的平台不允许被启用，避免页面上出现虚假的「已启用」
@@ -169,10 +209,13 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
         : `/data-collection/crawler/disable/${platformId}`;
       const response = await service.post(endpoint);
       if (response?.status === "success") {
-        // D-G1：提示用平台显示名，不直接吐 platformId（未翻译代码）。
+        // D-G1：提示里**不得出现平台代码**。后端返回的是
+        // 「平台 weibo 爬虫已禁用/已启用」，`weibo` 是未翻译的 platformId，
+        // 走查里用户看到的就是这串。这里把 message 里的 platformId 统一
+        // 映射成平台显示名（保留后端语义，不丢信息），映射不到再用前端文案。
+        const fallback = `${target?.name || "该平台"} 爬虫已${enabled ? "启用" : "禁用"}`;
         ElMessage.success(
-          response.message ||
-            `${target?.name || platformId} 爬虫已${enabled ? "启用" : "禁用"}`,
+          localizePlatformCode(response.message, platformId, target?.name) || fallback,
         );
       } else {
         const platform = crawlerPlatforms.value.find(
@@ -500,6 +543,7 @@ export function useCrawlerConfig(requestQueue, dataCacheManager) {
     testResultDialog,
     loadCrawlerStats,
     toggleCrawler,
+    localizePlatformCode,
     testCrawler,
     testAllCrawlers,
     showCrawlerConfig,

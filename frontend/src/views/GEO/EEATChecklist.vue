@@ -12,7 +12,7 @@
         <!-- 说明文字 -->
         <div class="eeat-notice">
           <el-icon><InfoFilled /></el-icon>
-          <span>规则检测结果，≠ Google 评分，≠ 可引用性评分中的 Authority 维度</span>
+          <span>规则检测结果，≠ Google 评分，≠ 可引用性评分中的「来源权威性」维度</span>
         </div>
 
         <!-- Tab 切换 -->
@@ -454,7 +454,7 @@ const doneCount = ref(0)
 const totalItems = ref(0)
 
 // 清单列表状态
-const loadingChecklists = ref(false)
+const loadingChecklists = ref(true)
 const checklists = ref<EEATChecklist[]>([])
 const searchQuery = ref('')
 const filterSource = ref('')

@@ -479,22 +479,25 @@ function getFirstAccessibleMenu() {
 }
 
 // PageHeader 统计数据 - Requirements 3.3
+// D-G10：此前第三张卡「平台配置 0」与平台配置页「8 总平台、0 已配置」措辞歧义
+// （0 究竟是"总平台为 0"还是"已配置为 0"）。统一为「已配置平台」并用
+// 「已配置/总数」分数式展示分母，与平台配置页摘要（总平台/已配置/已启用）同一口径。
 const headerStats = computed(() => [
   {
-    value: overviewData.ai_models.enabled,
-    label: "模型供应商",
+    value: `${overviewData.ai_models.enabled}/${overviewData.ai_models.total}`,
+    label: "已启用模型",
     icon: Setting,
     type: "primary",
   },
   {
-    value: overviewData.platforms.enabled,
-    label: "已启用",
+    value: `${overviewData.platforms.enabled}/${overviewData.platforms.total}`,
+    label: "已启用平台",
     icon: Check,
     type: "success",
   },
   {
-    value: overviewData.platforms.configured,
-    label: "平台配置",
+    value: `${overviewData.platforms.configured}/${overviewData.platforms.total}`,
+    label: "已配置平台",
     icon: Connection,
     type: "info",
   },

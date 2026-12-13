@@ -9,8 +9,28 @@
       <div class="header-right">
         <span class="status-indicator" :class="{ online: isConnected }"></span>
         <span class="status-text">{{ isConnected ? '在线' : '连接中...' }}</span>
+        <!-- N12：任何渲染/历史数据异常都能一键回到可用态，聊天页不再"卡死在白屏" -->
+        <el-button size="small" text class="new-chat-btn" @click="startNewChat">
+          新建对话
+        </el-button>
       </div>
     </div>
+
+    <!-- N12：消息渲染失败时给出可读原因 + 恢复出口，主区不整块空白 -->
+    <el-alert
+      v-if="renderError"
+      class="chat-error-banner"
+      type="error"
+      :closable="false"
+      show-icon
+      data-testid="chat-error-banner"
+    >
+      <template #title>消息显示异常：{{ renderError }}</template>
+      <div class="chat-error-actions">
+        <el-button size="small" @click="startNewChat">新建对话</el-button>
+        <el-button size="small" text @click="renderError = ''">继续使用</el-button>
+      </div>
+    </el-alert>
 
     <!-- 消息列表 -->
     <div class="messages-container" ref="messagesContainer">
@@ -134,6 +154,7 @@ import LineChart from '@/components/charts/LineChart.vue'
 import RadarChart from '@/components/charts/RadarChart.vue'
 import { seoChat } from '@/api/modules/seoGrowth'
 import { extractApiErrorMessage } from '@/utils/api-error'
+import { toDisplayText } from './geoCopyLabels'
 
 // 消息类型
 interface ChatMessage {
@@ -152,13 +173,48 @@ interface ChatMessage {
 const CHAT_STORAGE_KEY = 'geo-chat-messages-v1'
 const CHAT_CONV_KEY = 'geo-chat-conversation-id'
 
+/**
+ * N12 根因兜底：sessionStorage 是**跨刷新存活**的用户数据。
+ *
+ * 修复前 content 只保证写入时是字符串（:261-264），但历史版本写进去的对象/数组
+ * 会永久留在浏览器里：刷新后重新读取 ⇒ 渲染层拿到对象 ⇒ MarkdownRenderer 的
+ * `text.replace(...)` 抛 TypeError ⇒ 整个主区白屏，且**再刷新依旧白屏**
+ * （数据还在 storage 里，所以 20 秒后也没有「新建对话」与输入框）。
+ *
+ * 因此读取必须做一次归一化：content 一律转成可渲染字符串，脏条目直接丢弃，
+ * 让页面在任何历史脏数据下都能重新进入。
+ */
+function normalizePersistedMessage(raw: unknown): ChatMessage | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Record<string, unknown>
+  const role = item.role === 'assistant' ? 'assistant' : item.role === 'user' ? 'user' : null
+  if (!role) return null
+  const content = toDisplayText(item.content)
+  if (!content) return null
+  const createdAt = new Date(
+    typeof item.createdAt === 'string' || typeof item.createdAt === 'number'
+      ? item.createdAt
+      : Date.now(),
+  )
+  return {
+    id: typeof item.id === 'string' && item.id ? item.id : `${role}-${Math.random().toString(36).slice(2)}`,
+    role,
+    content,
+    createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
+  }
+}
+
 function loadPersistedMessages(): ChatMessage[] {
   try {
     const raw = sessionStorage.getItem(CHAT_STORAGE_KEY)
     if (!raw) return []
-    const parsed = JSON.parse(raw) as ChatMessage[]
-    return Array.isArray(parsed) ? parsed.map(m => ({ ...m, createdAt: new Date(m.createdAt) })) : []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .map(normalizePersistedMessage)
+      .filter((m): m is ChatMessage => m !== null)
   } catch {
+    // JSON 损坏 ⇒ 视为无历史，绝不让页面因为历史数据而白屏
     return []
   }
 }
@@ -188,7 +244,30 @@ const isLoading = ref(false)
 const isTyping = ref(false)
 const isConnected = ref(false)
 const messages = ref<ChatMessage[]>(loadPersistedMessages())
-const conversationId = ref<string>(sessionStorage.getItem(CHAT_CONV_KEY) || '')
+
+/**
+ * N12：会话 ID 的读取也必须兜住。
+ * `sessionStorage` 在隐私模式/存储配额耗尽时会**直接抛异常**，
+ * 之前在 setup 顶层裸调用 ⇒ 组件 setup 抛错 ⇒ 主区永久空白
+ * （刷新 20 秒也出不来「新建对话」和输入框，因为根本不是数据问题）。
+ */
+function readPersistedConversationId(): string {
+  try {
+    return sessionStorage.getItem(CHAT_CONV_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+const conversationId = ref<string>(readPersistedConversationId())
+
+/**
+ * N12：消息区渲染异常的唯一出口。
+ * 之前聊天页「持续空白」的根因之一就是渲染抛错后没有任何兜底：
+ * 整个 `.geo-chat` 主区被 Vue 的渲染错误清空，用户既看不到历史也看不到输入框。
+ * 现在任何渲染/格式化异常都会落到这条可读横幅上，并且始终保留输入区。
+ */
+const renderError = ref('')
 
 // 快捷问题
 const quickActions = [
@@ -209,10 +288,33 @@ const getChartComponent = (type: string) => chartComponents[type] || null
 
 // 格式化消息（支持简单的 Markdown 风格）
 function formatMessage(content: string): string {
-  return content
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/\n/g, '<br>')
+  // N12：历史脏数据里 content 可能是对象 ⇒ 直接 .replace 会抛错并白屏
+  try {
+    return toDisplayText(content)
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>')
+  } catch (error: any) {
+    // 兜底：宁可显示纯文本，也不让整块主区因一条脏消息消失
+    renderError.value = error?.message || '消息内容无法渲染'
+    return ''
+  }
+}
+
+// 新建对话：清空历史与持久化（N12 的恢复出口）
+function startNewChat() {
+  messages.value = []
+  conversationId.value = ''
+  inputMessage.value = ''
+  renderError.value = ''
+  isTyping.value = false
+  isLoading.value = false
+  try {
+    sessionStorage.removeItem(CHAT_STORAGE_KEY)
+    sessionStorage.removeItem(CHAT_CONV_KEY)
+  } catch {
+    // 存储不可用时仍允许在内存里开始新对话
+  }
 }
 
 // 格式化时间
@@ -228,6 +330,8 @@ async function sendMessage(text?: string) {
   const message = text || inputMessage.value.trim()
   if (!message || isLoading.value) return
 
+  // C-S2：先记住用户这次输入，失败时原样还回输入框（不再「一发失败就没了」）
+  const pendingInput = inputMessage.value
   inputMessage.value = ''
   
   // 添加用户消息
@@ -297,6 +401,9 @@ async function sendMessage(text?: string) {
     }
     messages.value.push(errorMessage)
     persistMessages(messages.value)
+    // C-S2：把用户这次输入原样还回输入框，失败后可一键重发
+    if (pendingInput) inputMessage.value = pendingInput
+    renderError.value = errText
     scrollToBottom()
   } finally {
     isLoading.value = false
@@ -394,6 +501,21 @@ onUnmounted(() => {
   flex: 1;
   overflow-y: auto;
   padding: 20px;
+}
+
+/* N12：渲染异常横幅固定在消息区上方，不挤压输入区，也不吞掉历史消息 */
+.chat-error-banner {
+  margin: 12px 20px 0;
+}
+
+.chat-error-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.new-chat-btn {
+  margin-left: 8px;
 }
 
 .empty-state {

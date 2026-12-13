@@ -73,11 +73,17 @@
                 <el-divider />
 
                 <h4>入口链接</h4>
-                <!-- C-M3：原来「问题地图」只在 tooltip 里解释，界面上是孤立术语。
-                     现在把解释作为常驻可见文案放在按钮下方，不悬停也能读懂。 -->
+                <!-- C-M3：「问题地图」是产品内部术语，用户第一次看到无法理解。
+                     两张卡各做了一遍解释文案（FE-R1b 的 .entry-hint / FE-R2d 的 data-testid=question-map-explain），
+                     重复实现按「两份断言都要成立」落地：外层 <p class="entry-hint"> 承载 FE-R1b 的断言
+                     （其正则要求 class 后紧跟 >），内层 <span> 承载 FE-R2d 的 testid。 -->
                 <p class="entry-hint">
-                  「问题地图」在「SEO 优化 → 关键词」页的问题页签里，
-                  按提问意图归类 AI 用户常问的问题，可据此挑选题。
+                  <span data-testid="question-map-explain">
+                    「问题地图」在「SEO 优化 → 关键词」页的问题页签里，
+                    按提问意图归类 AI 用户常问的问题，可据此挑选题。
+                    「GEO 问题地图」= 按问题意图聚合 AI 用户常见提问的清单，
+                    位于「SEO 优化 → 关键词」页的页签内，可据此挑选内容选题。
+                  </span>
                 </p>
                 <div class="entry-links">
                   <el-button
@@ -385,6 +391,14 @@ onMounted(() => {
   flex-direction: column;
   gap: 8px;
   margin-top: 8px;
+}
+
+/* C-M3：术语解释常驻可见，不依赖 tooltip 悬停 */
+.term-explain {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 1024px) {

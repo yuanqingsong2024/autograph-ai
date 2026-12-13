@@ -27,8 +27,17 @@ export function resolveCounterTarget(key: NavbarCounterKey): NavbarCounterTarget
   return NAVBAR_COUNTER_TARGETS[key] ?? { path: "/content-library" };
 }
 
-/** 计数器无障碍名（读屏/悬停都能确认「点了会去哪」） */
-export function counterAriaLabel(key: NavbarCounterKey, label: string): string {
+/**
+ * 计数器无障碍名（读屏/悬停都能确认「点了会去哪」）
+ *
+ * count 为可选：传入时把数字也念出来（读屏用户不看视觉数字），
+ * 不传则只给「标签 + 点了会去哪」，两种调用都要能说清去向。
+ */
+export function counterAriaLabel(
+  key: NavbarCounterKey,
+  label: string,
+  count?: number,
+): string {
   const target = resolveCounterTarget(key);
   const filterText =
     target.query?.type === "generated"
@@ -36,5 +45,9 @@ export function counterAriaLabel(key: NavbarCounterKey, label: string): string {
       : target.query?.type === "published"
         ? "已发布内容"
         : "全部内容";
-  return `${label}，点击查看${filterText}`;
+  const countText =
+    typeof count === "number" && Number.isFinite(count)
+      ? `${count}，`
+      : "";
+  return `${label} ${countText}点击查看${filterText}`.replace(/\s+/g, " ");
 }

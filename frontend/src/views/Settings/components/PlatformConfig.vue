@@ -806,6 +806,9 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+  /* D-G9：默认 stretch 会把同一行的卡片拉到「最高的那张展开卡」的高度 ⇒
+     展开微信后，同行其他平台卡片出现大片空白。改为顶部对齐，各卡按自身内容收缩。 */
+  align-items: start;
 }
 
 @media (max-width: 1200px) {

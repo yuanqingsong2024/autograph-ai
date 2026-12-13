@@ -295,6 +295,9 @@ const PAGE_SIZE = 10;
 
 const router = useRouter();
 
+// C-M3：首屏 loading 初值必须是 true。loadTrackers 在 onMounted 里才触发，
+// 初值 false ⇒ 首帧先命中 v-else 分支闪一下空态（「还没有追踪器」）再跳骨架屏，
+// 就是走查里看到的「骨架闪烁」。
 const loading = ref(true);
 const listError = ref<string | null>(null);
 const trackers = ref<AITracker[]>([]);

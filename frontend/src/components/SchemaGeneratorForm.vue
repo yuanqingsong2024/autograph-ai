@@ -253,7 +253,12 @@
         <pre
           class="code-block"
           :class="{ 'code-block--expanded': jsonExpanded }"
+          data-testid="jsonld-result"
         ><code>{{ result.jsonld_string }}</code></pre>
+        <!-- C-M3：告诉用户当前看到的是全文还是被折叠，避免「只露开头的小滚动框」的错觉 -->
+        <div class="code-footer" data-testid="jsonld-result-footer">
+          共 {{ jsonldLineCount }} 行<span v-if="!jsonExpanded">，当前仅显示前部内容，点「展开全部」查看完整 JSON-LD</span>
+        </div>
       </div>
 
       <!-- 成功提示 -->
@@ -322,6 +327,11 @@ const formData = ref({
 const result = ref<SchemaResult | null>(null)
 // C-M3：JSON-LD 结果区默认完整展示（可折叠）
 const jsonExpanded = ref(true)
+
+/** C-M3：结果行数，用于告诉用户是否看到了完整 JSON-LD */
+const jsonldLineCount = computed(() =>
+  (result.value?.jsonld_string || "").split("\n").length,
+)
 const generateError = ref('')
 
 // 计算属性
@@ -685,7 +695,9 @@ onMounted(() => {
   padding: 12px 16px;
   background: var(--el-bg-color);
   overflow-x: auto;
-  max-height: 400px;
+  /* C-M3：从 400px 抬到 70vh —— 400px 下常见 FAQPage JSON-LD 只露出开头，
+     用户以为「结果只有一小段」。默认仍是展开态（无上限），此值只在用户手动收起后生效。 */
+  max-height: 70vh;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 13px;
   line-height: 1.5;
@@ -693,6 +705,15 @@ onMounted(() => {
   code {
     color: var(--el-text-color-primary);
   }
+}
+
+/* C-M3：结果区行数说明，让「看到的是全文还是前部」一目了然 */
+.code-footer {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-lighter);
+  border-top: 1px solid var(--el-border-color);
 }
 
 /* C-M3：展开态取消高度上限，完整展示 JSON-LD */

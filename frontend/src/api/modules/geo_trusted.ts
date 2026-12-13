@@ -181,10 +181,12 @@ export interface GeoQuestion {
 export type SourceType = "model_api" | "manual_import" | "browser_automation" | "generic_web_search"
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
-  model_api: "API 模型样本",
-  manual_import: "人工导入样本",
-  browser_automation: "受控浏览器样本",
-  generic_web_search: "通用网页搜索观察",
+  // C-M2：文案映射唯一出口在 views/GEO/geoCopyLabels.ts（SAMPLE_SOURCE_LABELS）。
+  // 这里保持与之一致，避免含英文 token 的旧写法回流。
+  model_api: "模型接口采样",
+  manual_import: "人工导入采样",
+  browser_automation: "受控浏览器采样",
+  generic_web_search: "通用网页搜索采样",
 }
 
 export type SamplingRunStatus =

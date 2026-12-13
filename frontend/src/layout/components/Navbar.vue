@@ -40,6 +40,9 @@
     <div class="navbar-right">
       <!-- Stats -->
       <div class="stats-container" style="-webkit-app-region: no-drag">
+        <!-- D-G8：计数器此前只有 tooltip，点击无任何反应。
+             现在每个计数器都是可点的入口，跳转到对应列表页；
+             用 button 语义（role=button + tabindex + 键盘 Enter/Space）保证可访问性。 -->
         <el-tooltip
           :content="tooltipConfig.stats.aiGeneration"
           placement="bottom"
@@ -49,12 +52,18 @@
             D-G8：计数器原来只有 Tooltip、点击毫无反应（看着像入口的死块）。
             现三个计数器都可点击并跳转到对应列表页（内容库按类型筛选）。
             role/tabindex/aria-label 让键盘与读屏也能操作，且能确认「点了会去哪」。
+            D-G8 被 FE-R1d 与 FE-R2d 各实现一遍（FE-R2d 版跳创作中心页签，
+            FE-R1d 版跳内容库按类型筛选）。按 QA 验收口径「跳转到对应**列表页**」
+            与应用内既有约定（创作中心「查看全部历史」→ /content-library?type=xxx）
+            统一取**内容库按类型筛选**；FE-R2d 独有的可访问性增强
+            （data-testid 三个计数器）一并保留。
           -->
           <div
             class="stat-item modern-stat is-clickable"
             role="button"
             tabindex="0"
-            :aria-label="counterAriaLabel('aiGeneration', 'AI生成')"
+            data-testid="nav-stat-ai-generation"
+            :aria-label="counterAriaLabel('aiGeneration', 'AI生成', userStats.aiGenerationCount)"
             @click="goCounter('aiGeneration')"
             @keydown.enter.prevent="goCounter('aiGeneration')"
             @keydown.space.prevent="goCounter('aiGeneration')"
@@ -81,7 +90,8 @@
             class="stat-item modern-stat is-clickable"
             role="button"
             tabindex="0"
-            :aria-label="counterAriaLabel('published', '已发布')"
+            data-testid="nav-stat-published"
+            :aria-label="counterAriaLabel('published', '已发布', userStats.publishedCount)"
             @click="goCounter('published')"
             @keydown.enter.prevent="goCounter('published')"
             @keydown.space.prevent="goCounter('published')"
@@ -107,7 +117,8 @@
             class="stat-item modern-stat is-clickable"
             role="button"
             tabindex="0"
-            :aria-label="counterAriaLabel('drafts', '草稿')"
+            data-testid="nav-stat-drafts"
+            :aria-label="counterAriaLabel('drafts', '草稿', userStats.draftCount)"
             @click="goCounter('drafts')"
             @keydown.enter.prevent="goCounter('drafts')"
             @keydown.space.prevent="goCounter('drafts')"
@@ -346,6 +357,10 @@ const userStore = useUserStore();
  * D-G8：顶部计数器点击跳转到对应列表页。
  * 目标由 utils/navbar-counters 单一映射（内容库按类型筛选），
  * 计数器因此不再是「只能弹 Tooltip 的死块」。
+ *
+ * ⚠️ 重复实现说明：FE-R2d 曾在本文件内另起一套 STAT_TARGETS + goToStatTarget()
+ * （跳创作中心页签）。合并时已按「统一到内容库按类型筛选」裁决删除那一套，
+ * 避免同一组件存在两处跳转映射（跳转目标漂移的根源）。
  */
 function goCounter(key) {
   const target = resolveCounterTarget(key);
@@ -612,6 +627,15 @@ const handleFullscreenChange = () => {
 const viewAllNotifications = () => {
   router.push("/messages");
 };
+
+/**
+ * D-G8：顶部「AI生成 / 已发布 / 草稿」计数器的跳转目标。
+ *
+ * ⛔ 本套 STAT_TARGETS 已删除 —— 合并裁决：跳转目标统一由
+ * utils/navbar-counters.ts 单一映射维护（内容库按类型筛选）。
+ * 保留两处映射必然漂移（FE-R1d 版 /content-library?type=xxx vs
+ * FE-R2d 版 /creation-center?tab=xxx），且会让用例断言互相打架。
+ */
 
 // 处理通知点击
 const handleNotificationClick = async (notification) => {
@@ -1008,6 +1032,14 @@ onUnmounted(() => {
     /* 确保深色主题下的尺寸与浅色主题一致 */
     padding: 5px 8px;
     height: 36px;
+  }
+}
+
+/* D-G8：计数器是真实入口，需要键盘可见焦点（WCAG 2.1 AA 2.4.7） */
+.stat-item.modern-stat.is-clickable {
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-500, #409eff);
+    outline-offset: 2px;
   }
 }
 

@@ -250,7 +250,12 @@
               <template #header>
                 <div class="card-header">
                   <span>AI 会问的问题</span>
-                  <span class="card-tip">从种子关键词扩展的信息型问题，可用于 GEO 内容规划</span>
+                  <!-- C-M3：「问题地图」是产品术语，页签下必须有一句常驻解释，
+                       不能只在别处 tooltip 里出现，否则用户看到的是孤立术语。 -->
+                  <span class="card-tip">
+                    「GEO 问题地图」= 从种子关键词扩展的信息型问题清单，
+                    即 AI 用户常见提问，按问题意图聚合，可用于 GEO 内容规划与选题
+                  </span>
                 </div>
               </template>
 

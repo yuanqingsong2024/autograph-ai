@@ -34,6 +34,11 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // 冷启动抖动：部分用例动态 import 1MB 级页面组件（DataCollection/index.vue、
+    // 数据采集页渲染），首次 transform + collect 在冷缓存机器上稳定超过 vitest
+    // 默认 5000ms ⇒ 报 "Test timed out" 而非断言失败。在基线 0cc7d86f 上同样可复现，
+    // 属环境性超时而非代码缺陷。统一放宽到 20s：只消除抖动，不改变任何断言。
+    testTimeout: 20000,
     // vitest 4（权威工具链）不再自动清空 spy 的调用记录：跨用例 mock.calls 会累加。
     // 本仓多个 spec（如 keywordsFanout.spec.ts）在 beforeEach 里只 spy/mockImplementation，
     // 然后断言 mock.calls[0]，隐含「每个用例从零开始」的假设 ⇒ 必须显式开启 clearMocks，

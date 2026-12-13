@@ -538,7 +538,9 @@ import {
 // 状态
 const activeTab = ref('check')
 const checking = ref(false)
-const loadingTracks = ref(false)
+// C-M3：首屏 loading 初值 true —— loadTracks 在 onMounted 才触发，
+// 初值 false 会让首帧先闪一次「暂无观察记录」空态再进表格骨架。
+const loadingTracks = ref(true)
 const detailDialogVisible = ref(false)
 
 // 验证对话框状态
