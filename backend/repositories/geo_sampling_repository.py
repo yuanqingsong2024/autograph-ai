@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import event
+from sqlalchemy import delete, event, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -27,6 +27,21 @@ class InvalidRunTransitionError(GEOStateError):
 
 class ImmutableSamplingRecordError(GEOStateError):
     """不可变采样记录被修改或删除。"""
+
+
+class RunNotDeletableError(GEOStateError):
+    """采样运行当前状态不允许删除（仍在排队/执行中）。"""
+
+
+class RunReferencedError(GEOStateError):
+    """采样运行被其他业务对象引用（监测计划/追踪器），删除会破坏引用完整性。"""
+
+
+# 允许删除的终态集合：与前端「删除」按钮的可见条件保持一致
+# （frontend/src/views/GEO/components/DiagnosisWorkspace.vue deleteRun）。
+DELETABLE_RUN_STATUSES = frozenset(
+    {"cancelled", "failed", "succeeded", "partial_failed", "needs_user_action"}
+)
 
 
 @event.listens_for(GEOSamplingResult, "before_update")
@@ -158,6 +173,81 @@ class GEOSamplingRepository:
             synchronize_session=False,
         )
         return self._finish_conditional_update(user_id, run_id, changed, missing_is_none=True)
+
+    def delete_run(self, user_id: int, run_id: int) -> None:
+        """物理删除一条**终态**采样运行及其从属结果与证据（N13）。
+
+        - 只有终态（`DELETABLE_RUN_STATUSES`）可删；排队中/执行中抛
+          `RunNotDeletableError`，避免删掉 worker 正在写入的运行。
+        - 被监测计划（baseline/last_run）或 AI 可见度追踪器引用时抛
+          `RunReferencedError`：删除会破坏引用完整性，属于业务上确实不允许的状态。
+        - 结果/证据的「不可变」守卫是防篡改用的，运行级清理必须绕过它，
+          因此这里用 Core DELETE 而非 ORM flush（同一事务内按从属顺序删除）。
+        """
+        run = self.get_run(user_id, run_id)
+        if run is None:
+            return
+        if run.status not in DELETABLE_RUN_STATUSES:
+            raise RunNotDeletableError(
+                f"运行当前状态 {run.status} 不允许删除（仅终态运行可删除）"
+            )
+        self._assert_run_not_referenced(user_id, run_id)
+        self.db.execute(
+            delete(GEOEvidenceAttachment).where(
+                GEOEvidenceAttachment.user_id == user_id,
+                GEOEvidenceAttachment.run_id == run_id,
+            )
+        )
+        self.db.execute(
+            delete(GEOSamplingResult).where(
+                GEOSamplingResult.user_id == user_id,
+                GEOSamplingResult.run_id == run_id,
+            )
+        )
+        self.db.execute(
+            delete(GEOSamplingRun).where(
+                GEOSamplingRun.user_id == user_id,
+                GEOSamplingRun.id == run_id,
+            )
+        )
+        try:
+            self.db.commit()
+        except SQLAlchemyError:
+            self.db.rollback()
+            raise
+
+    def _assert_run_not_referenced(self, user_id: int, run_id: int) -> None:
+        """删除前置校验：被其他业务对象引用的运行不得删除（给出可读原因）。"""
+        from backend.models.geo_trusted_models import (
+            GEOAIObservation,
+            GEOAITracker,
+            GEOMonitoringSchedule,
+        )
+
+        schedule = self.db.query(GEOMonitoringSchedule.id).filter(
+            GEOMonitoringSchedule.user_id == user_id,
+            or_(
+                GEOMonitoringSchedule.baseline_run_id == run_id,
+                GEOMonitoringSchedule.last_run_id == run_id,
+            ),
+        ).first()
+        if schedule is not None:
+            raise RunReferencedError("该运行是监测计划的基线/最近运行，请先调整监测计划再删除")
+
+        tracker = self.db.query(GEOAITracker.id).filter(
+            GEOAITracker.user_id == user_id,
+            GEOAITracker.last_run_id == run_id,
+        ).first()
+        if tracker is not None:
+            raise RunReferencedError("该运行属于 AI 可见度追踪器，请在追踪器页管理历史运行")
+
+        observation = self.db.query(GEOAIObservation.id).filter(
+            GEOAIObservation.user_id == user_id,
+            GEOAIObservation.run_id == run_id,
+        ).first()
+        if observation is not None:
+            raise RunReferencedError("该运行已产生 AI 可见度观测记录，不能删除")
+
 
     def create_result(self, result: GEOSamplingResult) -> GEOSamplingResult:
         existing = self.db.query(GEOSamplingResult).filter(

@@ -225,7 +225,15 @@ class GEOMonitoringRepository:
         status: str | None = None,
         offset: int = 0,
         limit: int = 100,
-    ) -> list[GEOMonitoringSchedule]:
+    ) -> tuple[list[GEOMonitoringSchedule], int]:
+        """分页列出监测计划，返回 (items, total)。
+
+        C-S3 根因：本方法此前只返回 list，而 `GET /monitoring/schedules` 路由
+        用 `schedules, total = service.repository.list_schedules(...)` 解包
+        ⇒ `ValueError: too many values to unpack` ⇒ 未捕获 ⇒ 切「效果监测」
+        页签即 500。此处与其它仓储方法（list_runs / list_results / list_trackers）
+        统一返回 (items, total)，且 total 与过滤条件同源，避免两处口径漂移。
+        """
         query = self.db.query(GEOMonitoringSchedule).filter(
             GEOMonitoringSchedule.user_id == user_id,
         )
@@ -233,8 +241,10 @@ class GEOMonitoringRepository:
             query = query.filter(GEOMonitoringSchedule.campaign_id == campaign_id)
         if status is not None:
             query = query.filter(GEOMonitoringSchedule.status == status)
+        total = query.count()
         schedules = query.order_by(GEOMonitoringSchedule.id.desc()).offset(offset).limit(limit).all()
-        return [normalized for schedule in schedules if (normalized := _schedule_with_utc(schedule)) is not None]
+        items = [normalized for schedule in schedules if (normalized := _schedule_with_utc(schedule)) is not None]
+        return items, total
 
     def update_schedule(self, user_id: int, schedule_id: int, **fields: RepositoryValue) -> GEOMonitoringSchedule | None:
         schedule = self.get_schedule(user_id, schedule_id)

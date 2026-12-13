@@ -80,12 +80,30 @@ def _request(content: str = "正文内容", title: str = "标题") -> CitationCh
     return CitationCheckRequest(content=content, title=title, keywords=["autograph"])
 
 
+def _persist(db, req: CitationCheckRequest, results: list) -> list:
+    """按合并后的落库契约调用（N14 落库实现取 BE-R2d 版：全 kwargs）。
+
+    BE-R1 原本是位置参数签名 `_persist_check_results(db, user_id, request, results)`，
+    合并交接文档裁决「保留 BE-R2d 版落库实现」，故调用点统一改为 kwargs。
+    ⛔ 断言强度不变：这里只是适配签名，行为断言（幂等 / 失败落库 / 用户隔离）照旧。
+    """
+    return _persist_check_results(
+        db,
+        user_id=USER_ID,
+        content=req.content,
+        title=req.title or "",
+        content_url=req.content_url,
+        keywords=list(req.keywords or []),
+        results=results,
+    )
+
+
 def test_success_writes_track_and_history(db):
     """检测成功 ⇒ 追踪任务 + 历史各落一行，状态为 cited，列表不再 0 条。
 
     变异点：去掉 commit（只 add 不提交）⇒ 重读 0 行。
     """
-    _persist_check_results(db, USER_ID, _request(), [_cited_result()])
+    _persist(db, _request(), [_cited_result()])
 
     tracks = db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID).all()
     assert len(tracks) == 1
@@ -108,7 +126,7 @@ def test_failure_writes_track_with_reason(db):
 
     变异点：删掉 error_message 分支 ⇒ 失败检测不留痕，列表仍 0 条。
     """
-    _persist_check_results(db, USER_ID, _request(), [_failed_result()])
+    _persist(db, _request(), [_failed_result()])
 
     tracks = db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID).all()
     assert len(tracks) == 1
@@ -127,8 +145,8 @@ def test_repeated_check_reuses_same_track(db):
     变异点：去掉幂等查询 ⇒ 每次检测新增一行任务。
     """
     req = _request()
-    _persist_check_results(db, USER_ID, req, [_cited_result()])
-    _persist_check_results(db, USER_ID, req, [_cited_result()])
+    _persist(db, req, [_cited_result()])
+    _persist(db, req, [_cited_result()])
 
     tracks = db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID).all()
     assert len(tracks) == 1, "同内容重复检测不应产生多条追踪任务"
@@ -137,8 +155,8 @@ def test_repeated_check_reuses_same_track(db):
 
 def test_different_content_creates_separate_track(db):
     """内容不同 ⇒ 视为不同追踪任务（幂等口径不能把无关内容合并）。"""
-    _persist_check_results(db, USER_ID, _request(content="内容A"), [_cited_result()])
-    _persist_check_results(db, USER_ID, _request(content="内容B"), [_cited_result()])
+    _persist(db, _request(content="内容A"), [_cited_result()])
+    _persist(db, _request(content="内容B"), [_cited_result()])
 
     assert db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID).count() == 2
 
@@ -152,7 +170,7 @@ def test_multi_platform_writes_one_track_per_platform(db):
         search_query="autograph 是什么",
         scanned_at="2026-12-12T00:00:00",
     )
-    _persist_check_results(db, USER_ID, _request(), [_cited_result(), second])
+    _persist(db, _request(), [_cited_result(), second])
 
     tracks = db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID).all()
     by_platform = {t.platform: t for t in tracks}
@@ -163,6 +181,6 @@ def test_multi_platform_writes_one_track_per_platform(db):
 
 def test_track_is_user_scoped(db):
     """持久化必须带 user_id（跨用户不串数据）。"""
-    _persist_check_results(db, USER_ID, _request(), [_cited_result()])
+    _persist(db, _request(), [_cited_result()])
     assert db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID).count() == 1
     assert db.query(CitationTrack).filter(CitationTrack.user_id == USER_ID + 1).count() == 0

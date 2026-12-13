@@ -28,6 +28,10 @@ from backend.schemas.geo_trusted import (
     SamplingRunDetail,
     SamplingRunResponse,
 )
+from backend.repositories.geo_sampling_repository import (
+    RunNotDeletableError,
+    RunReferencedError,
+)
 from backend.services.geo_sampling_service import (
     GEOSamplingService,
     GEOStateError,
@@ -190,17 +194,68 @@ async def cancel_sampling_run(
     current_user: dict[str, Any] = Depends(get_current_user),
     service: GEOSamplingService = Depends(get_geo_sampling_service),
 ) -> BaseResponse | Any:
-    """取消排队或执行中的采样运行。"""
+    """取消排队或执行中的采样运行（N13：幂等语义）。
+
+    走查现象：列表里显示「排队中」，点取消却报 409「当前采样状态不允许取消」。
+    真实根因是 worker 5s 轮询已把该运行推进到终态（多为 failed），而前端列表
+    不自动刷新 ⇒ 用户对着陈旧 UI 点取消必然命中状态检查。
+
+    因此取消改为幂等：可取消态（queued/running）真取消；已取消返回 200 说明
+    已是该状态；其它终态返回 200 + 当前真实状态与可读原因（前端据此刷新列表），
+    ⛔ 不再对失败态回 409，也不对可取消态误报。
+    """
     owner_id = user_id(current_user)
     run = service.repository.get_run(owner_id, run_id)
     if run is None:
         return not_found("采样运行不存在")
-    if run.status not in {"queued", "running"}:
-        return error(409, "当前采样状态不允许取消", GEOErrorCode.SAMPLING_INVALID_STATE)
-    updated = service.cancel_run(owner_id, run_id, payload.reason)
-    if updated is None:
+
+    if run.status == "cancelled":
+        return response("采样运行已是取消状态", run_response(run).model_dump(mode="json"))
+
+    if run.status in {"queued", "running"}:
+        updated = service.cancel_run(owner_id, run_id, payload.reason)
+        if updated is None:
+            # 读取与更新之间 worker 已推进到终态：回读真实状态，不报 409
+            current = service.repository.get_run(owner_id, run_id)
+            if current is None:
+                return not_found("采样运行不存在")
+            return response(
+                f"采样运行已结束（当前状态 {current.status}），无需取消",
+                run_response(current).model_dump(mode="json"),
+            )
+        return response("采样运行已取消", run_response(updated).model_dump(mode="json"))
+
+    return response(
+        f"采样运行已结束（当前状态 {run.status}），无需取消",
+        run_response(run).model_dump(mode="json"),
+    )
+
+
+@router.delete("/sampling/runs/{run_id}", response_model=BaseResponse)
+async def delete_sampling_run(
+    run_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    service: GEOSamplingService = Depends(get_geo_sampling_service),
+) -> BaseResponse | Any:
+    """删除终态采样运行（N13）。
+
+    走查现象：失败态运行点「删除」报 405 Method Not Allowed —— 前端
+    `deleteSamplingRun` 调的是 `DELETE /geo-promotion/sampling/runs/{id}`，
+    而后端此前只有 GET/POST ⇒ Starlette 直接回 405。本端点补齐该契约。
+
+    语义与前端按钮一致（DiagnosisWorkspace.deleteRun）：仅终态可删；
+    排队中/执行中 409（状态确实不允许）；被监测计划/追踪器引用 409 + 可读原因。
+    """
+    owner_id = user_id(current_user)
+    try:
+        deleted = service.delete_run(owner_id, run_id)
+    except RunNotDeletableError as exc:
+        return error(409, str(exc), GEOErrorCode.SAMPLING_INVALID_STATE)
+    except RunReferencedError as exc:
+        return error(409, str(exc), GEOErrorCode.SAMPLING_INVALID_STATE)
+    if not deleted:
         return not_found("采样运行不存在")
-    return response("采样运行已取消", run_response(updated).model_dump(mode="json"))
+    return response("采样运行已删除", {"id": run_id})
 
 
 @router.get("/sampling/runs/{run_id}/results", response_model=BaseResponse)
