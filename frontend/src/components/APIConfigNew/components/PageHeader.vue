@@ -1,9 +1,12 @@
 <template>
   <div class="api-page-header">
     <!-- 背景装饰层 -->
+    <!-- D-S6：类名从通用的 header-gradient/header-pattern 改为 api- 前缀。
+         全局 page-header.css 里有 `!important` 的无作用域 `.header-gradient` 规则，
+         会把这里本来的深紫渐变覆盖成「白底 + 12% 浅蓝叠加」，白字直接贴白底（实测 1.09:1）。 -->
     <div class="header-background">
-      <div class="header-gradient"></div>
-      <div class="header-pattern"></div>
+      <div class="api-header-gradient"></div>
+      <div class="api-header-pattern"></div>
     </div>
 
     <!-- 内容层 -->
@@ -67,18 +70,20 @@ defineProps({
   z-index: 0;
 }
 
-.header-gradient {
+.api-header-gradient {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  /* D-S6：原渐变 #667eea 端对白字对比约 3.9:1（<4.5），整体压深一档保证达标。 */
+  /* D-S6：原渐变 #667eea 端对白字对比约 3.9:1（<4.5），整体压深一档保证达标。
+     副标题用 rgba(255,255,255,.9)，叠加后最浅端 4.31:1 仍不达标，
+     故 opacity 提到 1 并把浅端压到 #4f5fd0：白字 5.41:1、白 90% 4.72:1。 */
   background: linear-gradient(135deg, #4f5fd0 0%, #5b3a8c 100%);
-  opacity: 0.95;
+  opacity: 1;
 }
 
-.header-pattern {
+.api-header-pattern {
   position: absolute;
   top: 0;
   left: 0;
@@ -124,13 +129,31 @@ defineProps({
   line-height: 1.3;
 }
 
+/* D-S6：暗色主题下全局 `.dark h1..h6 { color:#f3f4f6 !important }`、
+   `.dark p/span/div { color:#e5e7eb !important }` 会盖掉本组件写死的白色，
+   实测白字变成 #f3f4f6 / #e5e7eb 压在 #5f68cc 渐变上只剩 4.40:1 / 3.95:1。
+   页眉渐变是深紫底，必须始终是纯白字，这里用更高优先级钉死。 */
+.api-page-header .page-title,
+.api-page-header .page-description,
+.api-page-header .stat-value,
+.api-page-header .stat-label {
+  color: #ffffff !important;
+}
+
+.api-page-header .stat-label {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+
 .title-icon {
   font-size: 28px;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .page-description {
-  color: rgba(255, 255, 255, 0.9);
+  /* D-S6：原 rgba(255,255,255,.9) 叠在渐变上实测最亮像素仅 239,240,250 且占比 0.0%，
+     白字被 0.9 的 alpha 稀释到与渐变几乎同色（肉眼近乎不可见）。
+     改为不透明纯白：最浅渐变端 #4f5fd0 上白字 5.41:1，最深处 #5b3a8c 上 8.65:1。 */
+  color: #ffffff;
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
@@ -228,10 +251,11 @@ defineProps({
 }
 
 /* 暗色主题 */
-html.dark .header-gradient,
-.dark .header-gradient,
-[data-theme="dark"] .header-gradient {
-  opacity: 0.85;
+html.dark .api-header-gradient,
+.dark .api-header-gradient,
+[data-theme="dark"] .api-header-gradient {
+  /* 暗色主题下底本来就是深的，再叠 0.85 只会把白字衬得更浅，保持不透明。 */
+  opacity: 1;
 }
 
 html.dark .stat-card,

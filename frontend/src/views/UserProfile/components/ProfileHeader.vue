@@ -30,7 +30,11 @@
         role="region"
         aria-label="用户基本信息"
       >
-        <h2 id="user-name" class="username">{{ userInfo.username }}</h2>
+        <h2
+          id="user-name"
+          class="username"
+          :title="userInfo.username"
+        >{{ userInfo.username }}</h2>
         <p class="email" aria-label="邮箱地址">{{ userInfo.email }}</p>
         <div
           class="role-badge"
@@ -40,7 +44,8 @@
         >
           {{ userInfo.role === "admin" ? "管理员" : "普通用户" }}
         </div>
-        <div class="join-date" aria-label="加入时间">
+        <!-- D-G4：加入时间仅在拿到真实值时显示整行，无值时不显示（不再出现「加入于 未知」） -->
+        <div v-if="hasJoinDate" class="join-date" aria-label="加入时间">
           加入于 {{ formatJoinDate(userInfo.joinDate) }}
         </div>
       </div>
@@ -150,14 +155,23 @@ const formatNumber = (num) => {
   return num.toLocaleString("zh-CN");
 };
 
+// D-G4：仅当加入时间为真实可解析日期时才显示该行，否则整行不渲染
+const hasJoinDate = computed(() => {
+  const raw = props.userInfo?.joinDate;
+  if (!raw) return false;
+  const d = new Date(raw);
+  return !Number.isNaN(d.getTime());
+});
+
 // Format join date
 const formatJoinDate = (date) => {
-  if (!date) return "未知";
+  if (!date) return "";
   try {
     const d = new Date(date);
+    if (Number.isNaN(d.getTime())) return "";
     return d.toLocaleDateString("zh-CN", { year: "numeric", month: "long" });
   } catch (e) {
-    return "未知";
+    return "";
   }
 };
 
@@ -285,6 +299,10 @@ const handleValidationError = (error) => {
   color: var(--color-gray-900, #111827);
   margin: 0 0 var(--spacing-2, 8px) 0;
   line-height: var(--line-height-tight, 1.25);
+  /* A-M1：长用户名不再截断成「autograph-qa-…」，完整换行显示 + 悬停 title 提示全名 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 .email {

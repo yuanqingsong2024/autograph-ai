@@ -56,6 +56,20 @@
   --header-muted: #64748b;
   --header-accent: #1a73e8;
 
+  /* 页眉主按钮实底（D-S6/D-G5）。
+     ⚠️ 不能直接用 --action-primary-active：它在 index.css:965 被重新映射到
+        --color-primary-700(#4c63d2)，白字只有 5.22:1，余量太小且依赖加载顺序。
+     这里给页眉按钮一个专属令牌，钉死为 #1557b0（白字 6.95:1）。 */
+  --header-button-solid: #1557b0;
+  --header-button-solid-hover: #134a94;
+
+  /* ==================== Disabled controls (D-S5: neutral grey, no hue) ====================
+     禁用态必须是"置灰"，不能是偏蓝的 --surface-sunken(#e8edf3, chroma 11)。
+     下面三个色值互相同 chroma ≈ 0，视觉上就是中性灰。 */
+  --btn-disabled-bg: #f2f3f5;
+  --btn-disabled-border: #dcdee2;
+  --btn-disabled-text: #a0a4ab;
+
   /* Element Plus primary tint bridges (Google Blue scale) */
   --color-primary-light-1: #2b7de9;
   --color-primary-light-2: #3c87eb;
@@ -238,6 +252,18 @@ body.dark,
   --header-fg: #f3f6fb;
   --header-muted: #94a3b8;
   --header-accent: #8ab4f8;
+
+  /* 页眉主按钮实底（暗色）：深蓝 + 白字 6.70:1。
+     暗色的 --action-primary 是浅蓝 #8ab4f8，配白字只有 1.9:1，不能直接用。 */
+  --header-button-solid: #1d4ed8;
+  --header-button-solid-hover: #1a44c2;
+
+  /* ==================== Disabled controls (D-S5: neutral grey on dark) ====================
+     暗色下同样必须是中性灰，不能用带蓝的 --surface-sunken(#0a0e16)。
+     取 chroma<=3 的近中性灰：与暗色卡片面(#1a2233)对比 1.14，肉眼可辨且无色调。 */
+  --btn-disabled-bg: #2e2f31;
+  --btn-disabled-border: #3d3e40;
+  --btn-disabled-text: #7f8082;
 
   --color-primary-light-1: #9bbff9;
   --color-primary-light-2: #accaf9;

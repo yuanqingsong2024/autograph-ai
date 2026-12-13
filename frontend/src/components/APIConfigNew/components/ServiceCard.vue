@@ -17,7 +17,7 @@
         </div>
         <div class="service-details">
           <h4 class="service-name">{{ service.name }}</h4>
-          <p class="service-desc">{{ service.description }}</p>
+          <p class="service-desc" :title="service.description">{{ service.description }}</p>
           <!-- 配置时间显示 - Requirements 4.2 -->
           <p
             v-if="service.configured && service.configuredAt"
@@ -316,10 +316,14 @@ function formatConfigTime(timeStr) {
   margin: 0;
   font-size: 12px;
   color: var(--text-secondary, #7f8c8d);
-  line-height: 1.3;
+  line-height: 1.4;
+  /* D-M1：描述不再单行截断成「提供微博、知…」，改两行完整展示 + title 悬停兜底全文 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
 }
 
 /* 配置时间显示 - Requirements 4.2 */
@@ -466,13 +470,16 @@ function formatConfigTime(timeStr) {
   transition: all 0.25s ease;
 }
 
-.quick-actions :deep(.el-button--primary) {
+/* D-S5：可用态才画主色渐变；禁用态交给全局 `.el-button:disabled` 统一置灰。
+   此前这里无条件写 `background: linear-gradient(...)`，简写会连 background-image
+   一起写入，导致全局只覆盖 background-color 的禁用规则失效，禁用「测试」仍是实色紫。 */
+.quick-actions :deep(.el-button--primary:not(:disabled):not(.is-disabled)) {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   border: none;
   box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
 }
 
-.quick-actions :deep(.el-button--primary:hover) {
+.quick-actions :deep(.el-button--primary:hover:not(:disabled)) {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
 }
