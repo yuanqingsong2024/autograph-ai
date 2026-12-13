@@ -28,8 +28,15 @@ from backend.repositories.temp_result_repository import TempResultRepository
 
 
 def _require_postgresql() -> None:
+    """本用例只在 PostgreSQL 分支有缺陷语义。
+
+    非 PG 环境 **skip**（⚠️ 不能算通过——缺陷只在 PG 暴露；也⛔ 不能 fail——
+    SQLite 基线全量不允许新增设计性红）。口径与
+    test_pgwrite_quota_param_binding.py 一致。
+    PG 环境下本用例由 .github/workflows/ci.yml 的「PostgreSQL · pytest」作业执行。
+    """
     if getattr(db_manager, "db_type", "sqlite") != "postgresql":
-        pytest.fail(
+        pytest.skip(
             "本用例必须在 PostgreSQL 环境运行（AG_TEST_DATABASE_URL=postgresql://.../xxx_test），"
             "SQLite TEXT 列不回显 PG timestamp without time zone 的截断行为。"
             f"当前 db_type={getattr(db_manager, 'db_type', 'sqlite')!r}"
@@ -210,8 +217,14 @@ print(TempResultRepository().is_session_expired(sys.argv[1]), end="")
             # venv 路径与 worktree 路径，在 CI / 其他机器上必然 FileNotFoundError。
             # 与 backend/tests/conftest.py 的动态路径推导口径一致
             # （见 conftest 里禁止硬编码主仓绝对路径的兜底断言）。
+            # 仓库根 = 本文件上溯 4 层（backend/tests/integration/x.py → 仓库根）；
+            # 子进程以仓库根为 cwd 才能 import backend.*（命名空间包，backend/ 无 __init__.py）。
             _project_root = os.path.dirname(
-                os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                os.path.dirname(
+                    os.path.dirname(
+                        os.path.dirname(os.path.abspath(__file__))
+                    )
+                )
             )
             py = sys.executable
             results = {}
