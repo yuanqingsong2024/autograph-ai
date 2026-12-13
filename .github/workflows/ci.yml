@@ -227,15 +227,38 @@ jobs:
 
       # conftest.py 读到 AG_TEST_DATABASE_URL 后会自行 alembic upgrade head
       # 并按 ORM 模型补表（tests/conftest.py 顶部），此处无需重复迁移。
+      # 这些用例在 SQLite 下按项目约定 skip（缺陷只在 PG 暴露），
+      # 因此必须在 PG 下由本作业真正执行，否则等于永不运行。
+      #
+      # 文件清单不能硬编码：develop 与 release 分支的测试文件集不同
+      # （release 缺 tests/api/test_be5_pg_boolean_dialect.py），
+      # 硬编码会让 pytest 直接报 usage error（exit code 4）整轮失败。
+      # => 先筛出本分支上实际存在的文件再跑。
       - name: Run PostgreSQL-only integration tests
         run: |
-          pytest -q --tb=short \
-            tests/integration/test_pgwrite_execute_query_commit.py \
-            tests/integration/test_pgwrite_execute_query_write_semantics.py \
-            tests/integration/test_pgwrite_quota_param_binding.py \
-            tests/integration/test_pgwrite_retain_tz.py \
-            tests/integration/test_qmark_literal_conversion.py \
+          set -euo pipefail
+          candidates=(
+            tests/integration/test_pgwrite_execute_query_commit.py
+            tests/integration/test_pgwrite_execute_query_write_semantics.py
+            tests/integration/test_pgwrite_quota_param_binding.py
+            tests/integration/test_pgwrite_retain_tz.py
+            tests/integration/test_qmark_literal_conversion.py
             tests/api/test_be5_pg_boolean_dialect.py
+          )
+          found=()
+          for f in "${candidates[@]}"; do
+            if [ -f "$f" ]; then
+              found+=("$f")
+            else
+              echo "[skip] 本分支不存在: $f"
+            fi
+          done
+          if [ ${#found[@]} -eq 0 ]; then
+            echo "本分支没有任何 PG 专属用例文件，跳过。"
+            exit 0
+          fi
+          echo "本分支存在的 PG 专属用例：${found[*]}"
+          pytest -q --tb=short "${found[@]}"
 
   postgres-migrations:
     name: PostgreSQL · Alembic migrations
