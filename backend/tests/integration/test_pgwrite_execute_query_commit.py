@@ -37,10 +37,15 @@ from backend.core.database_config import db_manager
 
 
 def _require_postgresql() -> None:
-    """本用例只在 PostgreSQL 分支有缺陷语义；SQLite 下 autocommit 不会暴露缺陷，
-    直接 fail 并提示正确用法（避免把 SQLite 通过误当"缺陷已修复"）。"""
+    """本用例只在 PostgreSQL 分支有缺陷语义；SQLite 下 autocommit 不会暴露缺陷。
+
+    非 PG 环境 **skip**（⚠️ 不能算通过——缺陷只在 PG 暴露；也⛔ 不能 fail——
+    SQLite 基线全量不允许新增设计性红）。口径与
+    test_pgwrite_quota_param_binding.py 一致。
+    PG 环境下本用例由 .github/workflows/ci.yml 的「PostgreSQL · pytest」作业执行。
+    """
     if getattr(db_manager, "db_type", "sqlite") != "postgresql":
-        pytest.fail(
+        pytest.skip(
             "本用例必须在 PostgreSQL 环境运行（AG_TEST_DATABASE_URL=postgresql://.../xxx_test），"
             "SQLite 的 autocommit 行为不会暴露 execute_query 无 commit 缺陷。"
             f"当前 db_type={getattr(db_manager, 'db_type', 'sqlite')!r}"
