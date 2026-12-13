@@ -382,7 +382,11 @@ class GEOAnalyzer:
         if word_count == 0:
             return {"score": 0, "level": "unknown", "issues": ["内容为空"]}
 
-        avg_sentence_len = metrics["char_count"] / sentences if sentences else 0.0
+        # N16：平均句长必须与页面展示的「字数」同源（字数 ÷ 句数）。
+        # 原实现用 char_count（含标点）作分子，页面展示的 word_count 是
+        # total_words ⇒ 同一页出现「81 字，平均句子长度 30.7」（92/3），
+        # 与 81/3=27 自相矛盾。此处统一为 word_count / sentence_count。
+        avg_sentence_len = word_count / sentences if sentences else 0.0
 
         score = 100
         issues: List[str] = []
@@ -729,8 +733,13 @@ class GEOAnalyzer:
                     "type": "content_type",
                     "priority": "high",
                     "category": f"{ContentTypeConfig.get_config(content_type)['name']}优化",
-                    "message": f"[{content_type.upper()}] {action}",
+                    # C-G5：message 必须是可直接展示的真实建议文本。
+                    # 原实现前缀 [ARTICLE] 等内容类型占位符会原样透传到分析页
+                    # （11 条建议中 6 条带占位），此处不再拼占位，内容类型改由
+                    # content_type / category 字段承载。
+                    "message": action,
                     "action": action,
+                    "content_type": content_type,
                     "impact": "针对内容类型的特定优化建议",
                 })
 
@@ -739,8 +748,9 @@ class GEOAnalyzer:
                     "type": "content_type",
                     "priority": "medium",
                     "category": f"{ContentTypeConfig.get_config(content_type)['name']}优化",
-                    "message": f"[{content_type.upper()}] {action}",
+                    "message": action,
                     "action": action,
+                    "content_type": content_type,
                     "impact": "针对内容类型的优化建议",
                 })
 
@@ -776,8 +786,10 @@ class GEOAnalyzer:
             summary += " 建议添加 FAQ 结构以提升引用率。"
 
         # 添加内容类型说明
+        # C-G5：不用 [通用] 之类方括号占位前缀，改为自然中文句式，
+        # 避免摘要被误当占位符展示。
         if content_type_name != "通用":
-            summary = f"[{content_type_name}] {summary}"
+            summary = f"按{content_type_name}内容类型评估，{summary}"
 
         return summary
 

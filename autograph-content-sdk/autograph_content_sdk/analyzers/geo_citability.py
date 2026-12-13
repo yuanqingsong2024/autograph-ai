@@ -16,6 +16,7 @@ GEO Citability Score 分析器
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -64,6 +65,10 @@ class StatisticsMetrics:
     stats_per_500_words: float            # 每500词数据点数
     sourced_claims: int                  # 有来源的声明数
     total_claims: int                     # 总声明数
+    # C-S7：建议文案必须能按**实际字数**给出口径，否则只会输出
+    # 「每 500 词 0.0 个数据点」这种无法行动的空话。
+    total_words: int = 0                  # 实际字数（中英数混排字符口径）
+    stats_found: int = 0                  # 实际检测到的数据点段落数
 
 
 @dataclass
@@ -358,6 +363,9 @@ class GEOCitabilityScorer:
                     'statsPer500Words': round(statistics.stats_per_500_words, 1),
                     'sourcedClaims': statistics.sourced_claims,
                     'totalClaims': statistics.total_claims,
+                    # C-S7：回传实际字数与实测数据点数，供页面按真实字数解释建议
+                    'totalWords': statistics.total_words,
+                    'statsFound': statistics.stats_found,
                 },
                 'authority': {
                     'score': round(authority.score, 1),
@@ -627,6 +635,8 @@ class GEOCitabilityScorer:
             stats_per_500_words=stats_per_500,
             sourced_claims=sourced_claims,
             total_claims=total_claims,
+            total_words=total_words,
+            stats_found=stats_found,
         )
 
     def _score_authority(
@@ -731,12 +741,20 @@ class GEOCitabilityScorer:
         # 统计密度建议
         stats = breakdown['statistics']
         if stats.stats_per_500_words < 3:
+            # C-S7：建议必须按**实际字数**给出可执行目标，而不是复述
+            # 「每 500 词 0.0 个数据点」。目标 = 实际字数按每 500 字 5 个
+            # 折算（至少 1 个），并说明当前实测数据点个数。
+            target_points = max(1, math.ceil(stats.total_words / 500 * 5)) if stats.total_words else 1
+            if stats.total_words:
+                basis = f"当前正文 {stats.total_words} 字，实测 {stats.stats_found} 个数据点"
+            else:
+                basis = f"当前正文无有效字数统计，实测 {stats.stats_found} 个数据点"
             suggestions.append(GEOSuggestion(
                 category='statistics',
                 priority='medium',
                 impact=5,
                 title='增加统计数据和来源',
-                description=f'当前每500词 {stats.stats_per_500_words:.1f} 个数据点，建议增加到 5 个，并标注来源',
+                description=f'{basis}；建议按每 500 字 5 个数据点的密度补充到 {target_points} 个，并标注来源',
             ))
 
         # 自包含性建议
