@@ -110,12 +110,22 @@ async def optimize_content(
             )
 
         optimizer = get_content_optimizer()
-        result = await optimizer.optimize_content(
-            content=request.content,
-            optimization_type=request.optimization_type,
-            user_id=current_user["id"],
-            save_history=True
-        )
+        try:
+            result = await optimizer.optimize_content(
+                content=request.content,
+                optimization_type=request.optimization_type,
+                user_id=current_user["id"],
+                save_history=True
+            )
+        except Exception:
+            # 执行链路异常：回滚已扣额度，保证「消费」与「产出」同源
+            quota_manager.release_optimize(current_user["id"])
+            raise
+
+        if not result.get("success") or not result.get("history_id"):
+            # B-S1：优化未成功 / 未落历史记录 ⇒ 不该扣额度，
+            # 否则会出现「本月已用 1、历史 0 次」的三处矛盾。
+            quota_status = quota_manager.release_optimize(current_user["id"])
 
         if result.get("success"):
             try:
@@ -175,7 +185,8 @@ async def get_optimization_history(
             message="获取优化历史成功",
             data={
                 "histories": histories,
-                "total": len(histories)
+                # B-S1：真实总数（COUNT(*)），不再用受 limit 截断的 len(histories)
+                "total": await optimizer.count_history(current_user["id"])
             },
         )
     except Exception as e:
@@ -247,6 +258,10 @@ async def get_quota(
     try:
         quota_status = get_quota_manager().get_quota_status(current_user["id"])
         usage_quota = await get_usage_tracker().check_quota(current_user["id"])
+
+        # B-S1 三处同源：今日 / 本月 / 历史 由配额服务**一次解析**给出
+        # （唯一数据源 = optimization_history），此处不再二次推算，避免两套口径。
+
         return BaseResponse(
             message="获取 SEO 配额成功",
             data={
