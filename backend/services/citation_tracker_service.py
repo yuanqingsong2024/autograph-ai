@@ -21,6 +21,22 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+class JinaAuthError(Exception):
+    """Jina 检索鉴权相关失败（未配置 key / key 无效）。
+
+    与「上游故障」分开，便于调用方与用户区分「凭据问题（自己能修）」
+    和「服务故障（联系管理员）」两种完全不同的处置路径。message 为可读中文。
+
+    state 属性（三态机读标识，避免调用方按中文文案做字符串嗅探）：
+      - "unconfigured"：运行环境没有 JINA_READER_API_KEY（发起请求前就判定）
+      - "invalid_key" ：key 已配置但上游返回 401/403（凭据无效/过期）
+    """
+
+    def __init__(self, message: str, state: str = "unconfigured") -> None:
+        super().__init__(message)
+        self.state = state
+
+
 # 免费档可选平台白名单（5 选 1），与付费全平台集合解耦。
 # youcom/phind 不加入 AI_PLATFORMS，避免扩大付费档扫描范围。
 FREE_TIER_PLATFORMS = {
@@ -146,6 +162,9 @@ class CitationResult:
     # F8: 中文匹配增强
     matched_by: Optional[str] = None  # "url" | "title_ngram" | None
     confidence: Optional[str] = None  # "high" | "low" | None
+    # BE-R1-3：失败态机读标识（"unconfigured" | "invalid_key" | "upstream"）。
+    # 让路由层按标识映射 HTTP 状态与文案，而不是嗅探 error_message 中文。
+    error_state: Optional[str] = None
 
 
 @dataclass
@@ -249,7 +268,8 @@ class CitationTracker:
         content: str,
         title: str = "",
         platform: str = "doubao",
-        keywords: Optional[List[str]] = None
+        keywords: Optional[List[str]] = None,
+        raise_on_error: bool = False,
     ) -> CitationResult:
         """
         检查内容是否在指定 AI 平台被引用
@@ -302,12 +322,19 @@ class CitationTracker:
                 confidence=result.get("confidence"),
             )
         except Exception as e:
+            # BE-R1-3 红线：鉴权/上游失败**不得**被静默降级成「检测完成」。
+            # 路由层传 raise_on_error=True 时向上抛，由路由映射成可读的 4xx/5xx；
+            # 默认（批量扫描/历史调用点）保持返回带 error_message 的结果对象，
+            # 同时把三态标识写进 error_state，供调用方精确映射（不嗅探中文）。
             logger.error(f"Citation check failed for {platform}: {str(e)}")
+            if raise_on_error:
+                raise
             return CitationResult(
                 platform=platform,
                 platform_name=platform_config["name"],
                 was_cited=False,
                 error_message=str(e),
+                error_state=getattr(e, "state", None) or "upstream",
                 search_query=primary_keyword,
                 scanned_at=datetime.now().isoformat(),
             )
@@ -327,16 +354,23 @@ class CitationTracker:
         # 构建搜索 URL
         search_url = f"https://s.jina.ai/{keyword}"
         
+        # BE-R1-3 三态①：未配置 Jina reader key —— 可读中文，明确「缺什么 + 去哪配」。
+        # 不带 key 时 s.jina.ai 会返回 401，但那是「无凭据」而非「凭据无效」，
+        # 必须在发起请求前就区分开，不能让两者都退化成「401」。
+        if not self.jina_api_key:
+            raise JinaAuthError(
+                "未配置 Jina reader key：请到 设置 → API 服务 配置 JINA_READER_API_KEY 后重试",
+                state="unconfigured",
+            )
+
         headers = {
+            "Authorization": f"Bearer {self.jina_api_key}",
             "Accept": "application/json",
         }
-        
-        if self.jina_api_key:
-            headers["Authorization"] = f"Bearer {self.jina_api_key}"
-        
+
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(search_url, headers=headers)
-            
+
             if response.status_code == 200:
                 result = response.json()
                 
@@ -371,7 +405,20 @@ class CitationTracker:
                 else:
                     return {"was_cited": False}
             else:
-                raise Exception(f"Jina API error: {response.status_code}")
+                # BE-R1-3 三态②/③：key 已配置时的失败要区分「凭据无效」与「上游故障」。
+                # 401/403 = key 无效或过期（凭据问题，用户可自行修正）；
+                # 其余 4xx/5xx = 上游/服务故障（非凭据问题，联系管理员）。
+                # ⛔ 任何一种都不得静默降级成「检测完成」。
+                if response.status_code in (401, 403):
+                    raise JinaAuthError(
+                        f"Jina reader key 无效或已过期（HTTP {response.status_code}）："
+                        f"请到 设置 → API 服务 检查并更新 JINA_READER_API_KEY",
+                        state="invalid_key",
+                    )
+                raise Exception(
+                    f"Jina 检索服务上游故障（HTTP {response.status_code}）："
+                    f"请稍后重试；若持续失败请联系管理员检查服务日志"
+                )
 
     async def scan_platforms(
         self,
@@ -379,6 +426,7 @@ class CitationTracker:
         title: str = "",
         keywords: Optional[List[str]] = None,
         platform_ids: Optional[List[str]] = None,
+        raise_on_error: bool = False,
     ) -> List[CitationResult]:
         """
         扫描显式指定的平台列表（服务层不感知档位，由调用方解析出平台集合）。
@@ -388,6 +436,8 @@ class CitationTracker:
             title: 内容标题
             keywords: 自定义关键词
             platform_ids: 要扫描的平台 id 列表；None 表示扫描本实例的全部平台
+            raise_on_error: True 时任一平台失败即向上抛（路由层用于避免「错误」与
+                「检测完成」并存），False 时逐平台降级为带 error_message 的结果
 
         Returns:
             各平台的引用结果列表
@@ -396,7 +446,9 @@ class CitationTracker:
             platform_ids = list(self.platforms.keys())
 
         tasks = [
-            self.check_citation(content, title, platform_id, keywords)
+            self.check_citation(
+                content, title, platform_id, keywords, raise_on_error=raise_on_error
+            )
             for platform_id in platform_ids
         ]
 

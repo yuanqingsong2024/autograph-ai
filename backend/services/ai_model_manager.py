@@ -250,9 +250,21 @@ class AIModelManager:
             AIModelAdapter实例
         """
         model = model or self.default_model
-        
+
         if not model:
-            raise AIModelError("未配置任何AI模型")
+            # BE-R1-1：缺默认模型时给可读中文原因（缺什么 + 去哪配），不再抛
+            # 「未配置任何AI模型」这种无指引文案。区分两种空态：
+            #   ① 全站一个适配器都没有 → 供应商/key/模型都没配
+            #   ② 有适配器但没定默认 → 仅缺「设为默认」这一步
+            if not self.adapters:
+                raise AIModelError(
+                    "尚未配置可用的 AI 模型：请到 设置 → AI 模型 添加供应商"
+                    "（填写 API Key）并至少添加一个模型后重试"
+                )
+            raise AIModelError(
+                "已配置 AI 模型但未设置默认模型：请到 设置 → AI 模型 选择一个模型"
+                "并设为默认模型后重试"
+            )
         
         adapter = self.adapters.get(model)
         if not adapter:
@@ -282,6 +294,7 @@ class AIModelManager:
         Returns:
             生成结果
         """
+        await self.ensure_ready()
         adapter = self.get_adapter(model)
         result = await adapter.generate_text(
             prompt=prompt,
@@ -331,6 +344,7 @@ class AIModelManager:
             user_id: 用户ID，用于记录使用情况
             **kwargs: 其他参数
         """
+        await self.ensure_ready()
         adapter = self.get_adapter(model)
         result = await adapter.generate_image(
             prompt=prompt,
@@ -381,6 +395,7 @@ class AIModelManager:
         Returns:
             生成结果
         """
+        await self.ensure_ready()
         adapter = self.get_adapter(model)
         result = await adapter.chat(
             messages=messages,
@@ -456,17 +471,47 @@ class AIModelManager:
         """
         从数据库重新加载模型配置
         用于配置更新后刷新模型管理器
-        
+
         Args:
             db: 数据库会话
         """
         # 清空现有适配器
         self.adapters.clear()
         self.default_model = None
-        
+
         # 重新加载
         await self._load_from_database(db)
         logger.info("已从数据库重新加载模型配置")
+
+    async def ensure_ready(self) -> None:
+        """确保「按用户取默认模型」的可靠路径可用（BE-R1-1）。
+
+        **为什么必须有这一步**：`initialize()` 有 `_initialized` 早退守卫，
+        应用启动时若 DB 还没有模型配置（线上三表 0 行的真实空态），单例就会以
+        「0 个适配器」定形。用户在【设置 → AI 模型】添加供应商 + Key + 模型后，
+        DB 里有数据了，但**进程内单例永远不再读 DB** ⇒ 业务链路持续报
+        「未配置任何AI模型」，且重启才生效 —— 这正是走查里「配了也没用」的根因。
+
+        本方法在**每次业务调用前**兜底：单例当前没有任何可用模型时，主动从 DB
+        重新加载一次（新表 ai_providers + ai_provider_models 优先，回退旧表）。
+        ⛔ 不做「返回固定模型」之类的假成功：DB 仍为空时依旧取不到，报错可读。
+
+        幂等：已有默认模型且适配器非空 ⇒ 直接返回，不重复查库。
+        """
+        if self.default_model and self.adapters:
+            return
+        try:
+            from backend.core.database import AsyncSessionLocal
+
+            async with AsyncSessionLocal() as db:
+                await self._load_from_database(db)
+            self._initialized = True
+            if self.default_model:
+                logger.info("✅ 业务调用触发从 DB 补加载模型配置，默认模型: %s", self.default_model)
+            else:
+                logger.warning("⚠️  业务调用触发从 DB 补加载，但 DB 中仍无可用模型配置")
+        except Exception as exc:  # noqa: BLE001 — 补加载失败不改变既有行为，仅留痕
+            logger.warning("⚠️  从 DB 补加载模型配置失败（继续按现有配置执行）: %s", exc)
     
     async def test_model(self, model: str) -> bool:
         """

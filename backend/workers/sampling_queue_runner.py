@@ -80,8 +80,11 @@ def expire_stale_runs(db, *, now: datetime | None = None) -> int:
         if should_expire:
             run.status = "failed"
             run.error_code = "RUN_EXPIRED"
+            # BE-R1-4（C-S4）：幽灵运行被回收后必须留下可读原因，否则列表只显示
+            # 「失败」而无任何指引，用户无法判断该去启用问题集还是等超时重试。
             run.error_summary = (
-                "运行长时间无进展，已自动过期（排队超时或执行租约失效）"
+                "运行长时间无进展，已自动过期（排队超时或执行租约失效）。"
+                "请确认采样 worker 是否在运行，然后重新发起运行"
             )[:200]
             run.completed_at = now
             run.lease_owner = None

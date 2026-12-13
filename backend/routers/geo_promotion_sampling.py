@@ -52,6 +52,9 @@ def run_response(run: Any) -> SamplingRunResponse:
         total_count=run.total_count,
         succeeded_count=run.succeeded_count,
         failed_count=run.failed_count,
+        # BE-R1-4（C-S4）：创建/取消响应同样带失败原因，避免「失败 0/1」无原因
+        error_code=getattr(run, "error_code", None),
+        error_summary=getattr(run, "error_summary", None),
         created_at=run.created_at,
     )
 

@@ -5,11 +5,19 @@ from fastapi import APIRouter, HTTPException, Depends, Body
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 from datetime import datetime
+import logging
 
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from backend.core.database import get_db
+from backend.models.db_models import AIProvider, AIProviderModel, AIModelConfig, APIKeyModel
 from backend.services.ai_model_manager import get_model_manager, initialize_model_manager
 from backend.services.ai_adapters.base_adapter import AIModelError
 from backend.services.usage_tracker import get_usage_tracker
 from backend.middleware.auth_middleware import get_current_user
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai-models"])
 
@@ -258,6 +266,159 @@ async def get_usage_statistics(
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"获取统计失败: {str(e)}")
+
+
+@router.get("/config-readiness")
+async def get_config_readiness(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """AI 生成链路的前置配置就绪度（A-S3 / FE-R1e 契约）。
+
+    **为什么需要这个端点**：前端「配置统计」此前只能拿 `/models` 的 `total` 得出
+    「AI模型 0/0 未设置默认模型」，但**缺什么、去哪配**无法结构化表达，用户只能
+    看到一个 0/0。本端点把三块前置条件拆成结构化事实 + 可操作引导：
+
+      ai:         {providers, models, enabled_models, has_default_model,
+                   default_model, missing[], next_action}
+      platforms:  {total, configured, enabled, missing[], next_action}
+      api_services:{configured, types[], missing[], next_action}
+      ready:      bool（三者是否都满足）
+      missing:    [str] 汇总缺项（可读中文）
+
+    ⛔ 线上三张表 0 行时如实返回 0 与 missing（不编造「已就绪」）。
+    """
+    user_id = int(current_user["id"])
+
+    # ---- ① AI 模型：新表优先（ai_providers + ai_provider_models），回退旧表 ----
+    providers_total = db.query(func.count(AIProvider.id)).scalar() or 0
+    enabled_providers = (
+        db.query(func.count(AIProvider.id))
+        .filter(AIProvider.is_enabled == True)  # noqa: E712
+        .scalar()
+        or 0
+    )
+    models_total = (
+        db.query(func.count(AIProviderModel.id))
+        .join(AIProvider, AIProviderModel.provider_id == AIProvider.id)
+        .filter(AIProvider.is_enabled == True)  # noqa: E712
+        .scalar()
+        or 0
+    )
+    enabled_models = (
+        db.query(func.count(AIProviderModel.id))
+        .join(AIProvider, AIProviderModel.provider_id == AIProvider.id)
+        .filter(
+            AIProvider.is_enabled == True,  # noqa: E712
+            AIProviderModel.is_enabled == True,  # noqa: E712
+        )
+        .scalar()
+        or 0
+    )
+    default_model_row = (
+        db.query(AIProviderModel)
+        .join(AIProvider, AIProviderModel.provider_id == AIProvider.id)
+        .filter(
+            AIProviderModel.is_default == True,  # noqa: E712
+            AIProviderModel.is_enabled == True,  # noqa: E712
+            AIProvider.is_enabled == True,  # noqa: E712
+        )
+        .first()
+    )
+    # 旧表兜底（兼容旧配置中心写入的数据）
+    legacy_models = db.query(func.count(AIModelConfig.id)).scalar() or 0
+    legacy_default = (
+        db.query(AIModelConfig).filter(AIModelConfig.is_default == True).first()  # noqa: E712
+        if legacy_models
+        else None
+    )
+
+    manager = get_model_manager()
+    manager_default = manager.default_model
+    has_default_model = bool(default_model_row or legacy_default or manager_default)
+    default_model_name = (
+        (default_model_row.model_id if default_model_row else None)
+        or (getattr(legacy_default, "model_name", None) if legacy_default else None)
+        or manager_default
+    )
+
+    ai_missing: List[str] = []
+    if providers_total == 0 and legacy_models == 0:
+        ai_missing.append("未添加 AI 供应商（需填写 API Key）")
+    elif models_total == 0 and legacy_models == 0:
+        ai_missing.append("供应商下未添加任何模型")
+    if not has_default_model and (models_total or legacy_models):
+        ai_missing.append("未设置默认模型")
+
+    # ---- ② 发布平台（与 /publishing/platforms 同源，避免口径分裂）----
+    platforms_total = platforms_configured = platforms_enabled = 0
+    try:
+        from backend.services.sqlite_platform_config_service import (
+            SQLitePlatformConfigService,
+        )
+
+        cfg = SQLitePlatformConfigService().get_user_platform_configs(user_id)
+        for _key, item in (cfg.get("platforms") or {}).items():
+            platforms_total += 1
+            if item.get("configured"):
+                platforms_configured += 1
+            if item.get("configured") and item.get("enabled"):
+                platforms_enabled += 1
+    except Exception as exc:  # noqa: BLE001 — 配置源不可用不应让整个端点 500
+        logger.warning("配置就绪度：发布平台读取失败: %s", exc)
+
+    # ---- ③ 数据/API 服务（用户级 api_keys，代表已配的外部数据源凭据）----
+    api_keys = (
+        db.query(APIKeyModel)
+        .filter(APIKeyModel.user_id == user_id, APIKeyModel.is_active == True)  # noqa: E712
+        .all()
+    )
+    api_types = sorted({(k.provider or "").strip().lower() for k in api_keys if k.provider})
+    api_configured = len(api_types)
+
+    ready = bool(has_default_model and platforms_configured > 0)
+
+    def _section_missing(*parts: tuple[bool, str]) -> List[str]:
+        return [msg for ok, msg in parts if not ok]
+
+    return {
+        "success": True,
+        "data": {
+            "ai": {
+                "providers": providers_total,
+                "enabled_providers": enabled_providers,
+                "models": models_total or legacy_models,
+                "enabled_models": enabled_models or legacy_models,
+                "has_default_model": has_default_model,
+                "default_model": default_model_name,
+                "missing": ai_missing,
+                "next_action": "" if not ai_missing else "设置 → AI 模型：添加供应商（填 API Key）→ 添加模型 → 设为默认",
+            },
+            "platforms": {
+                "total": platforms_total,
+                "configured": platforms_configured,
+                "enabled": platforms_enabled,
+                "missing": _section_missing(
+                    (platforms_configured > 0, "未配置任何发布平台"),
+                ),
+                "next_action": "" if platforms_configured else "设置 → 发布平台：连接至少一个平台账号",
+            },
+            "api_services": {
+                "configured": api_configured,
+                "types": api_types,
+                "missing": _section_missing(
+                    (api_configured > 0, "未配置任何 API 服务（如 DataForSEO / Jina）"),
+                ),
+                "next_action": "" if api_configured else "设置 → API 服务：配置所需的数据源 API Key",
+            },
+            "ready": ready,
+            "missing": (
+                ai_missing
+                + _section_missing((platforms_configured > 0, "未配置任何发布平台"))
+                + _section_missing((api_configured > 0, "未配置任何 API 服务"))
+            ),
+        },
+    }
 
 
 @router.get("/health")

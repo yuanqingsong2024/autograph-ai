@@ -46,19 +46,30 @@ async def test_remove_tracked_keyword_only_removes_owned_row(db):
 
 @pytest.mark.asyncio
 async def test_builtin_engine_returns_keywords_without_provider(monkeypatch):
-    """B-S2 修复后的新契约：关键词发现走内置研究引擎，不再需要外部 provider。
+    """B-S2 契约（BE-R1-2 升级版）：关键词来自内置引擎，指标来自真实数据源。
 
-    契约要点：provider 标注为 "builtin"（数据来源是内置引擎，不是外部 AI 供应商），
-    且不配置任何 provider 也能返回真实关键词（走查 B-S2：点击后报
-    「关键词发现 provider 未配置」，结果区永远空着）。
+    原意图保留 —— 「不再需要外部 AI provider，provider 标注 builtin」。
+    新契约（修复空壳）：搜索量/竞争度/CPC 必须来自真实指标数据源；
+    未配置时**如实返回可读错误 + 空行**，⛔ 不再返回 20 条字段全空的空壳
+    （空壳正是 B-S2 的走查现象：关键词为空、「/月」、「¥」）。
     """
     # 关闭联网相关搜索，确保用例离线可重复（不依赖外部搜索可达性）
     monkeypatch.setenv("KEYWORD_RESEARCH_ALLOW_NETWORK", "0")
+    monkeypatch.delenv("DATAFORSEO_API_KEY", raising=False)
 
     result = await seo_keywords.discover_keywords("seed", 20, {"id": 1})
+    # 关键词来源仍是内置引擎（坏的是指标数据源，不是引擎）
     assert result.data["provider"] == "builtin"
-    assert result.data["keywords"], "内置引擎应能给出关键词，不能恒为空"
+    # 引擎确实产出了候选词（不是「provider 未配置」占位桩）
+    core = await seo_keywords._expand_keywords_core("seed", 20, 1)
+    assert core["keywords"], "内置引擎应能给出关键词，不能恒为空"
     assert isinstance(result.data["groups"], dict)
+    # 指标数据源未配置 ⇒ 空行 + 可读原因，⛔ 不是 20 条空壳
+    assert result.success is False
+    assert result.data["keywords"] == []
+    assert result.data["metrics_provider"] == "not_configured"
+    assert result.data["missing_config"] == ["DATAFORSEO_API_KEY"]
+    assert "未配置" in (result.message or "")
 
     research = await seo_keywords.research_keyword("seed", {"id": 1})
     assert research.data["keyword"] == "seed"
@@ -90,7 +101,9 @@ async def test_engine_failure_returns_explicit_empty_data_and_readable_reason(mo
     result = await seo_keywords.discover_keywords("seed", 20, {"id": 1})
     assert result.data["keywords"] == []
     assert result.data["groups"] == {}
-    assert result.data["provider"] is None
+    # provider 恒为内置引擎（BE-R1-2 契约稳定，前端据此区分「引擎坏了」与「指标源没配」）
+    assert result.data["provider"] == "builtin"
+    assert result.data["metrics_available"] is False
     assert result.success is False
     assert "失败" in (result.message or ""), f"失败原因必须可读，实际：{result.message!r}"
 
