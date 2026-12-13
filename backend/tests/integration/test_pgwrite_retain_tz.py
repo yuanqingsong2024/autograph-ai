@@ -190,6 +190,7 @@ class TestPgExpiryTimeZoneAgnostic:
         旧实现在 CST 进程读 UTC 墙钟会提前 8h 误判过期（本用例差异即红）。
         """
         _require_postgresql()
+        import os
         import subprocess
         import sys
 
@@ -205,16 +206,24 @@ import sys
 from backend.repositories.temp_result_repository import TempResultRepository
 print(TempResultRepository().is_session_expired(sys.argv[1]), end="")
 '''
-            py = "/Volumes/software/new-code/autograph.ai/backend/venv/bin/python"
+            # 解释器与工作目录必须动态推导：原实现硬编码了作者本机的
+            # venv 路径与 worktree 路径，在 CI / 其他机器上必然 FileNotFoundError。
+            # 与 backend/tests/conftest.py 的动态路径推导口径一致
+            # （见 conftest 里禁止硬编码主仓绝对路径的兜底断言）。
+            _project_root = os.path.dirname(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            )
+            py = sys.executable
             results = {}
             for tzname in ("Asia/Shanghai", "Etc/UTC"):
                 env = dict(__import__("os").environ)
                 env["TZ"] = tzname
                 env.pop("PYTHONPATH", None)
                 env.pop("VIRTUAL_ENV", None)
+                # 子进程需要能 import backend.*（命名空间包），故以仓库根为 cwd
                 proc = subprocess.run(
                     [py, "-c", probe, sid],
-                    cwd="/Volumes/software/new-code/autograph.ai/.worktrees/t_8aabf6b7",
+                    cwd=_project_root,
                     env=env, capture_output=True, text=True, timeout=60,
                 )
                 assert proc.returncode == 0, f"TZ={tzname} 子进程失败: {proc.stderr}"
