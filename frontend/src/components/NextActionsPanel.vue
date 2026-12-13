@@ -58,12 +58,27 @@
           </el-icon>
         </template>
       </el-empty>
+
+      <!--
+        A-S4 / N-D：审计报告探测失败时的**如实但不打扰**说明。
+        审计任务没跑成 ⇒ 后端 400。这是预期内的失败（不是服务故障），
+        所以不再升级成全局 Toast（那会每次登录都弹一次「数据验证失败」），
+        但也不能吞掉 —— 这里用一行弱化的提示条如实告知「为什么没有 Top issue 摘要」。
+      -->
+      <p
+        v-if="auditNotice"
+        class="audit-probe-notice"
+        role="status"
+        data-testid="next-actions-audit-notice"
+      >
+        {{ auditNotice }}
+      </p>
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, computed } from 'vue'
 import {
   Guide,
   ArrowRight,
@@ -80,9 +95,19 @@ import { useNextActions, type NextAction } from '@/composables/useNextActions'
 const {
   loading,
   actions,
+  signals,
   loadSignals,
   navigateToAction,
 } = useNextActions()
+
+// A-S4 / N-D：审计报告探测失败的如实说明（只在确实失败时出现，成功时为空）
+// ⚠️ 对 signals 做防御性访问：面板挂载在仪表盘首屏，composable 形状漂移时
+//    绝不能把整个仪表盘搞崩（那是比缺一条提示严重得多的回退）。
+const auditNotice = computed(() => {
+  const s = signals?.value
+  if (!s?.auditReportUnavailable) return ''
+  return s.auditReportNotice || '最近一次审计没有可用报告，暂时只显示问题数量'
+})
 
 // 图标映射
 const iconMap: Record<string, any> = {
@@ -279,5 +304,21 @@ onMounted(() => {
   :deep(.el-empty__description) {
     margin-top: 8px;
   }
+}
+
+/*
+ * A-S4 / N-D：审计探测失败的提示条。
+ * 刻意弱化（次级文字色、小字号、无边框底色），做到「如实但不打扰」——
+ * 不是 Toast、不是弹窗，只是把「为什么没有 Top issue 摘要」讲清楚。
+ */
+.audit-probe-notice {
+  margin: 10px 0 0 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border-radius: 8px;
+  word-break: break-word;
 }
 </style>

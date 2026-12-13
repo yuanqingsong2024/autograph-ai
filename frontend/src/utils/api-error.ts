@@ -58,3 +58,33 @@ export function serializeErrorDetail(detail: unknown): string | null {
     return null;
   }
 }
+
+/**
+ * N-C：从「字典形态」的 detail 里取出后端给的中文原因。
+ *
+ * 缺陷现场：后端返回
+ *   detail = { error_code: "CITATION_PROVIDER_UNAVAILABLE",
+ *              message: "未配置 Jina 检索服务，无法进行引用检测。请在部署配置中提供…" }
+ * 前端直接 serializeErrorDetail ⇒ 渲染成一坨 JSON：
+ *   详细信息：{"error_code":"…","message":"…"}
+ * 用户读到的是机器码 + 转义引号，完全读不出「要去哪配 Key」。
+ *
+ * 这里优先取 detail.message（后端已写好的可读中文），取不到再退回序列化。
+ * ⚠️ 只在 detail 是**对象**且含 message 字符串字段时生效；
+ *    字符串形态 / 数组形态（FastAPI 422）的既有行为不变。
+ */
+export function extractDetailMessage(detail: unknown): string | null {
+  if (
+    detail !== null &&
+    typeof detail === "object" &&
+    !Array.isArray(detail)
+  ) {
+    const obj = detail as { message?: unknown; msg?: unknown };
+    for (const candidate of [obj.message, obj.msg]) {
+      if (typeof candidate === "string" && candidate.trim().length > 0) {
+        return candidate.trim();
+      }
+    }
+  }
+  return null;
+}

@@ -38,11 +38,88 @@ export function isContributionAtCap(item: CitabilityBreakdownItem): boolean {
 /**
  * 建议影响度展示：impact 为「预估提分（贡献分）」，封顶 100%。
  * 修复 C-S7「影响 500%/1000%/300% 超 100%」——根因是把贡献分当比例 × 100。
+ *
+ * ⚠️ 本函数是**旧口径**（百分比），保留供历史/兼容调用。
+ * N-A：后端已明确 `impact_unit = "score_points"`（impact 是「预估提分分数」，
+ * 非百分比，impact_note 要求「+{impact} 分」）⇒ 新代码请改用
+ * `formatImpactByUnit(impact, impact_unit)`，⛔ 不要把分数渲染成百分比。
  */
 export function formatImpactPercent(impact: number | undefined | null): string | null {
   if (impact === undefined || impact === null || Number.isNaN(impact)) return null;
   const capped = Math.max(0, Math.min(100, impact));
   return `${capped.toFixed(0)}%`;
+}
+
+/**
+ * impact 单位（后端契约，backend/routers/geo_score.py）：
+ * - `score_points`：impact 是「预估提升分数」，展示为「+N 分」
+ * - 缺省 / 未知：回落旧口径（百分比），但**不再封顶 100**（未知单位时不做假设）
+ */
+export type ImpactUnit = 'score_points' | 'percent' | 'unknown';
+
+/** 把后端返回的 impact_unit 归一成受控类型 */
+export function normalizeImpactUnit(unit: string | undefined | null): ImpactUnit {
+  const key = String(unit ?? '').trim().toLowerCase();
+  if (key === 'score_points') return 'score_points';
+  if (key === 'percent' || key === 'percentage' || key === '%') return 'percent';
+  return 'unknown';
+}
+
+/**
+ * N-A：按后端 impact_unit 选择单位渲染影响度。
+ *
+ * 后端契约（geo_score.py）：
+ *   impact_unit = "score_points"
+ *   impact_note = "impact 为预估提升分数（0-10 分），非百分比；展示请用「+{impact} 分」"
+ *
+ * ⇒ score_points 必须渲染成「+5 分」；⛔ 绝不能渲染成「5%」。
+ */
+export function formatImpactByUnit(
+  impact: number | undefined | null,
+  unit: string | undefined | null,
+): string | null {
+  if (impact === undefined || impact === null || Number.isNaN(impact)) return null;
+  const numeric = Number(impact);
+  if (!Number.isFinite(numeric)) return null;
+  const normalized = normalizeImpactUnit(unit);
+  if (normalized === 'score_points') {
+    // 「+N 分」：正数带 + 号，负数带 - 号，0 展示为「+0 分」保持同构
+    const rounded = Math.round(numeric * 10) / 10;
+    const sign = rounded > 0 ? '+' : '';
+    return `${sign}${rounded} 分`;
+  }
+  if (normalized === 'percent') {
+    return `${numeric.toFixed(0)}%`;
+  }
+  // 未知单位：⛔ 不猜单位语义，直接回落「N 分」？——不，更保守：
+  // 未知单位时只给裸数值 + 「分」也不对（后端说 0-10 分，但契约可能变）。
+  // 采取最保守做法：不给单位，直接展示数值并由调用方决定是否展示该标签。
+  return `${numeric}`;
+}
+
+/**
+ * N-B：建议分类码 → 中文文案。
+ *
+ * 后端 analyzer（autograph_content_sdk/analyzers/geo_citability.py）产出的
+ * category 取值：answer_block / structure / statistics / freshness。
+ * ⛔ 页面不得把未映射的机器码直接丢给用户看。
+ */
+export const CITABILITY_SUGGESTION_CATEGORY_LABELS: Record<string, string> = {
+  answer_block: '答案块',
+  structure: '内容结构',
+  statistics: '数据支撑',
+  freshness: '时效性',
+};
+
+/**
+ * N-B：建议分类码 → 中文文案（未知码回落「其它建议」，⛔ 绝不渲染原始机器码）。
+ */
+export function citabilitySuggestionCategoryLabel(
+  category: string | undefined | null,
+): string {
+  const key = String(category ?? '').trim().toLowerCase();
+  if (!key) return '其它建议';
+  return CITABILITY_SUGGESTION_CATEGORY_LABELS[key] ?? '其它建议';
 }
 
 /** 总分 = 各维原始贡献分之和（后端口径），供页面直接展示算式 */

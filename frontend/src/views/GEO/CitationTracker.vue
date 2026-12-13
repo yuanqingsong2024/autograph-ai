@@ -534,6 +534,8 @@ import {
   FREE_TIER_PLATFORMS,
   FREE_TIER_UPGRADE_HINT,
 } from './citationPlatforms'
+// N-C：检索服务「未配置 / 鉴权失败」的可操作文案
+import { describeProviderConfigIssue } from './citationProviderErrors'
 
 // 状态
 const activeTab = ref('check')
@@ -765,6 +767,18 @@ function extractCheckError(error: unknown): string {
   return e?.response?.data?.message || e?.message || '检测失败'
 }
 
+/**
+ * N-C：Jina 检索服务「未配置」的可操作文案。
+ *
+ * 缺陷根因：后端返回 503 + error_code=CITATION_PROVIDER_UNAVAILABLE（未配置 Key），
+ * 但页面此前按「服务器错误 + 稍后重试」呈现 ⇒ 误导（未配置时重试永远不会成功）。
+ *
+ * 契约：未配置 / 鉴权失败 = **配置问题**（文案指向「去哪配」）；
+ *       超时 / 5xx 上游故障 = 暂时故障（才适用「稍后重试」）。
+ *
+ * 判定与文案在 citationProviderErrors.ts（独立模块，便于单测）。
+ */
+
 // 检测
 async function handleCheck() {
   if (!checkForm.content) {
@@ -806,7 +820,10 @@ async function handleCheck() {
     }
   } catch (error: unknown) {
     // 错误态可见，不假成功 toast
-    ElMessage.error(extractCheckError(error))
+    // N-C：配置类失败（未配置 / 鉴权失败）给**可操作**文案；
+    //      ⛔ 不用「服务器错误 + 稍后重试」（未配置时重试永远失败，是误导）。
+    const configIssue = describeProviderConfigIssue(error)
+    ElMessage.error(configIssue || extractCheckError(error))
   } finally {
     checking.value = false
   }

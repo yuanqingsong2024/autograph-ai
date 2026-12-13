@@ -252,8 +252,24 @@ describe("FE-R2d · C-S2 / N12 GEO 智能助手", () => {
 
   it("发送体 message 是字符串（seoChat.send 第一个参数直接是 message）", () => {
     expect(chatSrc).toContain("seoChat.send(message, props.orgId || '', conversationId.value)");
-    expect(chatSrc).toContain("const message = text || inputMessage.value.trim()");
     expect(chatSrc).toContain("typeof payload.content === 'string'");
+  });
+
+  // FIX-R1 · C-S2：模板上的 @click / @keydown.enter.ctrl 必须写成 sendMessage()（带括号）。
+  // 缺陷原状是 `@click="sendMessage"`（无括号）⇒ Vue 把 MouseEvent/KeyboardEvent
+  // 当第一个参数 text 传入 ⇒ message 恒为对象 ⇒ 后端 422。
+  // ⛔ 变异鉴别：把这两处改回无括号，本条立刻打红。
+  it("点击 / Ctrl+Enter 两条路径都写成 sendMessage()（事件对象不得污染 message）", () => {
+    expect(chatSrc).not.toMatch(/@click="sendMessage"/);
+    expect(chatSrc).not.toMatch(/@keydown\.enter\.ctrl="sendMessage"/);
+    expect(chatSrc).toMatch(/@click="sendMessage\(\)"/);
+    expect(chatSrc).toMatch(/@keydown\.enter\.ctrl="sendMessage\(\)"/);
+  });
+
+  // FIX-R1 · C-S2：函数内对非字符串入参做防御（第二道防线）。
+  it("sendMessage 对非字符串入参做防御（未来再漏括号也不会把事件对象发给后端）", () => {
+    expect(chatSrc).toContain("typeof text === 'string' ? text : ''");
+    expect(chatSrc).not.toContain("const message = text || inputMessage.value.trim()");
   });
 
   it("失败时保留用户输入并给出可读原因", () => {

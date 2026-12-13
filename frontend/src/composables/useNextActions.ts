@@ -40,6 +40,24 @@ const ACTION_IDS = {
   CITATION_PLAYBOOK: 'citation_playbook',
 } as const
 
+/**
+ * A-S4 / N-D：从审计报告探测失败里提取**可读且不打扰**的说明文案。
+ *
+ * 为什么要专门提取：审计任务没跑成时后端返回 400 + 中文原因（如
+ * 「审计任务已失败，无可用报告：没有页面分析成功」）。这个原因对用户是有意义的
+ * （告诉 TA 审计没成功），但**不该**升级成全局 Toast 打扰全站。
+ * ⛔ 只用于「探测型请求」的局部呈现，绝不放回全局拦截器。
+ */
+export function extractAuditProbeNotice(err: unknown): string {
+  const data = (err as {
+    response?: { data?: { detail?: unknown; message?: unknown } }
+  })?.response?.data
+  const raw = data?.detail ?? data?.message
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (text) return `最近一次审计没有可用报告：${text}`
+  return '最近一次审计没有可用报告，暂时只显示问题数量'
+}
+
 export function useNextActions() {
   const router = useRouter()
 
@@ -61,6 +79,11 @@ export function useNextActions() {
     citabilityLoading: false,
     briefLoading: false,
     citationLoading: false,
+    // A-S4 / N-D：最近一次审计报告**探测失败**（如「审计任务已失败，无可用报告」）。
+    // 该失败是预期内的（审计没跑成），不是服务故障 ⇒ 不弹全局 Toast，
+    // 但必须如实呈现一条不打扰的说明，让用户知道「Top issue 摘要缺失」的真实原因。
+    auditReportUnavailable: false,
+    auditReportNotice: null as string | null,
   })
 
   // 生成的行动列表
@@ -210,8 +233,15 @@ export function useNextActions() {
 
         // 可选增强：尝试拉取报告 Top issue 摘要。
         // 拿不到就只保留计数与路由，禁止编造假 issue 标题。
+        //
+        // A-S4 / N-D：这是**探测型请求** —— 审计任务可能从未跑过 / 跑失败，
+        // 后端此时返回 400（如「审计任务已失败，无可用报告：没有页面分析成功」）。
+        // 这属于预期内的失败，不是服务故障 ⇒ 传 { silent: true } 让响应拦截器
+        // 跳过全局错误提示（否则每次登录仪表盘都必弹一次「数据验证失败」Toast）。
+        // ⛔ silent 只跳过**提示**：错误照常 reject，调用方仍能感知失败，
+        //    并在页面上以一条不打扰的说明如实呈现（auditReportUnavailable / auditReportNotice）。
         try {
-          const reportRes = await websiteAudit.getReport(latestAudit.id) as {
+          const reportRes = await websiteAudit.getReport(latestAudit.id, { silent: true }) as {
             success: boolean
             data?: AuditReport
           }
@@ -220,8 +250,12 @@ export function useNextActions() {
             const text = (top.description || '').trim() || (top.type || '').trim()
             signals.value.auditTopIssue = text || null
           }
+          signals.value.auditReportUnavailable = false
+          signals.value.auditReportNotice = null
         } catch (reportErr) {
           console.warn('[NextActions] 拉取审计 Top issue 失败，仅保留计数:', reportErr)
+          signals.value.auditReportUnavailable = true
+          signals.value.auditReportNotice = extractAuditProbeNotice(reportErr)
         }
       }
       // 无历史时保持 auditFixCount=0, auditTopPriority=null（诚实空态）
@@ -232,6 +266,9 @@ export function useNextActions() {
       signals.value.auditCriticalCount = 0
       signals.value.auditTopPriority = null
       signals.value.auditTopIssue = null
+      // 历史列表本身就拉不到 ⇒ 同样如实说明，不假装有数据
+      signals.value.auditReportUnavailable = true
+      signals.value.auditReportNotice = extractAuditProbeNotice(err)
     } finally {
       signals.value.citabilityLoading = false
     }

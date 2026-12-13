@@ -31,11 +31,20 @@ export interface GEOScoreResult {
     category: string
     priority: 'high' | 'medium' | 'low'
     impact: number
+    /**
+     * N-A：impact 的单位。后端 geo_score.py 固定返回 `"score_points"`
+     * （impact 是「预估提升分数」0-10 分，非百分比；impact_note 要求「+{impact} 分」）。
+     */
+    impact_unit?: string
     title: string
     description: string
     // 后端分析器返回可选优化示例（键：before/after，见 GEOSuggestion.example）
     example?: { before?: string; after?: string } | null
   }[]
+  /** N-A：响应级 impact 单位（同 suggestions[].impact_unit） */
+  impact_unit?: string
+  /** N-A：后端给出的单位说明（如「impact 为预估提升分数…展示请用「+{impact} 分」」） */
+  impact_note?: string
   quotable_sentences: string[]
   word_count: number
   analyzed_at: string

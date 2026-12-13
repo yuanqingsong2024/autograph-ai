@@ -176,9 +176,14 @@ export const websiteAudit = {
 
   /**
    * 获取完整审计报告
+   *
+   * A-S4 / N-D：审计「从未跑过 / 跑失败」时后端返回 400（如「审计任务已失败，无可用报告」）。
+   * 这属于**预期内的探测失败**（不是服务故障），调用方（如 useNextActions 的仪表盘信号探测）
+   * 可传 `{ silent: true }` 让响应拦截器跳过全局错误提示，避免每次登录都弹一次 Toast。
+   * ⛔ silent 只跳过**提示**，错误照常 reject —— 调用方仍能感知失败并自行给出如实呈现。
    */
-  getReport: (reportId: number) =>
-    service.get(`/website-audit/${reportId}/report`),
+  getReport: (reportId: number, config?: { silent?: boolean }) =>
+    service.get(`/website-audit/${reportId}/report`, config),
 
   /**
    * 分页获取页面审计结果

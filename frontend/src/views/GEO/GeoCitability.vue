@@ -236,18 +236,18 @@
                       {{ getPriorityLabel(suggestion.priority) }}
                     </el-tag>
                     <el-tag
-                      v-if="formatImpactPercent(suggestion.impact)"
+                      v-if="formatImpact(suggestion)"
                       size="small"
                       effect="plain"
                     >
-                      影响: {{ formatImpactPercent(suggestion.impact) }}
+                      影响: {{ formatImpact(suggestion) }}
                     </el-tag>
                   </div>
                 </template>
                 <div class="suggestion-body">
                   <p class="suggestion-desc">{{ suggestion.description }}</p>
                   <div class="suggestion-category">
-                    <el-tag size="small" effect="plain">{{ suggestion.category }}</el-tag>
+                    <el-tag size="small" effect="plain">{{ suggestionCategoryLabel(suggestion.category) }}</el-tag>
                   </div>
                   
                   <!-- 深链行动按钮 -->
@@ -470,7 +470,12 @@ import { geoScore, type GEOScoreResult, type GEOBreakdown } from '@/api/modules/
 import { geoSchema, type GenerateSchemaRequest } from '@/api/modules/geoSchema';
 import { tryTakeHandoff } from '@/utils/handoff';
 import SchemaGeneratorDrawer from '@/components/SchemaGeneratorDrawer.vue';
-import { formatImpactPercent, sumContributions, hasExplicitDateSignal } from './citabilityDisplay';
+import {
+  formatImpactByUnit,
+  citabilitySuggestionCategoryLabel,
+  sumContributions,
+  hasExplicitDateSignal,
+} from './citabilityDisplay';
 import {
   citabilityGradeLabel,
   CITABILITY_AUTHORITY_NAME,
@@ -513,6 +518,28 @@ const errorMessage = ref('');
 type UiSuggestion = (GEOScoreResult['suggestions'][number]) & { checked?: boolean };
 type UiScoreResult = Omit<GEOScoreResult, 'suggestions'> & { suggestions: UiSuggestion[] };
 const result = ref<UiScoreResult | null>(null);
+
+/**
+ * N-A：建议影响度展示 —— 按后端 impact_unit 选单位。
+ *
+ * 根因：页面此前无条件用 formatImpactPercent 把 impact 渲染成「5%」，而后端
+ * geo_score.py 明确 impact_unit="score_points"、impact_note 要求「+{impact} 分」
+ * ⇒ 前端必须按 impact_unit 选单位，⛔ 不得把分数渲染成百分比。
+ *
+ * 单位来源优先级：单条建议的 impact_unit → 响应级 impact_unit → 未知。
+ */
+function formatImpact(suggestion: { impact?: number; impact_unit?: string }): string | null {
+  const unit = suggestion?.impact_unit ?? result.value?.impact_unit ?? null;
+  return formatImpactByUnit(suggestion?.impact, unit);
+}
+
+/**
+ * N-B：建议分类码 → 中文文案。
+ * ⛔ 不得把未映射的机器码（structure / statistics / answer_block）直接丢给用户看。
+ */
+function suggestionCategoryLabel(category: string | undefined | null): string {
+  return citabilitySuggestionCategoryLabel(category);
+}
 
 // F5: 缓存状态
 const isCached = ref(false);

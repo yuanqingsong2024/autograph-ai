@@ -5,7 +5,7 @@
 
 import { ElMessage, ElMessageBox, ElNotification } from "element-plus";
 import { getPlanName } from "@/utils/planNames";
-import { serializeErrorDetail } from "@/utils/api-error";
+import { serializeErrorDetail, extractDetailMessage } from "@/utils/api-error";
 import {
   isSessionExpiredError,
   isUnauthenticatedError,
@@ -41,7 +41,13 @@ type ServerErrorCode =
   | "PLAN_LIMIT_EXCEEDED"
   | "PLAN_FREEZED"
   | "PLAN_NO_ORG"
-  | "PLAN_IDENTITY_MISSING";
+  | "PLAN_IDENTITY_MISSING"
+  /**
+   * N-C：检索/观察服务「未配置」类错误码（后端 citation_tracker.py）。
+   * 语义是**配置问题**（重试永远不会成功），⛔ 不得套用「服务器错误 + 稍后重试」。
+   */
+  | "CITATION_PROVIDER_UNAVAILABLE"
+  | "OBSERVATION_PROVIDER_UNAVAILABLE";
 
 /** 错误消息配置 */
 interface ErrorMessageConfig {
@@ -247,6 +253,28 @@ const ERROR_MESSAGES = {
     duration: 8000,
   },
 
+  /**
+   * N-C：检索服务「未配置」（Jina Reader API Key 缺失）。
+   *
+   * 根因：后端返回 503 + error_code=CITATION_PROVIDER_UNAVAILABLE，此前前端按
+   * HTTP 状态码归类成 SERVER_ERROR ⇒ 弹出「服务器错误 / 稍后重试」。
+   * 但「未配置」是**配置问题**，重试永远不会成功 ⇒ 那条建议是误导。
+   *
+   * 契约：未配置 / 鉴权失败 = 配置问题（文案指向「去哪配」）；
+   *       超时 / 5xx = 暂时故障（才适用「稍后重试」）。
+   */
+  PROVIDER_NOT_CONFIGURED: {
+    title: "检索服务未配置",
+    message:
+      "未配置 Jina 检索服务（引用检测 / AI 引用观察）无法运行，请在「设置 → API 服务」中填入 JINA_READER_API_KEY 后重试",
+    actions: [
+      "前往「设置 → API 服务」填写 JINA_READER_API_KEY",
+      "保存后重新发起检测",
+    ],
+    type: "warning",
+    duration: 8000,
+  },
+
   // 业务逻辑错误
   BUSINESS_ERROR: {
     title: "操作失败",
@@ -425,6 +453,10 @@ const SERVER_ERROR_CODE_MAP: Record<ServerErrorCode, string> = {
   PLAN_FREEZED: "PLAN_FREEZED",
   PLAN_NO_ORG: "PLAN_NO_ORG",
   PLAN_IDENTITY_MISSING: "PLAN_IDENTITY_MISSING",
+  // N-C：检索服务未配置 —— 是「配置问题」不是「服务器故障」。
+  // ⛔ 不得让它落到 getErrorTypeByStatus(503) ⇒ SERVER_ERROR（那会给出无效的「稍后重试」）。
+  CITATION_PROVIDER_UNAVAILABLE: "PROVIDER_NOT_CONFIGURED",
+  OBSERVATION_PROVIDER_UNAVAILABLE: "PROVIDER_NOT_CONFIGURED",
 };
 
 function getErrorTypeByServerCode(code: string | undefined): string | null {
@@ -607,7 +639,11 @@ export function showFriendlyError(
     // C-S1 / C-S2 / C-S3：后端 detail 可能是 dict/list（FastAPI 422 校验错误、
     // 业务路由的 details 对象）。直接 String() 会渲染成 `[object Object]`，
     // 用户读不出原因 ⇒ 统一走 serializeErrorDetail 转成可读 JSON 文本。
+    // N-C：字典形态的 detail 若带 message，先取后端已写好的中文原因，
+    //      避免把 {"error_code":…,"message":…} 整坨 JSON 甩给用户。
     customMessage =
+      extractDetailMessage(data?.detail) ??
+      extractDetailMessage(data?.message) ??
       serializeErrorDetail(data?.detail) ??
       serializeErrorDetail(data?.message);
     quotaData = data?.data || null;

@@ -117,7 +117,7 @@
         :rows="2"
         :placeholder="'问我任何关于 SEO/GEO 的问题... (Ctrl+Enter 发送)'"
         resize="none"
-        @keydown.enter.ctrl="sendMessage"
+        @keydown.enter.ctrl="sendMessage()"
         @keydown.enter.shift="inputMessage += '\n'"
       />
       <el-button
@@ -125,7 +125,7 @@
         :loading="isLoading"
         :disabled="!inputMessage.trim()"
         class="send-btn"
-        @click="sendMessage"
+        @click="sendMessage()"
       >
         <el-icon><Promotion /></el-icon>
       </el-button>
@@ -326,8 +326,15 @@ function formatTime(date: Date): string {
 }
 
 // 发送消息
+// C-S2：模板上的 `@keydown.enter.ctrl` / `@click` 必须写成 `sendMessage()`（带括号）。
+// 若写成 `sendMessage`（无括号），Vue 会把 KeyboardEvent / MouseEvent 当作第一个
+// 参数 `text` 传入 ⇒ `text` 恒为事件对象（truthy）⇒ 请求体的 message 变成对象 ⇒
+// 后端 422「message 字段类型错误」。⛔ 不得改回无括号写法。
+// 这里的入参防御是第二道防线：即便将来别处再漏写括号，也绝不会把事件对象发给后端。
 async function sendMessage(text?: string) {
-  const message = text || inputMessage.value.trim()
+  // 非字符串入参一律视为「未传文本」：事件对象 / null / undefined 都不得进入请求体
+  const explicitText = typeof text === 'string' ? text : ''
+  const message = explicitText || inputMessage.value.trim()
   if (!message || isLoading.value) return
 
   // C-S2：先记住用户这次输入，失败时原样还回输入框（不再「一发失败就没了」）
