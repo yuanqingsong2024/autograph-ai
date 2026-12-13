@@ -353,12 +353,24 @@
             </el-card>
           </template>
 
-          <!-- 初始状态 -->
-          <el-empty v-if="!auditLoading && !auditResult && !compareResult && !auditError" description="输入网站 URL 开始 GEO 审计">
-            <template #image>
-              <el-icon :size="60"><Cpu /></el-icon>
-            </template>
-          </el-empty>
+          <!-- 初始状态（C-G3：原先 el-empty 只占右上角，右栏下方留 ~711px 死空白 ⇒
+               改为撑满右栏的引导块，把空白转成「审计会产出什么」的说明） -->
+          <div
+            v-if="!auditLoading && !auditResult && !compareResult && !auditError"
+            class="result-placeholder"
+            data-testid="result-placeholder"
+          >
+            <el-icon class="result-placeholder__icon" :size="48"><Cpu /></el-icon>
+            <p class="result-placeholder__title">输入网站 URL 开始 GEO 审计</p>
+            <p class="result-placeholder__desc">
+              审计完成后，这里会给出 GEO 总分、五个维度得分、问题页面清单与修复建议。
+            </p>
+            <ul class="result-placeholder__steps">
+              <li>在左侧填写网站 URL（必填），可选目标平台与内容类型</li>
+              <li>点「开始审计」，结果按维度分档展示，可导出报告</li>
+              <li>填「竞争对手」可再跑一次竞品 GEO 对比</li>
+            </ul>
+          </div>
         </div>
       </div>
     </div>
@@ -665,6 +677,49 @@ function getUrlPath(url: string): string {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+/* C-G3：结果区引导块撑满右栏高度，把「半屏空白」变成有内容的引导区 */
+.result-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: var(--radius-md, 12px);
+  background: var(--el-fill-color-blank);
+  color: var(--el-text-color-secondary);
+
+  &__icon {
+    color: var(--el-text-color-placeholder);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  &__desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  &__steps {
+    margin: 4px 0 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--el-text-color-regular);
+  }
 }
 
 .tool-card,

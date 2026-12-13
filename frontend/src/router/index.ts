@@ -569,6 +569,19 @@ const router = createRouter({
 // 已对 token 做过一次有效性验证的标记（仅首次导航验证，避免每次跳转都阻塞等待 verify-token）
 let tokenVerified = false;
 
+/**
+ * C-M3：登记「导航待定」，必须排在**所有其它 beforeEach 之前**。
+ *
+ * Why 不能排在最后：下面的鉴权守卫里有真实网络 await（`initializeUser()`
+ * 校验 token）。若把登记放在它之后，那次网络请求的整段时间里 pending 仍是旧值，
+ * 外壳就不会渲染骨架 —— 用户看到的正是「数秒空白」这个原始缺陷。
+ * 放在最前 ⇒ 导航一开始（页面 chunk 与守卫都还没走完）骨架就上屏。
+ */
+router.beforeEach((_to, _from, next) => {
+  markRoutePending();
+  next();
+});
+
 router.beforeEach(async (to, from, next) => {
   // 开始进度条
   NProgress.start();
@@ -658,14 +671,31 @@ router.beforeEach(async (to, from, next) => {
 });
 
 import { closeAllErrorNotifications } from "@/utils/error-handler";
+import {
+  markFirstRendered,
+  markRoutePending,
+  markRouteSettled,
+} from "@/utils/route-pending";
 
-router.afterEach(() => {
+router.afterEach((to, _from, failure) => {
   // 结束进度条
   NProgress.done();
+  // C-M3：只有**成功落地**的导航才算「首屏已渲染」。
+  // 被重定向/中止（failure 非空）时真实页面还没出现，标记完成会让紧随其后的
+  // 那次跳转（例如未登录 ⇒ /login）在 chunk 加载期间撤掉骨架，又退回一屏空白。
+  if (!failure) {
+    markRouteSettled();
+    markFirstRendered();
+  }
   // A-S4：切换页面时清除仍在的全局错误提示，杜绝「跨页残留 + 文案漂移」。
   // 错误文案绑定的是发起该请求时的操作上下文（如创作中心的采样/审计），
   // 残留到别的页面就成了与当前页无关的突兀报错 ⇒ 统一在路由切换后关闭。
   closeAllErrorNotifications();
+});
+
+// 导航失败/被中止同样要退出待定态，否则骨架会一直挂着
+router.onError(() => {
+  markRouteSettled();
 });
 
 export default router;

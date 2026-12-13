@@ -167,7 +167,15 @@
             </el-table-column>
             <el-table-column label="最近运行" width="120">
               <template #default="{ row }">
+                <!-- N6：最近运行时间按行懒加载，加载中显示骨架条（不显示「…」占位） -->
                 <span
+                  v-if="isLastRunPending(row)"
+                  class="ai-visibility-tracker__last-run-skeleton"
+                  data-testid="last-run-loading"
+                  aria-label="最近运行加载中"
+                />
+                <span
+                  v-else
                   class="ai-visibility-tracker__last-run"
                   data-testid="last-run"
                   >{{ lastRunText(row) }}</span
@@ -276,7 +284,7 @@ const PAGE_SIZE = 10;
 
 const router = useRouter();
 
-const loading = ref(false);
+const loading = ref(true);
 const listError = ref<string | null>(null);
 const trackers = ref<AITracker[]>([]);
 const total = ref(0);
@@ -299,6 +307,14 @@ const questionSets = ref<Array<{ id: number; label: string; frozen: boolean }>>(
 const campaignNameMap = ref<Record<number, string>>({});
 /** last_run_id → created_at 懒加载缓存 */
 const lastRunTimeMap = ref<Record<number, string>>({});
+/**
+ * N6：最近运行时间的按行懒加载在途标记（last_run_id → 是否仍在加载）。
+ *
+ * Why：原先加载中直接渲染「…」，用户看到的是「数据缺失」而不是「正在加载」。
+ * 改为在途期间渲染骨架条、回来后才渲染真实时间；取不到时显示「—」（未知），
+ * 不再把「未知」和「加载中」混成同一个「…」。
+ */
+const lastRunPending = ref<Record<number, boolean>>({});
 /** 模型供应商配置：契约无检测接口 ⇒ 默认已配置（见交接文档降级项） */
 const providerConfigured = ref(true);
 
@@ -356,21 +372,35 @@ async function loadTrackers(): Promise<void> {
 
 async function loadLastRunTime(tracker: AITracker): Promise<void> {
   if (tracker.last_run_id == null) return;
+  const runId = tracker.last_run_id;
+  lastRunPending.value = { ...lastRunPending.value, [runId]: true };
   try {
     const { runs } = await listRunsInner(tracker.id);
     const run = runs.find((r) => r.id === tracker.last_run_id);
     if (run) {
-      lastRunTimeMap.value[tracker.last_run_id] = run.created_at;
+      lastRunTimeMap.value = {
+        ...lastRunTimeMap.value,
+        [runId]: run.created_at,
+      };
     }
   } catch {
-    // 静默：最近运行时间拿不到就显示占位
+    // 静默：最近运行时间拿不到 ⇒ 渲染层显示「—」（未知），不再用「…」冒充加载中
+  } finally {
+    lastRunPending.value = { ...lastRunPending.value, [runId]: false };
   }
+}
+
+/** N6：该行的最近运行时间是否仍在加载（加载中渲染骨架条） */
+function isLastRunPending(tracker: AITracker): boolean {
+  if (tracker.last_run_id == null) return false;
+  return lastRunPending.value[tracker.last_run_id] === true;
 }
 
 function lastRunText(tracker: AITracker): string {
   if (tracker.last_run_id == null) return "尚未运行";
   const created = lastRunTimeMap.value[tracker.last_run_id];
-  return created ? formatShortTime(created) : "…";
+  // 加载中由骨架条占位（见 isLastRunPending）；拿不到时间如实显示「—」
+  return created ? formatShortTime(created) : "—";
 }
 
 async function loadBrands(): Promise<void> {
@@ -657,6 +687,38 @@ onMounted(() => {
 .ai-visibility-tracker__last-run {
   font-size: 13px;
   color: var(--el-text-color-secondary);
+}
+
+/* N6：最近运行时间在途期间的骨架条（替代原先的「…」文字占位） */
+.ai-visibility-tracker__last-run-skeleton {
+  display: inline-block;
+  width: 64px;
+  height: 12px;
+  vertical-align: middle;
+  border-radius: var(--radius-sm, 4px);
+  background: var(--el-fill-color-darker, var(--el-fill-color));
+  overflow: hidden;
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--el-fill-color-blank, rgba(255, 255, 255, 0.6)),
+      transparent
+    );
+    animation: last-run-shimmer 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes last-run-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .ai-visibility-tracker__actions {

@@ -25,7 +25,15 @@
             </div>
           </template>
           
-          <div v-if="brands.length" class="brands-grid">
+          <!-- C-G3/N3：加载中只显示骨架，数据回来再判空（原先首帧直接判空 ⇒ 闪「暂无追踪的品牌」） -->
+          <el-skeleton
+            v-if="loading"
+            :rows="3"
+            animated
+            data-testid="brands-loading"
+          />
+
+          <div v-else-if="brands.length" class="brands-grid">
             <div
               v-for="brand in brands"
               :key="brand.id"
@@ -58,7 +66,23 @@
               </div>
             </div>
           </div>
-          <el-empty v-else description="暂无追踪的品牌" :image-size="60" />
+          <!-- C-G3：空态收敛 + 引导文案（原先是孤立 el-empty，卡片下留 ~318px 死空白） -->
+          <div v-else class="brands-empty" data-testid="brands-empty">
+            <p class="brands-empty__title">还没有追踪中的品牌</p>
+            <p class="brands-empty__desc">
+              添加品牌后，Autograph 会按周期检查它在 AI 搜索中的引用情况，
+              并在本页展示引用次数与情感分布趋势。
+            </p>
+            <ol class="brands-empty__steps">
+              <li>点右上角「添加品牌」，填写品牌名称与官网</li>
+              <li>品牌加入后点击卡片，查看该品牌的引用趋势</li>
+              <li>系统设置 →「品牌档案」里的资料会自动注入分析上下文</li>
+            </ol>
+            <el-button type="primary" @click="showAddDialog = true">
+              <el-icon><Plus /></el-icon>
+              添加第一个品牌
+            </el-button>
+          </div>
         </el-card>
 
         <!-- 趋势图表 -->
@@ -133,6 +157,8 @@ const selectedBrand = ref<any>(null)
 const trendDays = ref(30)
 const trend = ref<any[]>([])
 const showAddDialog = ref(false)
+// C-G3/N3：首帧即加载中，避免「暂无追踪的品牌」空态先闪一下再跳数据
+const loading = ref(true)
 
 const addForm = reactive({
   name: '',
@@ -149,6 +175,7 @@ const totalNegative = computed(() => trend.value.reduce((sum, t) => sum + (t.neg
 const totalNeutral = computed(() => trend.value.reduce((sum, t) => sum + (t.neutral || 0), 0))
 
 async function loadBrands() {
+  loading.value = true
   try {
     // 统一响应解包：拦截器已按 success===false reject，resolve 即成功，直接读 data。
     // ⛔ 不判 res.code===200 —— BaseResponse 无 code 字段（实测 backend/models/schemas.py），
@@ -160,6 +187,8 @@ async function loadBrands() {
     }
   } catch (error) {
     console.error('加载品牌失败:', error)
+  } finally {
+    loading.value = false
   }
 }
 
@@ -252,6 +281,41 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
+}
+
+/* C-G3：空态收敛——引导块替代孤立 el-empty，避免卡片下大片死空白 */
+.brands-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0 4px;
+
+  &__title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  &__desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+    max-width: 620px;
+  }
+
+  &__steps {
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--el-text-color-regular);
+  }
 }
 
 .brand-card {

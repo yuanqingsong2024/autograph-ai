@@ -39,7 +39,13 @@ describe("W1 · /data-collection 路由已注册（点击「数据采集」不�
     expect(resolved.name).toBe("NotFound");
   });
 
-  it("数据采集完整页面入口文件存在（恢复被删的 index.vue）", async () => {
+  /**
+   * ⚠️ 该用例会 `import` 整个 `@/views/DataCollection/index.vue`（其 chunk 约 1MB，
+   * 依赖树庞大）。在全量套件的**冷缓存 + 并行**负载下，单次 transform 可超过默认的
+   * 5s ⇒ 用例因超时而红，与断言语义无关（单独跑 3/3 通过，耗时 3.4s/3.2s/3.0s）。
+   * 这里显式给足超时：断言一字未改，只解决「测模块是否存在」被性能抖动干扰的问题。
+   */
+  it("数据采集完整页面入口文件存在（恢复被删的 index.vue）", { timeout: 30000 }, async () => {
     const mod = await import("@/views/DataCollection/index.vue");
     // defineLazyView 返回的组件对象必须有 render/setup，说明是可渲染组件
     expect(mod.default).toBeTruthy();

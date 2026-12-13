@@ -29,6 +29,7 @@ declare module 'vue' {
     APIConfigNewComponentsServiceCard: typeof import('./src/components/APIConfigNew/components/ServiceCard.vue')['default']
     APIConfigNewComponentsTabHeader: typeof import('./src/components/APIConfigNew/components/TabHeader.vue')['default']
     APIConfigNewComponentsTestResultDialog: typeof import('./src/components/APIConfigNew/components/TestResultDialog.vue')['default']
+    AppBootSkeleton: typeof import('./src/components/AppBootSkeleton.vue')['default']
     BatchOperationsBatchActionBar: typeof import('./src/components/BatchOperations/BatchActionBar.vue')['default']
     BatchOperationsBatchConfirmDialog: typeof import('./src/components/BatchOperations/BatchConfirmDialog.vue')['default']
     BatchOperationsBatchSelector: typeof import('./src/components/BatchOperations/BatchSelector.vue')['default']
