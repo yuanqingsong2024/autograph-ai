@@ -233,7 +233,9 @@ jobs:
             tests/integration/test_pgwrite_execute_query_commit.py \
             tests/integration/test_pgwrite_execute_query_write_semantics.py \
             tests/integration/test_pgwrite_quota_param_binding.py \
-            tests/integration/test_pgwrite_retain_tz.py
+            tests/integration/test_pgwrite_retain_tz.py \
+            tests/integration/test_qmark_literal_conversion.py \
+            tests/api/test_be5_pg_boolean_dialect.py
 
   postgres-migrations:
     name: PostgreSQL · Alembic migrations
