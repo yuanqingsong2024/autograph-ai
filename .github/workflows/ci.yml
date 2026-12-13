@@ -6,11 +6,13 @@ on:
       - master
       - develop
       - feat/**
+      - release
   pull_request:
     branches:
       - master
       - develop
       - feat/**
+      - release
 
 env:
   DATABASE_TYPE: sqlite
