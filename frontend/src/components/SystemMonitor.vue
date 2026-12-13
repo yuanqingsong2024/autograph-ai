@@ -25,10 +25,16 @@
         <div class="overview-grid">
           <div class="overview-item">
             <div class="ov-label">CPU 使用率</div>
-            <!-- B-G1：CPU 使用率同源计算——左侧百分比和进度条都取 percent_total，进度条用 Math.round 仅影响条宽 -->
+            <!--
+              B-G1：同一 CPU 指标全站只出现一次、口径一致。
+              缺陷：文字走 toFixed(1)（1.1%）而 el-progress 默认 show-text 走 Math.round（1%），
+              同一卡片并列两个数字，用户无法判断哪个是真的。
+              修复：文字统一一位小数；进度条只表达长度（show-text=false），不再输出第二个数字。
+            -->
             <div class="ov-value">{{ cpuPercentLabel }}</div>
             <el-progress
               :percentage="cpuPercentRounded"
+              :show-text="false"
               :stroke-width="6"
               :color="system.cpu && system.cpu.percent_total > 80 ? '#e74c3c' : '#2ecc71'"
             />
@@ -117,6 +123,7 @@ const log = createLogger("SystemMonitor");
 import { ref, reactive, computed, onMounted } from "vue";
 import { Refresh } from "@element-plus/icons-vue";
 import { monitoring } from "@/api/modules/monitoringApi";
+import { formatCpuPercent, cpuBarPercent } from "@/utils/cpu-metric";
 
 const loading = ref(false);
 const costPeriod = ref("month");
@@ -136,13 +143,10 @@ const serviceRows = computed(() => {
   }));
 });
 
-// B-G1：CPU 使用率同源——百分比显示和进度条共用同一个 percent_total
-const cpuPercentLabel = computed(() =>
-  system.value?.cpu ? `${Number(system.value.cpu.percent_total).toFixed(1)}%` : '-',
-);
-const cpuPercentRounded = computed(() =>
-  system.value?.cpu ? Math.round(system.value.cpu.percent_total) : 0,
-);
+// B-G1：CPU 使用率口径统一走 utils/cpu-metric（唯一格式化入口）——
+// 文字一位小数、进度条只取条宽，不再各自 toFixed/Math.round 造出两个数字。
+const cpuPercentLabel = computed(() => formatCpuPercent(system.value?.cpu?.percent_total));
+const cpuPercentRounded = computed(() => cpuBarPercent(system.value?.cpu?.percent_total));
 
 const getAlertType = (level) => {
   const map = { critical: "danger", warning: "warning", info: "info", error: "danger" };

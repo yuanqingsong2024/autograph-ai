@@ -45,7 +45,20 @@
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
         >
-          <div class="stat-item modern-stat">
+          <!--
+            D-G8：计数器原来只有 Tooltip、点击毫无反应（看着像入口的死块）。
+            现三个计数器都可点击并跳转到对应列表页（内容库按类型筛选）。
+            role/tabindex/aria-label 让键盘与读屏也能操作，且能确认「点了会去哪」。
+          -->
+          <div
+            class="stat-item modern-stat is-clickable"
+            role="button"
+            tabindex="0"
+            :aria-label="counterAriaLabel('aiGeneration', 'AI生成')"
+            @click="goCounter('aiGeneration')"
+            @keydown.enter.prevent="goCounter('aiGeneration')"
+            @keydown.space.prevent="goCounter('aiGeneration')"
+          >
             <div class="stat-icon ai-generation">
               <el-icon><Lightning /></el-icon>
             </div>
@@ -64,7 +77,15 @@
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
         >
-          <div class="stat-item modern-stat">
+          <div
+            class="stat-item modern-stat is-clickable"
+            role="button"
+            tabindex="0"
+            :aria-label="counterAriaLabel('published', '已发布')"
+            @click="goCounter('published')"
+            @keydown.enter.prevent="goCounter('published')"
+            @keydown.space.prevent="goCounter('published')"
+          >
             <div class="stat-icon published">
               <el-icon><Upload /></el-icon>
             </div>
@@ -82,7 +103,15 @@
           placement="bottom"
           :effect="appStore.isDark ? 'dark' : 'light'"
         >
-          <div class="stat-item modern-stat">
+          <div
+            class="stat-item modern-stat is-clickable"
+            role="button"
+            tabindex="0"
+            :aria-label="counterAriaLabel('drafts', '草稿')"
+            @click="goCounter('drafts')"
+            @keydown.enter.prevent="goCounter('drafts')"
+            @keydown.space.prevent="goCounter('drafts')"
+          >
             <div class="stat-icon draft">
               <el-icon><EditPen /></el-icon>
             </div>
@@ -305,11 +334,23 @@ import {
   EditPen,
 } from "@element-plus/icons-vue";
 import { tooltipConfig } from "@/config/tooltips";
+// 注意：本文件是 <script setup>（JS，非 TS），不得写 `type X` 导入或类型注解
+import { resolveCounterTarget, counterAriaLabel } from "@/utils/navbar-counters";
 
 const route = useRoute();
 const router = useRouter();
 const appStore = useAppStore();
 const userStore = useUserStore();
+
+/**
+ * D-G8：顶部计数器点击跳转到对应列表页。
+ * 目标由 utils/navbar-counters 单一映射（内容库按类型筛选），
+ * 计数器因此不再是「只能弹 Tooltip 的死块」。
+ */
+function goCounter(key) {
+  const target = resolveCounterTarget(key);
+  return router.push({ path: target.path, query: target.query });
+}
 
 // 未上传头像时使用用户名首字母，避免出现空白头像占位
 const userInitials = computed(() => {
@@ -1014,6 +1055,22 @@ onUnmounted(() => {
   font-weight: 700;
   color: var(--color-text-primary);
   line-height: 1;
+}
+
+/* D-G8：计数器是可点击入口，指针与焦点环要能看出来 */
+.stat-item.modern-stat.is-clickable {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+
+  &:hover {
+    background-color: var(--theme-bg-tertiary, rgba(0, 0, 0, 0.04));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--action-primary, #409eff);
+    outline-offset: 2px;
+  }
 }
 
 /* 常驻文字标签：让三个计数器无需悬停即可读出含义（D-G8 / A-G3） */

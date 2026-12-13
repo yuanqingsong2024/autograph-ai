@@ -26,10 +26,27 @@
       <!-- 内容区域 -->
       <div class="app-main">
         <router-view v-slot="{ Component, route }">
-          <!-- A-G1：整页淡入只在「首次加载」播一次。之后 pageTransitionName 置空，
-               路由切换不再有任何整页 opacity 过渡（原来每次切页都 0.3s 淡入 + out-in
-               叠加，加上页眉/卡片入场动画接近 1 秒，首帧整页发白）。 -->
-          <transition :name="pageTransitionName" mode="out-in">
+          <!--
+            A-G1：整页淡入只在「首次加载」播一次。之后 pageTransitionName 置空，
+            路由切换不再有任何整页 opacity 过渡（原来每次切页都 0.3s 淡入 + out-in
+            叠加，加上页眉/卡片入场动画接近 1 秒，首帧整页发白）。
+
+            N5：路由切换后不得残留上一页内容。
+            两个根因都在这里：
+            1) keep-alive 的 include 原来是**硬编码名字数组**（Dashboard / DataCollection / …），
+               而仓库里的视图全是 index.vue、没有任何 SFC 声明 name ⇒ 名单与实际组件名对不上，
+               缓存边界退化成未定义行为，同一路由序列下时好时坏（「偶发」「第二下恢复」）。
+               现改为只认路由 meta.keepAlive 显式声明（见 utils/view-cache.ts），
+               未声明的页面一律不进缓存，每次进入都是新实例。
+            2) mode="out-in" 没有时长上限：出栈动画一旦丢 transitionend，
+               新页面会被一直挡在门外（URL 已变、屏幕仍是上一页）。
+               现给 transition 一个显式 :duration 上限。
+          -->
+          <transition
+            :name="pageTransitionName"
+            mode="out-in"
+            :duration="VIEW_TRANSITION_MAX_MS"
+          >
             <keep-alive :include="cachedViews">
               <component :is="Component" :key="route.path" />
             </keep-alive>
@@ -65,6 +82,7 @@ import { useUserStore } from "@/stores/user";
 import { useAgentStore } from "@/stores/agent";
 // A-G1：一次性「首次加载」开关（见 utils/page-intro.ts 的取舍说明）
 import { isFirstPageLoad, markPageIntroPlayed } from "@/utils/page-intro";
+import { resolveCachedViews, VIEW_TRANSITION_MAX_MS } from "@/utils/view-cache";
 import Sidebar from "./components/Sidebar.vue";
 import Navbar from "./components/Navbar.vue";
 import AgentLauncher from "@/components/Agent/AgentLauncher.vue";
@@ -75,11 +93,14 @@ const userStore = useUserStore();
 const agentStore = useAgentStore();
 const router = useRouter();
 
-// 缓存的视图组件
-const cachedViews = computed(() => {
-  // 这里可以根据需要配置需要缓存的页面
-  return ["Dashboard", "DataCollection", "AiGeneration", "SeoOptimize", "SeoKeywords", "SeoAnalyze"];
-});
+/**
+ * N5：缓存名单**只**由路由表显式声明派生（meta.keepAlive）。
+ *
+ * 不再维护一份与真实组件名对不上的硬编码名单：仓库里的视图都是 index.vue、
+ * 没有 SFC name，硬编码名单永远命中不了，缓存边界因此变成「有时缓存有时不缓存」，
+ * 表现为侧栏切换时偶发残留上一页内容。派生名单为空 ⇒ 一个页面都不缓存 ⇒ 不可能残留。
+ */
+const cachedViews = computed(() => resolveCachedViews(router.options.routes));
 
 /* ============================================================================
    A-G1：整页淡入只在「首次加载」播一次

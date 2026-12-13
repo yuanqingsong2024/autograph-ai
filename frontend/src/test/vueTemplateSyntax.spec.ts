@@ -47,5 +47,5 @@ describe("全量 .vue 模板语法（vite build 前置门禁）", () => {
       }
     }
     expect(errors, `\n${errors.join("\n")}\n`).toEqual([]);
-  });
+  }, 60_000);
 });

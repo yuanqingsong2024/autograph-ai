@@ -468,16 +468,86 @@ function getErrorTypeByCode(code: string): string | null {
  */
 type GlobalNoticeHandle = { close?: () => void } | null | undefined;
 
-const pendingGlobalNotices: GlobalNoticeHandle[] = [];
+/** 提示句柄 + 其所属的「提示会话世代」 */
+interface TrackedNotice {
+  handle: GlobalNoticeHandle;
+  epoch: number;
+}
+
+/**
+ * A-S4：提示的最长存活时间（ms）。
+ *
+ * 缺陷里那条 Toast「约 15 秒后才消失」就是没有任何时长上限的后果：
+ * 提示的 duration 由错误类型决定（6000~10000），叠加操作建议面板后观感更久，
+ * 用户切页后它仍挂在右上角。这里给所有提示一个硬上限，超过即关闭。
+ */
+export const MAX_NOTICE_LIFETIME_MS = 12000;
+
+/**
+ * A-S4：提示会话世代。
+ *
+ * 「Toast 只存活当前会话」——登录 / 登出 / 换号即视为新会话，
+ * 世代 +1 后旧世代的提示一律作废（不再显示，已显示的立即关闭）。
+ */
+let noticeEpoch = 0;
+
+const pendingGlobalNotices: TrackedNotice[] = [];
 
 /** 记录一个全局提示句柄（内部：自动清理已关闭的引用，避免数组无限增长） */
 function trackGlobalNotice(handle: GlobalNoticeHandle): void {
   if (!handle) return;
-  pendingGlobalNotices.push(handle);
+  pendingGlobalNotices.push({ handle, epoch: noticeEpoch });
   if (pendingGlobalNotices.length > 20) {
     // 只保留最近 20 条，足够覆盖一屏内的提示，防极端情况下数组膨胀
     pendingGlobalNotices.splice(0, pendingGlobalNotices.length - 20);
   }
+  // A-S4：硬上限兜底——即使 duration 很长（或为 0），也会在 MAX_NOTICE_LIFETIME_MS 后关闭
+  setTimeout(() => {
+    try {
+      handle?.close?.();
+    } catch (e) {
+      // 已关闭 / 组件已卸载时忽略
+    }
+  }, MAX_NOTICE_LIFETIME_MS);
+}
+
+/** 当前提示会话世代（测试断言用） */
+export function getNoticeEpoch(): number {
+  return noticeEpoch;
+}
+
+/**
+ * A-S4：开启一个新的提示会话（登录 / 登出 / 换号时调用）。
+ *
+ * 契约：Toast 只存活当前会话 ⇒ 世代 +1，并把上一个会话遗留的提示全部关闭。
+ * 返回新的世代号。
+ */
+export function startNotificationSession(): number {
+  noticeEpoch += 1;
+  closeAllErrorNotifications();
+  return noticeEpoch;
+}
+
+/**
+ * A-S4：清理**非当前世代**的提示。
+ *
+ * 用于异步请求在会话切换后才返回的竞态：迟到的错误属于旧会话，不应弹给新会话的用户。
+ * @returns 本次关闭的数量
+ */
+export function pruneStaleSessionNotices(): number {
+  let closed = 0;
+  for (let i = pendingGlobalNotices.length - 1; i >= 0; i -= 1) {
+    const tracked = pendingGlobalNotices[i];
+    if (tracked.epoch === noticeEpoch) continue;
+    pendingGlobalNotices.splice(i, 1);
+    try {
+      tracked.handle?.close?.();
+      closed += 1;
+    } catch (e) {
+      // 忽略
+    }
+  }
+  return closed;
 }
 
 /**
@@ -487,15 +557,29 @@ function trackGlobalNotice(handle: GlobalNoticeHandle): void {
 export function closeAllErrorNotifications(): number {
   let closed = 0;
   while (pendingGlobalNotices.length > 0) {
-    const handle = pendingGlobalNotices.pop();
+    const tracked = pendingGlobalNotices.pop();
     try {
-      handle?.close?.();
+      tracked?.handle?.close?.();
       closed += 1;
     } catch (e) {
       // 已被用户手动关闭或组件已卸载时 close 可能抛错，忽略即可（目标是不残留）
     }
   }
   return closed;
+}
+
+/**
+ * A-S4：提示文案兜底——把 `[object Object]` 之类的不可读占位换成可读说明。
+ *
+ * 缺陷文案「数据验证失败 [object Object] 详情：审计任务已失败…」正是 detail 被
+ * 直接字符串化（String({...}) === "[object Object]"）的产物。正常路径已走
+ * serializeErrorDetail，这里是最后一道防线：任何漏网的占位都不许渲染给用户。
+ */
+export function sanitizeNoticeText(text: string): string {
+  return text
+    .replace(/\[object Object\]/g, "（错误详情无法解析）")
+    .replace(/\[object Array\]/g, "（错误详情无法解析）")
+    .replace(/undefined/g, "（未知）");
 }
 
 export function showFriendlyError(
@@ -578,6 +662,9 @@ export function showFriendlyError(
   if (customMessage && customMessage !== errorConfig.message) {
     fullMessage += `\n详细信息：${customMessage}`;
   }
+
+  // A-S4：最后一道防线——任何漏网的 `[object Object]` / `undefined` 都不许渲染给用户。
+  fullMessage = sanitizeNoticeText(fullMessage);
 
   // P1a 额度语境：填入 data 字段（已用 x/y、套餐名、重置时间）
   if (quotaData) {

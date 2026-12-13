@@ -38,6 +38,21 @@ vi.mock("element-plus", async (importOriginal) => {
 vi.mock("@/api/modules/workspace", () => ({
   getLatestSeoAnalysis: vi.fn(async () => ({ data: null })),
   getLatestGeoAnalysis: vi.fn(async () => ({ data: null })),
+  // A-G6：一键处理已改为调用真实接口（POST /workspace/process），
+  // 适配结果由后端返回 ⇒ 这里 mock 后端响应，断言「结果来自接口而非本地占位文案」。
+  processContent: vi.fn(async (payload: { content: string; platforms: string[] }) => {
+    const adapted: Record<string, string> = {};
+    for (const p of payload.platforms) adapted[p] = `【${p} 适配】\n${payload.content}`;
+    return {
+      data: {
+        audit: {
+          score: 85,
+          issues: [{ id: 1, priority: "low", message: "内容质量良好" }],
+        },
+        adapted,
+      },
+    };
+  }),
 }));
 
 import { shallowMount } from "@vue/test-utils";

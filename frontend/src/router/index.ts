@@ -670,12 +670,36 @@ router.beforeEach(async (to, from, next) => {
   next();
 });
 
-import { closeAllErrorNotifications } from "@/utils/error-handler";
+import {
+  closeAllErrorNotifications,
+  startNotificationSession,
+} from "@/utils/error-handler";
 import {
   markFirstRendered,
   markRoutePending,
   markRouteSettled,
 } from "@/utils/route-pending";
+
+/**
+ * A-S4：会话切换检测。
+ *
+ * 「登录时仪表盘仍弹出上个会话的旧 Toast」——根因是提示的生命周期没有和会话绑定：
+ * 旧会话发起的请求在登录完成后才返回/才被重放，于是错误提示挂到了新会话的页面上。
+ * 这里以 token 的变化作为「会话已切换」的判定（登录 / 登出 / 换号都会改 token），
+ * 一旦检测到切换就作废上一个会话的全部提示。
+ *
+ * 注意：token 必须在守卫内部惰性读取——模块顶层调用 useUserStore() 时 pinia
+ * 可能尚未安装（router 模块先于 app.use(pinia) 求值），会直接抛错。
+ */
+let lastSessionToken: string | null = null;
+
+function readSessionToken(): string {
+  try {
+    return useUserStore().token || "";
+  } catch (e) {
+    return "";
+  }
+}
 
 router.afterEach((to, _from, failure) => {
   // 结束进度条
@@ -691,6 +715,18 @@ router.afterEach((to, _from, failure) => {
   // 错误文案绑定的是发起该请求时的操作上下文（如创作中心的采样/审计），
   // 残留到别的页面就成了与当前页无关的突兀报错 ⇒ 统一在路由切换后关闭。
   closeAllErrorNotifications();
+
+  // A-S4：会话切换（登录 / 登出 / 换号）⇒ 旧会话的提示一律作废，只保留当前会话的。
+  const currentToken = readSessionToken();
+  if (lastSessionToken === null) {
+    // 首次导航只记录基线，不把「应用刚启动」误判成会话切换
+    lastSessionToken = currentToken;
+    return;
+  }
+  if (currentToken !== lastSessionToken) {
+    lastSessionToken = currentToken;
+    startNotificationSession();
+  }
 });
 
 // 导航失败/被中止同样要退出待定态，否则骨架会一直挂着
