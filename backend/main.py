@@ -833,9 +833,13 @@ async def quota_exceeded_handler(request: Request, exc) -> JSONResponse:
     elif limit == -1:
         message = f"您的{plan}套餐对{feature_cn}不设上限，当前已用 {current} 次。"
     else:
+        # BE-R2b / B-S5：把重置时间明示进用户可见文案（此前只说「等待下月重置」，
+        # 没有具体日期；reset_at 由配额引擎给出，与 quota_usage 权威源同源）。
+        _reset_at = details.get("reset_at") or ""
+        _reset_hint = f"{_reset_at} 重置" if _reset_at else "下月 1 日重置"
         message = (
             f"您的{plan}套餐的{feature_cn}额度已用尽（当前 {current}，"
-            f"上限 {limit}）。升级套餐或等待下月重置以继续使用。"
+            f"上限 {limit}）。额度将于 {_reset_hint}，升级套餐可立即提升额度。"
         )
 
     return JSONResponse(

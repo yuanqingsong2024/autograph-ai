@@ -201,8 +201,9 @@ def require_quota(
                 info.consumed = True
             except QuotaExceededError:
                 # 构造统一 429 响应
-                from backend.core.exceptions import QuotaExceededError as QEE
-                # 重新抛，让 AppException 处理器统一处理
+                # BE-R2b / B-S5：reset_at 直接取 quota_engine.get_usage() 的值
+                # （UTC 自然月，与 quota_usage 权威源同源），此前这里没接上，
+                # 异常只能自己猜一个本地日期 → 走查「额度用尽时未明示重置时间」。
                 usage = await engine.get_usage(
                     subject=subject.key,
                     plan=subject.plan,
@@ -213,6 +214,8 @@ def require_quota(
                     limit=usage.get("limit", 0),
                     current=usage.get("used", 0),
                     plan=subject.plan,
+                    plan_id=subject.plan,
+                    reset_at=usage.get("reset_at") or None,
                 )
 
         # QA-1016 R1 BUG-016 / R2 BUG-019: 先扣后执行；只要没有成功提供服务就退还。

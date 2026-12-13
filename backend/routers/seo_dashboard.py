@@ -4,13 +4,25 @@ SEO 仪表盘 API
 
 无真实数据时返回空态（alerts=[] / competitors=0 / distribution=[]），
 禁止返回「竞品A」等样例 JSON。
+
+BE-R2b / B-S7：统计口径统一到「有 SEO 评分的内容条目」这一池子里，来源三处：
+  1. generated_contents（内容库里的正文 + 该行的 seo_score）
+  2. workspace_analysis_snapshots（analysis_type='seo'，即 /content-optimization/analyze
+     写入的分析结果，分数取 payload.overall_score 或 payload.score）
+  3. optimization_history（AI 优化结果，分数取 after_seo_score）
+此前 overview / score-distribution 只读 1（且只把 2 当作 1 无分数时的兜底），
+所以「跑完一次 SEO 分析（75 分）」在仪表盘上仍是「总内容数 0、平均评分 0.0、趋势空」。
 """
-from fastapi import APIRouter, Depends
+import hashlib
+import json
+import re
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from typing import List, Optional
-from datetime import datetime, timedelta
+from sqlalchemy import text
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
 from backend.middleware.auth_middleware import get_current_user
 from backend.models.schemas import BaseResponse
@@ -19,6 +31,11 @@ from backend.core.database import get_db
 
 
 router = APIRouter(prefix="/api/v1/seo/dashboard", tags=["SEO 仪表盘"])
+
+SNAPSHOT_TABLE = "workspace_analysis_snapshots"
+
+# 趋势窗口白名单（与前端 SeoTrendChart 的 period 联合类型保持一致）
+TREND_WINDOWS = {"7d": 7, "30d": 30}
 
 
 class SEOOverviewStats(BaseModel):
@@ -64,6 +81,10 @@ class CompetitorOverview(BaseModel):
     top_competitor: Optional[dict] = None
 
 
+# =============================================================================
+# 口径工具（B-S7）
+# =============================================================================
+
 def _content_seo_score(content) -> Optional[float]:
     """GeneratedContent 可能尚无 seo_score 列；安全读取。"""
     raw = getattr(content, "seo_score", None)
@@ -75,44 +96,295 @@ def _content_seo_score(content) -> Optional[float]:
         return None
 
 
+def _fingerprint(content: Optional[str]) -> str:
+    """内容指纹：去掉所有空白 + 统一大小写后取 sha1。
+
+    用于跨来源去重 —— 同一份正文被「生成」后再「分析」，在仪表盘上必须算 1 条，
+    否则总内容数会被分析动作重复累加（虚高）。
+    """
+    normalized = re.sub(r"\s+", "", content or "").strip().lower()
+    if not normalized:
+        return ""
+    return hashlib.sha1(normalized.encode("utf-8")).hexdigest()
+
+
+def _as_datetime(value: Any) -> Optional[datetime]:
+    """把 SQLite 原文字符串 / datetime / date 统一成 datetime。"""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day)
+    if isinstance(value, str):
+        raw = value.strip().replace("T", " ")
+        for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(raw[:26] if fmt.endswith("%f") else raw[:19], fmt)
+            except ValueError:
+                continue
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _parse_keywords(raw: Any) -> List[str]:
+    """解析关键词字段（JSON 数组 / 逗号分隔 / 已解析列表）。"""
+    if not raw:
+        return []
+    if isinstance(raw, (list, tuple, set)):
+        return [str(k).strip() for k in raw if str(k).strip()]
+    if isinstance(raw, str):
+        text_ = raw.strip()
+        if text_.startswith("["):
+            try:
+                loaded = json.loads(text_)
+                if isinstance(loaded, list):
+                    return [str(k).strip() for k in loaded if str(k).strip()]
+            except (ValueError, TypeError):
+                pass
+        return [k.strip() for k in re.split(r"[,，;；]", text_) if k.strip()]
+    return []
+
+
+def _merge_item(
+    items: Dict[str, dict],
+    key: str,
+    score: Optional[float],
+    created_at: Optional[datetime],
+    keywords: Optional[List[str]],
+    source: str,
+) -> None:
+    """按指纹归并条目：同正文只算 1 条，分数取第一个非空值。"""
+    existing = items.get(key)
+    if existing is None:
+        items[key] = {
+            "fingerprint": key,
+            "score": score,
+            "created_at": created_at,
+            "keywords": list(keywords or []),
+            "source": source,
+        }
+        return
+    if existing["score"] is None and score is not None:
+        existing["score"] = score
+    if existing["created_at"] is None and created_at is not None:
+        existing["created_at"] = created_at
+    for keyword in keywords or []:
+        if keyword and keyword not in existing["keywords"]:
+            existing["keywords"].append(keyword)
+
+
+def _load_seo_snapshots(db: Session, user_id: int) -> List[dict]:
+    """读取该用户的 SEO 分析快照（表由 alembic 创建，测试库同链）。"""
+    try:
+        rows = db.execute(
+            text(
+                f"SELECT id, payload, source_content, created_at FROM {SNAPSHOT_TABLE} "
+                "WHERE user_id = :user_id AND analysis_type = 'seo'"
+            ),
+            {"user_id": user_id},
+        ).fetchall()
+    except Exception:
+        # 表缺失（极早期库）时按无数据处理，不影响其余来源
+        return []
+
+    snapshots: List[dict] = []
+    for row in rows:
+        mapping = row._mapping if hasattr(row, "_mapping") else None
+        get = (lambda k: mapping[k]) if mapping is not None else (lambda k: getattr(row, k, None))
+        raw_payload = get("payload")
+        try:
+            payload = json.loads(raw_payload) if isinstance(raw_payload, str) else (raw_payload or {})
+        except (ValueError, TypeError):
+            payload = {}
+        score = payload.get("overall_score")
+        if score is None:
+            score = payload.get("score")
+        snapshots.append(
+            {
+                "id": get("id"),
+                "score": score,
+                "source_content": get("source_content"),
+                "created_at": _as_datetime(get("created_at")),
+                "keywords": _parse_keywords(payload.get("keywords")),
+            }
+        )
+    return snapshots
+
+
+def _collect_scored_items(db: Session, user_id: int) -> Dict[str, dict]:
+    """收集该用户所有「内容条目」（跨三处来源，按正文指纹去重）。
+
+    返回 fingerprint -> {score, created_at, keywords, source}。
+    score 可能为 None（内容存在但尚无 SEO 评分）——这类条目计入总内容数，
+    但不参与平均分/分档/趋势，避免把「未分析」当成 0 分拉低平均分。
+    """
+    items: Dict[str, dict] = {}
+
+    # 1) 内容库
+    contents = db.query(GeneratedContent).filter(GeneratedContent.user_id == user_id).all()
+    content_ids = set()
+    for content in contents:
+        content_ids.add(content.id)
+        key = _fingerprint(content.content) or f"content:{content.id}"
+        _merge_item(
+            items,
+            key,
+            _content_seo_score(content),
+            _as_datetime(getattr(content, "created_at", None)),
+            _parse_keywords(getattr(content, "keywords", None)),
+            "content",
+        )
+
+    # 2) SEO 分析快照
+    for snapshot in _load_seo_snapshots(db, user_id):
+        score = snapshot["score"]
+        try:
+            score = float(score) if score is not None else None
+        except (TypeError, ValueError):
+            score = None
+        key = _fingerprint(snapshot["source_content"]) or f"snapshot:{snapshot['id']}"
+        _merge_item(
+            items, key, score, snapshot["created_at"], snapshot["keywords"], "analysis"
+        )
+
+    # 3) AI 优化历史（content_id 已归属内容库时不重复计入）
+    histories = (
+        db.query(OptimizationHistoryModel)
+        .filter(OptimizationHistoryModel.user_id == user_id)
+        .all()
+    )
+    for history in histories:
+        if history.content_id is not None and history.content_id in content_ids:
+            continue
+        score = history.after_seo_score
+        try:
+            score = float(score) if score is not None else None
+        except (TypeError, ValueError):
+            score = None
+        key = _fingerprint(history.original_content) or f"history:{history.id}"
+        _merge_item(
+            items,
+            key,
+            score,
+            _as_datetime(getattr(history, "created_at", None)),
+            [],
+            "optimization",
+        )
+
+    return items
+
+
+def _build_trend(items: Dict[str, dict], period: str) -> List[dict]:
+    """按天聚合「有评分条目」的平均分与条数（只返回有数据的天）。"""
+    days = TREND_WINDOWS.get(period, TREND_WINDOWS["7d"])
+    today = date.today()
+    start = today - timedelta(days=days - 1)
+
+    buckets: Dict[date, List[float]] = {}
+    for item in items.values():
+        score = item["score"]
+        moment = item["created_at"]
+        if score is None or moment is None:
+            continue
+        day = moment.date() if isinstance(moment, datetime) else moment
+        if not isinstance(day, date) or day < start or day > today:
+            continue
+        buckets.setdefault(day, []).append(float(score))
+
+    return [
+        {
+            "date": day.isoformat(),
+            "avg_score": round(sum(scores) / len(scores), 1),
+            "content_count": len(scores),
+        }
+        for day, scores in sorted(buckets.items())
+    ]
+
+
+def _build_top_keywords(items: Dict[str, dict], limit: int = 10) -> List[dict]:
+    """按出现次数聚合关键词（附该关键词覆盖条目的平均分）。"""
+    agg: Dict[str, dict] = {}
+    for item in items.values():
+        for keyword in item["keywords"]:
+            key = str(keyword).strip()
+            if not key:
+                continue
+            entry = agg.setdefault(key, {"count": 0, "scores": []})
+            entry["count"] += 1
+            if item["score"] is not None:
+                entry["scores"].append(float(item["score"]))
+
+    rows = [
+        {
+            "keyword": key,
+            "count": value["count"],
+            "avg_score": round(sum(value["scores"]) / len(value["scores"]), 1)
+            if value["scores"]
+            else 0.0,
+        }
+        for key, value in agg.items()
+    ]
+    rows.sort(key=lambda row: (-row["count"], row["keyword"]))
+    return rows[:limit]
+
+
+def _split_scores(items: Dict[str, dict]) -> List[float]:
+    return [float(i["score"]) for i in items.values() if i["score"] is not None]
+
+
+# =============================================================================
+# 端点
+# =============================================================================
+
 @router.get("/overview", response_model=BaseResponse)
 async def get_seo_overview(
+    period: str = Query(
+        default="7d",
+        pattern="^(7d|30d)$",
+        description="趋势窗口：7d / 30d（与前端 SeoTrendChart 的 period 一致）",
+    ),
     current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     获取 SEO 概览统计
 
-    返回整体 SEO 状况的关键指标
+    返回整体 SEO 状况的关键指标 + 评分趋势 + 热门关键词。
+    数据来自内容库 / SEO 分析快照 / AI 优化历史三处（见模块 docstring）。
     """
     user_id = current_user.get("id")
-    query = db.query(GeneratedContent).filter(GeneratedContent.user_id == user_id)
-    contents = query.all()
-    scores = [s for s in (_content_seo_score(c) for c in contents) if s is not None]
-    # 若内容表无评分，回退优化历史 after_seo_score
-    if not scores:
-        hist = (
-            db.query(OptimizationHistoryModel.after_seo_score)
-            .filter(OptimizationHistoryModel.user_id == user_id)
-            .all()
-        )
-        scores = [float(r[0] or 0) for r in hist if r[0] is not None]
+    items = _collect_scored_items(db, user_id)
+    scores = _split_scores(items)
+
     high = sum(s >= 80 for s in scores)
     medium = sum(60 <= s < 80 for s in scores)
     low = sum(s < 60 for s in scores)
+
     overview = SEOOverviewStats(
-        total_content=len(contents),
+        total_content=len(items),
         avg_seo_score=round(sum(scores) / len(scores), 1) if scores else 0.0,
         high_quality_count=high,
         medium_quality_count=medium,
         low_quality_count=low,
     )
+
+    # 来源拆解：让「总内容数」可核对（走查要求不得靠前端临时算）
+    source_counts: Dict[str, int] = {"content": 0, "analysis": 0, "optimization": 0}
+    for item in items.values():
+        source_counts[item["source"]] = source_counts.get(item["source"], 0) + 1
+
     return BaseResponse(
         message="获取成功",
         data={
             "overview": overview.model_dump(),
-            "trend": [],
-            "top_keywords": [],
+            "trend": _build_trend(items, period),
+            "top_keywords": _build_top_keywords(items),
+            "sources": source_counts,
+            "period": period,
         },
     )
 
@@ -240,6 +512,9 @@ async def get_score_distribution(
 ):
     """
     获取 SEO 评分分布；无评分数据时 distribution=[]。
+
+    BE-R2b / B-S7（B-G2 随此）：与 overview 同源（内容库 + 分析快照 + 优化历史），
+    此前只读内容库 ⇒ 分析出 75 分后「评分分布」仍是空态。
     """
     user_id = current_user.get("id")
     ranges = [
@@ -251,15 +526,7 @@ async def get_score_distribution(
         ("0-49", 0, 50),
     ]
 
-    contents = db.query(GeneratedContent).filter(GeneratedContent.user_id == user_id).all()
-    scores = [s for s in (_content_seo_score(c) for c in contents) if s is not None]
-    if not scores:
-        hist = (
-            db.query(OptimizationHistoryModel.after_seo_score)
-            .filter(OptimizationHistoryModel.user_id == user_id)
-            .all()
-        )
-        scores = [float(r[0]) for r in hist if r[0] is not None]
+    scores = _split_scores(_collect_scored_items(db, user_id))
 
     if not scores:
         return BaseResponse(message="获取成功", data={"distribution": []})

@@ -7,7 +7,7 @@
 """
 import json
 from datetime import datetime
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, NamedTuple
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func, and_, or_
 
@@ -22,6 +22,20 @@ from backend.models.db_models import (
     ComparisonRecord,
     ContentGapRecord,
 )
+
+
+class CompetitorUpsertOutcome(NamedTuple):
+    """竞品写入结果：区分「新建 / 已存在未写入 / 已覆盖」。
+
+    B-S4·N9 契约：HTTP 层必须能据此区分「已存在」与「新建」，
+    「已添加/已更新」成功信号只在 created 或 updated 为真时产生。
+    """
+
+    competitor_id: int
+    existed: bool
+    created: bool
+    updated: bool
+    name: str
 
 
 class CompetitorAnalysisRepository:
@@ -44,68 +58,70 @@ class CompetitorAnalysisRepository:
     # 竞争对手档案
     # =========================================================================
     
-    def save_competitor(
+    def upsert_competitor(
         self,
         user_id: int,
         domain: str,
-        seo_score: float = 0,
-        geo_score: float = 0,
-        backlink_count: int = 0,
-        domain_authority: float = 0,
-        notes: Optional[str] = None
-    ) -> int:
+        name: Optional[str] = None,
+        overwrite: bool = False,
+    ) -> "CompetitorUpsertOutcome":
+        """按 (user_id, domain) 新增或按需覆盖，返回可区分「新建 / 已存在 / 已更新」的结果。
+
+        B-S4·N9：此前路由无条件调用 save_competitor（按 URL 静默合并）且恒返回
+        「竞品添加成功」，前端无法区分「新建」与「已存在」，自定义名称也被丢弃。
+
+        - 不存在 ⇒ 新建一行（含自定义名称），created=True
+        - 已存在且 overwrite=False ⇒ **不写库**，existed=True（路由据此返回 409）
+        - 已存在且 overwrite=True ⇒ 覆盖名称，updated=True（其它字段（评分/分析时间）不动）
+
+        ⚠️ 覆盖只改名称，不刷新 last_analyzed_at —— 分析时间只能由分析流程写入，
+        否则「最后分析时间」会被一次重命名污染。
         """
-        保存竞争对手档案
-        
-        Args:
-            user_id: 用户 ID
-            domain: 竞争对手域名
-            seo_score: SEO 得分
-            geo_score: GEO 得分
-            backlink_count: 反向链接数
-            domain_authority: 域名权威度
-            notes: 备注
-            
-        Returns:
-            竞争对手 ID
-        """
-        # 检查是否已存在
+        cleaned_name = (name or "").strip() or None
         existing = self.db.query(CompetitorProfile).filter(
             and_(
                 CompetitorProfile.user_id == user_id,
-                CompetitorProfile.domain == domain
+                CompetitorProfile.domain == domain,
             )
         ).first()
-        
+
         if existing:
-            # 更新现有记录
-            existing.seo_score = seo_score
-            existing.geo_score = geo_score
-            existing.backlink_count = backlink_count
-            existing.domain_authority = domain_authority
-            existing.last_analyzed_at = datetime.now()
-            if notes:
-                existing.notes = notes
+            if not overwrite:
+                return CompetitorUpsertOutcome(
+                    competitor_id=existing.id,
+                    existed=True,
+                    created=False,
+                    updated=False,
+                    name=existing.name or existing.domain,
+                )
+            if cleaned_name is not None:
+                existing.name = cleaned_name
             self.db.commit()
-            return existing.id
-        
-        # 创建新记录
+            return CompetitorUpsertOutcome(
+                competitor_id=existing.id,
+                existed=True,
+                created=False,
+                updated=True,
+                name=existing.name or existing.domain,
+            )
+
         competitor = CompetitorProfile(
             user_id=user_id,
             domain=domain,
-            seo_score=seo_score,
-            geo_score=geo_score,
-            backlink_count=backlink_count,
-            domain_authority=domain_authority,
-            notes=notes,
+            name=cleaned_name,
             first_analyzed_at=datetime.now(),
-            last_analyzed_at=datetime.now()
         )
         self.db.add(competitor)
         self.db.commit()
         self.db.refresh(competitor)
-        return competitor.id
-    
+        return CompetitorUpsertOutcome(
+            competitor_id=competitor.id,
+            existed=False,
+            created=True,
+            updated=False,
+            name=competitor.name or competitor.domain,
+        )
+
     def get_competitors(
         self,
         user_id: int,
@@ -138,6 +154,19 @@ class CompetitorAnalysisRepository:
         
         return [c.to_dict() for c in competitors]
     
+    def count_competitors(
+        self,
+        user_id: int,
+        search: Optional[str] = None,
+    ) -> int:
+        """统计竞品总数（与 get_competitors 同一过滤口径，不受分页影响）。"""
+        query = self.db.query(CompetitorProfile).filter(
+            CompetitorProfile.user_id == user_id
+        )
+        if search:
+            query = query.filter(CompetitorProfile.domain.like(f"%{search}%"))
+        return query.count()
+
     def get_competitor_by_domain(
         self,
         user_id: int,

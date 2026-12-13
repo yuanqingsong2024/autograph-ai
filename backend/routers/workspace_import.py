@@ -29,15 +29,20 @@ def save_analysis_snapshot(
     payload: dict,
     source_content: str = None,
 ) -> int:
-    """保存分析结果快照，供工作台导入面板读取。返回快照 ID。"""
+    """保存分析结果快照，供工作台导入面板读取。返回快照 ID。
+
+    BE-R2b / B-S7：建表时 created_at 可空且无默认值，而本 INSERT 原先没写该列
+    ⇒ 存量行时间戳全为 NULL，仪表盘无法按日期归集趋势。此处显式写入本地时间
+    （与 optimization_history.created_at 同为 datetime.now()，口径一致）。
+    """
     try:
         query = """
-            INSERT INTO workspace_analysis_snapshots (user_id, analysis_type, payload, source_content)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO workspace_analysis_snapshots (user_id, analysis_type, payload, source_content, created_at)
+            VALUES (?, ?, ?, ?, ?)
         """
         result = db_manager.execute_query(
             query,
-            [user_id, analysis_type, json.dumps(payload, ensure_ascii=False), source_content],
+            [user_id, analysis_type, json.dumps(payload, ensure_ascii=False), source_content, datetime.now()],
         )
         return result[0]["id"] if result and result[0].get("id") is not None else 0
     except Exception as e:
