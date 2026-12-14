@@ -105,7 +105,7 @@
           class="ai-visibility-results__error"
         >
           <template #default>
-            <el-button size="small" @click="loadDetail">重试</el-button>
+            <el-button size="small" @click="retryDetail">重试</el-button>
           </template>
         </el-alert>
 
@@ -289,7 +289,7 @@
                 class="ai-visibility-results__results-error"
               >
                 <template #default>
-                  <el-button size="small" @click="loadResults">重试</el-button>
+                  <el-button size="small" @click="retryResults">重试</el-button>
                 </template>
               </el-alert>
               <div
@@ -508,6 +508,13 @@ async function loadDetail(trackerIdValue: number): Promise<void> {
   loadingDetail.value = true;
   detailError.value = null;
   try {
+    // FIX-R3：入参类型防御 —— 若模板再写成无括号绑定（`@click="loadDetail"`），
+    // Vue 会把 MouseEvent 当作 trackerIdValue 传进来 ⇒ 请求 ID 非法 ⇒ 重试必失败。
+    // 这里显式校验：非有限数字一律视为无效，直接走错误分支，绝不拿事件对象发请求。
+    if (!Number.isFinite(trackerIdValue)) {
+      detailError.value = "追踪器加载失败：追踪器 ID 非法";
+      return;
+    }
     const detail = await getTrackerDetail(trackerIdValue);
     tracker.value = detail;
     await loadBrandsForMeta(detail.tracker.campaign_id);
@@ -579,6 +586,12 @@ async function loadResults(
   resultsLoading.value = true;
   resultsError.value = null;
   try {
+    // FIX-R3：入参类型防御 —— 模板若写成无括号绑定（`@click="loadResults"`），
+    // Vue 会把 MouseEvent 当作第一个实参传入 ⇒ 请求 ID 非法 ⇒ 重试必失败。
+    if (!Number.isFinite(trackerIdValue) || !Number.isFinite(runId)) {
+      resultsError.value = "结果加载失败：追踪器 ID 或运行 ID 非法";
+      return;
+    }
     const data = await getResults(trackerIdValue, runId, {
       brand_scope: brandScope.value,
       topic: topicFilter.value || undefined,
@@ -723,6 +736,29 @@ async function onSaved(): Promise<void> {
 function retrySources(): void {
   if (trackerId.value && selectedRunId.value)
     void loadSources(trackerId.value, selectedRunId.value);
+}
+
+/**
+ * FIX-R3：详情「重试」按钮。
+ *
+ * 根因：模板此前写 `@click="loadDetail"`（无括号）⇒ Vue 把 MouseEvent 当作
+ * `trackerIdValue` 传给 loadDetail ⇒ getTrackerDetail(MouseEvent) ⇒ 请求 ID 非法
+ * ⇒ 重试必失败。
+ *
+ * 修法：模板改调无参的 retryDetail，由它从**当前上下文**取 trackerId
+ * （⛔ 不用 $event 凑 —— $event 是 MouseEvent，不是 ID）。
+ */
+function retryDetail(): void {
+  if (trackerId.value) void loadDetail(trackerId.value);
+}
+
+/**
+ * FIX-R3：结果「重试」按钮。同 retryDetail：
+ * 必须传当前上下文的 trackerId + selectedRunId，⛔ 不能传 $event。
+ */
+function retryResults(): void {
+  if (trackerId.value && selectedRunId.value)
+    void loadResults(trackerId.value, selectedRunId.value);
 }
 
 /** 趋势重试（事件 handler 无参） */

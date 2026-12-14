@@ -39,7 +39,7 @@
                     size="large"
                     :loading="loading"
                     :disabled="!inputUrl.trim()"
-                    @click="analyzeUrl"
+                    @click="analyzeUrl()"
                   >
                     <el-icon v-if="!loading"><Search /></el-icon>
                     开始分析
@@ -60,7 +60,7 @@
                     size="large"
                     :loading="loading"
                     :disabled="!inputText.trim()"
-                    @click="analyzeText"
+                    @click="analyzeText()"
                   >
                     <el-icon v-if="!loading"><Document /></el-icon>
                     开始分析
@@ -906,8 +906,14 @@ function updateProgress() {
 }
 
 // 分析 URL
-async function analyzeUrl(forceRefresh = false) {
+// FIX-R3：入参类型防御 —— 模板必须写 `analyzeUrl()`（带括号）。
+// 若写成 `@click="analyzeUrl"`（无括号），Vue 会把 MouseEvent 当作第一个实参传入，
+// ⇒ force_refresh 收到 MouseEvent ⇒ 后端 422（QA-R2 N-新3 P0）。
+// 这里的 `typeof` 防御保证即便将来又漏了括号，也不会把事件对象发给后端。
+async function analyzeUrl(forceRefresh: unknown = false) {
   if (!inputUrl.value.trim()) return;
+
+  const forceRefreshFlag = typeof forceRefresh === 'boolean' ? forceRefresh : false;
 
   loading.value = true;
   error.value = false;
@@ -918,7 +924,7 @@ async function analyzeUrl(forceRefresh = false) {
     // F5: 改为 JSON body 格式
     const response = await geoScore.analyze({
       url: inputUrl.value,
-      force_refresh: forceRefresh
+      force_refresh: forceRefreshFlag
     });
     if (response.success) {
       const data = response.data;
@@ -949,8 +955,14 @@ async function analyzeUrl(forceRefresh = false) {
 }
 
 // 分析文本
-async function analyzeText(forceRefresh = false) {
+// FIX-R3：入参类型防御 —— 同 analyzeUrl，模板必须写 `analyzeText()`（带括号）。
+async function analyzeText(forceRefresh: unknown = false) {
   if (!inputText.value.trim()) return;
+
+  // FIX-R3：forceRefresh 目前未被正文接口消费，但保留类型防御，
+  // 防止将来模板再写成无括号绑定时把 MouseEvent 混进请求参数。
+  const forceRefreshFlag = typeof forceRefresh === 'boolean' ? forceRefresh : false;
+  void forceRefreshFlag;
 
   loading.value = true;
   error.value = false;
