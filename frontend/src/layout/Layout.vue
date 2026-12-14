@@ -373,7 +373,12 @@ onUnmounted(() => {
 .app-main {
   flex: 1;
   /* Shell only: background + scroll. Business vertical padding lives in .page-track. */
-  padding: 0;
+  /* FIX-R4：底部安全区。固定浮层（Agent 浮球，右下 56×56 + 24px 底距）不得覆盖
+     页面内容，因此外壳统一在底部预留 --app-content-bottom-gutter（= 56+24+8 = 88px）：
+     - 满高页面（如 /geo/chat 的 height:100% 聊天壳）⇒ 内容盒缩短，输入区自动上移出浮球带；
+     - 滚动页面 ⇒ 滚到底时最后一行内容不会被浮球永久压住。
+     这是「浮层 vs 内容」的通用关系，不是某个页面的特例 margin。 */
+  padding: 0 0 var(--app-content-bottom-gutter, 88px);
   background: var(--surface-page, var(--page-bg-light, #f7f8fa));
   background-color: var(--surface-page, var(--page-bg-light, #f7f8fa));
   overflow-y: auto;
@@ -468,15 +473,17 @@ html:not(.page-intro-played) .fade-transform-leave-to {
 }
 
 // 响应式设计
+/* FIX-R4：小屏同样必须保留底部安全区 —— 浮球在任何视口都固定在右下 56×56，
+   这里若把 padding 归零，移动端会重新出现「浮球压住底部主操作」的同类缺陷。 */
 @media (max-width: 768px) {
   .app-main {
-    padding: 0;
+    padding: 0 0 var(--app-content-bottom-gutter, 88px);
   }
 }
 
 @media (max-width: 480px) {
   .app-main {
-    padding: 0;
+    padding: 0 0 var(--app-content-bottom-gutter, 88px);
   }
 }
 

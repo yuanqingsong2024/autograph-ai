@@ -37,6 +37,10 @@
 @import "./components/dark-theme-unified.css";
 @import "./components/theme-consistency.css";
 
+/* FIX-R4：Agent 浮球安全区令牌 —— 必须先于 .app-main / Agent 组件样式生效，
+   让固定浮层与页面内容共享同一份几何来源（见 agent-launcher-safe-area.css） */
+@import "./components/agent-launcher-safe-area.css";
+
 /* 导入布局样式 */
 @import "./layout/unified-section-spacing.css";
 @import "./layout/page-background.css";
