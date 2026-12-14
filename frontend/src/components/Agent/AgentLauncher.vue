@@ -4,7 +4,6 @@
       v-if="agentStore.visible || showButton"
       class="agent-launcher"
       :class="{ 'has-suggestions': hasSuggestions }"
-      :style="launcherStyle"
     >
       <!-- 悬浮按钮 -->
       <el-tooltip
@@ -14,6 +13,7 @@
       >
         <button
           class="launcher-btn"
+          data-testid="agent-launcher-btn"
           :class="{ 'is-active': agentStore.visible, 'is-loading': agentStore.sending }"
           :aria-label="agentStore.visible ? '关闭 Agent 智能助手' : '打开 Agent 智能助手'"
           @click="handleClick"
@@ -35,6 +35,13 @@
 /**
  * Agent 悬浮入口组件
  * 位置：右下角，固定定位
+ *
+ * FIX-R4：几何不再写在本组件内联样式里，改由全局令牌
+ * `--agent-launcher-size` / `--agent-launcher-offset`（见
+ * styles/components/agent-launcher-safe-area.css）提供。
+ * 原因：浮球是固定浮层，必须与页面内容共享同一份「安全区」来源 ——
+ * 否则浮球尺寸/位置一改，页面右下角的主操作按钮就会被它压住，
+ * 且任何页面都无从得知需要避让多少。
  */
 import { computed } from 'vue'
 import { Close, MagicStick } from '@element-plus/icons-vue'
@@ -65,15 +72,6 @@ const tooltipContent = computed(() => {
   return 'Agent 智能助手'
 })
 
-// 按钮样式
-const launcherStyle = computed(() => {
-  return {
-    '--launcher-size': '56px',
-    '--launcher-bottom': '24px',
-    '--launcher-right': '24px',
-  }
-})
-
 // 点击处理
 function handleClick() {
   if (agentStore.sending) return
@@ -82,16 +80,18 @@ function handleClick() {
 </script>
 
 <style scoped>
+/* FIX-R4：几何统一取自全局令牌（styles/components/agent-launcher-safe-area.css），
+   页面外壳据此预留 --app-content-bottom-gutter，两侧永不失联。 */
 .agent-launcher {
   position: fixed;
-  bottom: var(--launcher-bottom, 24px);
-  right: var(--launcher-right, 24px);
+  bottom: var(--agent-launcher-offset, 24px);
+  right: var(--agent-launcher-offset, 24px);
   z-index: 2000;
 }
 
 .launcher-btn {
-  width: var(--launcher-size, 56px);
-  height: var(--launcher-size, 56px);
+  width: var(--agent-launcher-size, 56px);
+  height: var(--agent-launcher-size, 56px);
   border-radius: 50%;
   border: none;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);

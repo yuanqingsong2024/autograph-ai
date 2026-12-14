@@ -398,6 +398,10 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* FIX-R4：面板展开时浮球（z-index 2000）正压在面板右下角的输入区上，
+     实测面板自己的 .send-btn 中心点被浮球覆盖 48.6% ⇒ 同样必须让出底部安全区。
+     与页面外壳共用同一个令牌（--app-content-bottom-gutter），不另写 px。 */
+  padding-bottom: var(--app-content-bottom-gutter, 88px);
 }
 
 /* 深色主题 */
