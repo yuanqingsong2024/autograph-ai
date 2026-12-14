@@ -6,6 +6,7 @@ SessionService - 会话和消息仓储
 from __future__ import annotations
 
 from backend.core import compat_db
+from backend.core.json_list import parse_json_list
 import json
 import logging
 import uuid
@@ -411,10 +412,10 @@ class SessionService:
                     intent=row[6],
                     model=row[7],
                     provider=row[8],
-                    tool_calls=json.loads(row[9] or "[]"),
-                    attachments=json.loads(row[10] or "[]"),
-                    suggestions=json.loads(row[11] or "[]"),
-                    citations=json.loads(row[12] or "[]"),
+                    tool_calls=parse_json_list(row[9]),
+                    attachments=parse_json_list(row[10]),
+                    suggestions=parse_json_list(row[11]),
+                    citations=parse_json_list(row[12]),
                     prompt_tokens=row[13],
                     completion_tokens=row[14],
                     status=row[15],

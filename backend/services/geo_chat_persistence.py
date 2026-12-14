@@ -20,6 +20,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from backend.core.json_list import parse_json_list
 from backend.models.db_models import ChatMessage, ChatSession
 
 logger = logging.getLogger(__name__)
@@ -92,13 +93,26 @@ def _save_message(
 
 
 def _msg_to_dict(msg: ChatMessage) -> dict[str, Any]:
+    """消息 → 响应 dict。
+
+    ⚠️ FIX-R2：`attachments` 等列在 DB 里是 **JSON 字符串**（写入侧 json.dumps），
+    原样返回会让前端 `(t.attachments || []).find(...)` 对字符串调 `.find()` ⇒
+    `TypeError: ... .find is not a function` ⇒ 每条回复都「消息显示异常」。
+    这里统一走 `parse_json_list` 解析成数组（容错：空串/非法 JSON ⇒ []）。
+
+    同源列 `tool_calls` / `suggestions` / `citations` 同为 JSON 字符串列，
+    属同一类缺陷，一并解析（前端对这些字段同样按数组消费）。
+    """
     return {
         "id": msg.id,
         "role": msg.role,
         "content": msg.content,
         "status": msg.status,
         "error_code": msg.error_code,
-        "attachments": msg.attachments,
+        "attachments": parse_json_list(msg.attachments),
+        "tool_calls": parse_json_list(msg.tool_calls),
+        "suggestions": parse_json_list(msg.suggestions),
+        "citations": parse_json_list(msg.citations),
         "createdAt": msg.created_at.isoformat() if msg.created_at else None,
     }
 
