@@ -185,21 +185,39 @@ class TestStillRejected:
 
 class TestTimingFingerprint:
     def test_user_not_found_faster_than_bcrypt(self, client, monkeypatch, password_hash):
-        """S-4：不存在的账号（即使送带空格用户名）耗时 ≤5ms 量级，远低于 bcrypt(~215ms)。
+        """S-4：查无此人耗时显著短于 bcrypt 失败，证明没有误入 bcrypt 分支。
 
-        证明 username strip 没有把「查无此人」拖进 bcrypt 分支。
+        ⚠ 判据用**同一次运行内的相对基准**，不用固定绝对阈值。
+          原实现断言 elapsed_ms < 5.0，在 GitHub 共享 runner 上（CPU 被抢、
+          首次 import/连接池冷启动）实测可达 6.3ms ⇒ 随机红灯，
+          但它并不代表「被误拖进 bcrypt 分支」——真进 bcrypt 是 ~215ms 量级。
+        ⇒ 改为实测本机的 bcrypt 失败耗时作为基准，
+          断言「查无此人」比它快一个数量级以上。
+          判别力不变（真进 bcrypt 时两者都是 ~215ms，比值≈1），
+          但对 runner 抖动免疫。
         """
+        # 基准 1：查无此人
         _patch_lookup(monkeypatch, password_hash, found=False)
         start = time.perf_counter()
         resp = client.post("/api/auth/login",
                            json={"username": " no-such-user ", "password": "whatever"})
-        elapsed_ms = (time.perf_counter() - start) * 1000.0
+        not_found_ms = (time.perf_counter() - start) * 1000.0
 
         assert resp.status_code == 401
         assert resp.json()["detail"] == auth.LOGIN_FAILED_DETAIL
-        assert elapsed_ms < 5.0, (
-            f"查无此人耗时 {elapsed_ms:.1f}ms 偏高（应 ≤5ms 量级，"
-            "说明被误拖进 bcrypt 分支）"
+
+        # 基准 2：账号存在但口令错误（确定进入 bcrypt 分支）
+        _patch_lookup(monkeypatch, password_hash, found=True)
+        start = time.perf_counter()
+        resp2 = client.post("/api/auth/login",
+                            json={"username": "strip_user", "password": "wrong-pass"})
+        bcrypt_ms = (time.perf_counter() - start) * 1000.0
+        assert resp2.status_code == 401
+
+        assert not_found_ms < bcrypt_ms / 10.0, (
+            f"查无此人耗时 {not_found_ms:.1f}ms，未显著快于 bcrypt 失败 "
+            f"{bcrypt_ms:.1f}ms（应至少快一个数量级），"
+            "说明被误拖进 bcrypt 分支"
         )
 
 

@@ -146,7 +146,8 @@ describe("SEO Dashboard（B-S7 + B-G2 + B-M1）", () => {
     expect(subtitle.text()).toContain("全面的 SEO 表现分析");
     // 关键鉴别：scoped style 中 .seo-dashboard 命名空间下有 header-subtitle 深色规则
     // 在 Node 测试环境里用 node:fs 读源码（非浏览器 API，仅测试用）
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // 注：此处曾有 `eslint-disable-next-line @typescript-eslint/no-var-requires`，
+    // 但本项目未启用 TS 规则集 ⇒ ESLint 报规则未定义而失败，注释已移除。
     const { readFileSync } = await import(/* @vite-ignore */ "node:fs");
     const { resolve } = await import(/* @vite-ignore */ "node:path");
     const source = readFileSync(

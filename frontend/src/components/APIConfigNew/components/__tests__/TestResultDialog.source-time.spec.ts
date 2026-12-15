@@ -109,7 +109,8 @@ describe("TestResultDialog · 数据来源与抓取时间展示", () => {
 
     const text = bodyText();
     // 必须带时区后缀（CST / GMT+8 / UTC+08:00 之一，随运行环境而定）
-    expect(text).toMatch(/2026-12-06 \d{2}:\d{2} (CST|GMT\+8|UTC\+08:00|GMT\+08:00)/);
+    // 运行环境时区为 UTC 时 Intl 会返回裸 "UTC"，故一并纳入候选
+    expect(text).toMatch(/2026-12-06 \d{2}:\d{2} (CST|GMT\+8|UTC\+08:00|GMT\+08:00|UTC)/);
   });
 
   it("is_fallback=true 时显式标注「降级数据（非平台实时榜单）」，让占位数据一眼可辨", async () => {

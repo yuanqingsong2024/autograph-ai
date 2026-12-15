@@ -196,7 +196,10 @@ describe("P1-10 第一层 · 发布步骤复用 PostGenerateChecklist", () => {
 
     // 在「内容已选 + 已勾选平台」的可发布前提下验证：
     // 通过内部 setup state 勾选平台，绕过 stub 掉的 checkbox v-model。
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // 注：此处曾有 `eslint-disable-next-line @typescript-eslint/no-explicit-any`，
+    // 但本项目未安装 @typescript-eslint/eslint-plugin、未启用 TS 规则集 ⇒
+    // ESLint 报 "Definition for rule ... was not found" 而失败。该注释已移除；
+    // 若将来启用 TS 规则集，需重新引入（并同时补装 eslint-plugin）。
     const setupState = (wrapper.vm as any).$.setupState as Record<
       string,
       unknown
@@ -256,7 +259,8 @@ const mountRealChecklist = async (content: string) => {
     cb(0);
     return 0;
   });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // 注：此处曾有 `eslint-disable-next-line @typescript-eslint/no-explicit-any`，
+  // 但本项目未启用 TS 规则集 ⇒ ESLint 报规则未定义而失败，注释已移除。
   const mod: any = await vi.importActual(
     "@/components/PostGenerateChecklist.vue",
   );

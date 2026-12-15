@@ -133,6 +133,12 @@ beforeEach(() => {
   createBriefMock.mockReset();
   msgSuccess = vi.spyOn(RealElMessage, "success").mockImplementation(() => ({} as any));
   msgError = vi.spyOn(RealElMessage, "error").mockImplementation(() => ({} as any));
+  // Vitest 的 spyOn 对同一 target + method 重复 spy 时会复用已有 spy 实例，
+  // 于是 mock.calls 跨用例累积 —— 后续用例断言 calls[0] 会拿到上一个用例的旧调用
+  // （现象：用例 6 读到用例 5 的 "暂无可用的AI模型..." 文案）。
+  // ⇒ 每个用例开始前显式清空调用记录。
+  msgSuccess.mockClear();
+  msgError.mockClear();
   expandMock.mockResolvedValue({ ...EXPAND_FIXTURE });
   createBriefMock.mockResolvedValue({ code: 200, data: { id: 1 } });
 });
