@@ -43,23 +43,79 @@ for _p in (_BACKEND_DIR, _PROJECT_ROOT):
 # 但凡 sys.path 含主仓路径，立即报错并提示用动态推导（os.path.abspath(__file__)）。
 # =============================================================================
 _MAIN_REPO_ROOT = "/Volumes/software/new-code/autograph.ai"
-_MAIN_REPO_BACKEND = os.path.join(_MAIN_REPO_ROOT, "backend")
-_MAIN_REPO_HARDCODE_SET = (_MAIN_REPO_ROOT, _MAIN_REPO_BACKEND)
+
+
+def _norm_path(p: str) -> str:
+    """路径规范化，用于**精确**比较（展开符号链接 + 去尾斜杠），不做子串匹配。"""
+    return os.path.normpath(os.path.realpath(p))
+
+
+def _find_main_repo_pollution(sys_path, checkout_root: str, main_repo_root: str):
+    """返回 sys.path 中第一个「硬编码主仓路径」项；无污染返回 None。
+
+    判据**相对当前 checkout**（这才是关键：主仓路径不一定非法，取决于在哪儿跑）：
+
+    - 当前 checkout 的推导根 == 主仓根（在主仓内运行）
+      ⇒ sys.path 里的主仓根正是本 conftest 动态推导后**自己插入**的合法项，
+        必须整体放行，否则守卫会自我拦截（历史缺陷：主仓内跑一律 RC=4）。
+    - 否则（在 worktree 中运行）
+      ⇒ sys.path 里精确等于主仓根 / 主仓 backend 的项只可能是别处**硬编码**插进来的，
+        它会把 `backend.*` 解析到主仓 ⇒ P1a 新符号缺失 ⇒ ImportError / flaky。
+
+    ⚠️ 只做精确相等，不做前缀/子串匹配：主仓 venv 的 site-packages
+      （.../autograph.ai/backend/venv/lib/python3.12/site-packages）含主仓前缀但合法
+      （@orchestrator 指定用主仓 venv 跑测试），必须放行。
+    """
+    checkout = _norm_path(checkout_root)
+    main_root = _norm_path(main_repo_root)
+    if checkout == main_root:
+        # 在主仓内运行：主仓路径来自本 conftest 自己的动态插入，合法。
+        return None
+    hardcoded = {main_root, os.path.join(main_root, "backend")}
+    for _p in sys_path:
+        if not isinstance(_p, str) or not _p:
+            continue
+        if _norm_path(_p) in hardcoded:
+            return _p
+    return None
+
+
+def _main_repo_pollution_message(polluted: str) -> str:
+    """守卫的统一错误文案：点名**真正违规的那个路径**，并给出可执行的修法。"""
+    return (
+        "sys.path 含硬编码的主仓绝对路径（{!r}）——当前在 worktree 中运行"
+        "（checkout 根={!r}），该路径会把 backend 包解析到主仓，"
+        "导致 P1a 新代码失效且测试与执行顺序强相关（flaky）。"
+        "请删除硬编码 insert，改用 backend/tests/conftest.py 的动态路径推导"
+        "（os.path.abspath(__file__)）。".format(polluted, _PROJECT_ROOT)
+    )
 
 
 def _assert_no_main_repo_in_syspath() -> None:
-    for _p in sys.path:
-        # 仅拦截「精确等于主仓根 / 主仓 backend 目录」的 sys.path 项——
-        # 它们会把 backend 包解析到主仓（test_agent.py 曾 insert(0, 这两者））。
-        # ⚠️ 不得用 `in` 匹配：主仓 venv 的 site-packages
-        #   （.../autograph.ai/backend/venv/lib/python3.12/site-packages）是合法依赖路径
-        #   （@orchestrator 指定用主仓 venv 跑测试），含主仓前缀但必须放行。
-        if _p in _MAIN_REPO_HARDCODE_SET:
-            raise RuntimeError(
-                "sys.path 含主仓绝对路径（{!r}）——在 worktree 中会把 backend 包解析到主仓，"
-                "导致 P1a 新代码失效且测试与执行顺序强相关（flaky）。"
-                "请删除硬编码 insert，改用 backend/tests/conftest.py 的动态路径推导。".format(_p)
-            )
+    polluted = _find_main_repo_pollution(sys.path, _PROJECT_ROOT, _MAIN_REPO_ROOT)
+    if polluted is None:
+        return
+    raise RuntimeError(_main_repo_pollution_message(polluted))
+
+
+def pytest_collection_modifyitems(session, config, items) -> None:
+    """收集阶段复核 sys.path。
+
+    为什么需要这一步（TEST-INFRA-1）：上面的导入期断言只能看到「conftest 被导入之前」
+    就已存在的污染（PYTHONPATH、rootdir 级 conftest.py、`-p` 插件等）。而历史缺陷的
+    真实形态是**测试模块顶层** `sys.path.insert(0, "/Volumes/.../autograph.ai")` ——
+    pytest 是「先导入 conftest、再导入测试模块」的，所以导入期断言看不到它。
+
+    收集阶段所有测试模块都已导入完毕，此时复核才能拦住这种硬编码
+    （否则 `backend.*` 会解析到主仓，表现为 P1a 新符号缺失 / 与执行顺序相关的 flaky）。
+    判据与导入期完全一致：只在 worktree 中拦截，主仓内放行。
+
+    这里抛 `pytest.UsageError` 而不是 RuntimeError：收集期已在 hook 内，
+    用 RuntimeError 会被 pytest 包装成 INTERNALERROR（误导成 pytest 自身出错）。
+    """
+    polluted = _find_main_repo_pollution(sys.path, _PROJECT_ROOT, _MAIN_REPO_ROOT)
+    if polluted is not None:
+        raise pytest.UsageError(_main_repo_pollution_message(polluted))
 
 
 _assert_no_main_repo_in_syspath()
