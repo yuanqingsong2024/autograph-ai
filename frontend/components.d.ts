@@ -44,6 +44,7 @@ declare module 'vue' {
     CostMonitor: typeof import('./src/components/CostMonitor.vue')['default']
     CrawlerTable: typeof import('./src/components/CrawlerTable.vue')['default']
     DensitySelector: typeof import('./src/components/DensitySelector.vue')['default']
+    DiagnosisInbox: typeof import('./src/components/DiagnosisInbox.vue')['default']
     DragSortList: typeof import('./src/components/DragSort/DragSortList.vue')['default']
     EditionCard: typeof import('./src/components/EditionCard.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
