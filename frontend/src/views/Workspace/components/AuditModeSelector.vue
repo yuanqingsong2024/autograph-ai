@@ -12,8 +12,8 @@
     <div class="mode-content">
       <el-radio-group
         v-model="selectedMode"
-        @change="handleChange"
         class="mode-group"
+        @change="handleChange"
       >
         <div
           v-for="mode in modes"
@@ -55,70 +55,78 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { Warning, InfoFilled, CircleCheck, QuestionFilled } from '@element-plus/icons-vue'
+import { ref, watch } from "vue";
+import {
+  Warning,
+  InfoFilled,
+  CircleCheck,
+  QuestionFilled,
+} from "@element-plus/icons-vue";
 
 interface AuditMode {
-  value: 'strict' | 'standard' | 'lenient'
-  label: string
-  description: string
-  icon: any
-  color: string
-  bg: string
-  tags: string[]
+  value: "strict" | "standard" | "lenient";
+  label: string;
+  description: string;
+  icon: any;
+  color: string;
+  bg: string;
+  tags: string[];
 }
 
 const props = defineProps<{
-  modelValue: 'strict' | 'standard' | 'lenient'
-}>()
+  modelValue: "strict" | "standard" | "lenient";
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: 'strict' | 'standard' | 'lenient']
-}>()
+  "update:modelValue": [value: "strict" | "standard" | "lenient"];
+}>();
 
-const selectedMode = ref(props.modelValue)
+const selectedMode = ref(props.modelValue);
 
 const modes: AuditMode[] = [
   {
-    value: 'strict',
-    label: '严格模式',
-    description: '适合官方账号、企业品牌、高风险行业',
+    value: "strict",
+    label: "严格模式",
+    description: "适合官方账号、企业品牌、高风险行业",
     icon: Warning,
-    color: '#ea4335',
-    bg: 'rgba(234, 67, 53, 0.1)',
-    tags: ['AI痕迹', '敏感词', '品牌调性', '原创性']
+    color: "#ea4335",
+    bg: "rgba(234, 67, 53, 0.1)",
+    tags: ["AI痕迹", "敏感词", "品牌调性", "原创性"],
   },
   {
-    value: 'standard',
-    label: '标准模式',
-    description: '适合常规运营、中等风险场景',
+    value: "standard",
+    label: "标准模式",
+    description: "适合常规运营、中等风险场景",
     icon: InfoFilled,
-    color: '#f9ab00',
-    bg: 'rgba(249, 171, 0, 0.12)',
-    tags: ['AI痕迹', '敏感词']
+    color: "#f9ab00",
+    bg: "rgba(249, 171, 0, 0.12)",
+    tags: ["AI痕迹", "敏感词"],
   },
   {
-    value: 'lenient',
-    label: '宽松模式',
-    description: '适合个人账号、测试阶段',
+    value: "lenient",
+    label: "宽松模式",
+    description: "适合个人账号、测试阶段",
     icon: CircleCheck,
-    color: '#34a853',
-    bg: 'rgba(52, 168, 83, 0.1)',
-    tags: ['高风险敏感词']
-  }
-]
+    color: "#34a853",
+    bg: "rgba(52, 168, 83, 0.1)",
+    tags: ["高风险敏感词"],
+  },
+];
 
-watch(() => props.modelValue, (newVal) => {
-  selectedMode.value = newVal
-})
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    selectedMode.value = newVal;
+  },
+);
 
-function selectMode(value: 'strict' | 'standard' | 'lenient') {
-  selectedMode.value = value
-  emit('update:modelValue', value)
+function selectMode(value: "strict" | "standard" | "lenient") {
+  selectedMode.value = value;
+  emit("update:modelValue", value);
 }
 
-function handleChange(value: 'strict' | 'standard' | 'lenient') {
-  emit('update:modelValue', value)
+function handleChange(value: "strict" | "standard" | "lenient") {
+  emit("update:modelValue", value);
 }
 </script>
 
@@ -174,7 +182,9 @@ function handleChange(value: 'strict' | 'standard' | 'lenient') {
   border: 2px solid transparent;
   border-radius: var(--radius-sm, 8px);
   cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .mode-option:hover {

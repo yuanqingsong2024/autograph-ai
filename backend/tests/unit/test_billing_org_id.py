@@ -39,6 +39,7 @@ def test_resolve_org_id_from_membership():
     mock_query = MagicMock()
     mock_db.query.return_value = mock_query
     mock_query.filter.return_value = mock_query
+    mock_query.order_by.return_value = mock_query
     mock_query.first.return_value = mock_member
 
     with patch.object(billing_router, "SessionLocal", return_value=mock_db) if hasattr(billing_router, "SessionLocal") else patch(
@@ -53,6 +54,7 @@ def test_resolve_org_id_missing_raises():
     mock_query = MagicMock()
     mock_db.query.return_value = mock_query
     mock_query.filter.return_value = mock_query
+    mock_query.order_by.return_value = mock_query
     mock_query.first.return_value = None
 
     with patch("backend.core.database.SessionLocal", return_value=mock_db):

@@ -23,7 +23,10 @@
               :class="{ selected: modelValue.includes(platform.value) }"
             >
               <div class="platform-icon-wrap">
-                <div class="platform-icon" :style="{ background: platform.color }">
+                <div
+                  class="platform-icon"
+                  :style="{ background: platform.color }"
+                >
                   {{ platform.shortLabel.charAt(0) }}
                 </div>
                 <span
@@ -44,45 +47,74 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch } from "vue";
 
 interface Platform {
-  value: string
-  label: string
+  value: string;
+  label: string;
   /** Fixed-width grid label (short, consistent) */
-  shortLabel: string
-  color: string
-  badge?: string
-  badgeType?: 'success' | 'warning' | 'danger' | 'info' | 'primary'
+  shortLabel: string;
+  color: string;
+  badge?: string;
+  badgeType?: "success" | "warning" | "danger" | "info" | "primary";
 }
 
 const props = defineProps<{
-  modelValue: string[]
-}>()
+  modelValue: string[];
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string[]]
-}>()
+  "update:modelValue": [value: string[]];
+}>();
 
-const selectedPlatforms = ref<string[]>([...props.modelValue])
+const selectedPlatforms = ref<string[]>([...props.modelValue]);
 
 const platforms: Platform[] = [
-  { value: 'weibo', label: '微博', shortLabel: '微博', color: '#ff8200', badge: '热门', badgeType: 'danger' },
-  { value: 'zhihu', label: '知乎', shortLabel: '知乎', color: '#0084ff', badge: '推荐', badgeType: 'primary' },
-  { value: 'xiaohongshu', label: '小红书', shortLabel: '小红书', color: '#ff2442', badge: '年轻', badgeType: 'warning' },
-  { value: 'douyin', label: '抖音', shortLabel: '抖音', color: '#000000' },
-  { value: 'wechat', label: '微信公众号', shortLabel: '公众号', color: '#07c160' },
-  { value: 'bilibili', label: 'B站', shortLabel: 'B站', color: '#fb7299' },
-  { value: 'toutiao', label: '头条', shortLabel: '头条', color: '#f85959' },
-  { value: 'baidu', label: '百家号', shortLabel: '百家号', color: '#2932e1' }
-]
+  {
+    value: "weibo",
+    label: "微博",
+    shortLabel: "微博",
+    color: "#ff8200",
+    badge: "热门",
+    badgeType: "danger",
+  },
+  {
+    value: "zhihu",
+    label: "知乎",
+    shortLabel: "知乎",
+    color: "#0084ff",
+    badge: "推荐",
+    badgeType: "primary",
+  },
+  {
+    value: "xiaohongshu",
+    label: "小红书",
+    shortLabel: "小红书",
+    color: "#ff2442",
+    badge: "年轻",
+    badgeType: "warning",
+  },
+  { value: "douyin", label: "抖音", shortLabel: "抖音", color: "#000000" },
+  {
+    value: "wechat",
+    label: "微信公众号",
+    shortLabel: "公众号",
+    color: "#07c160",
+  },
+  { value: "bilibili", label: "B站", shortLabel: "B站", color: "#fb7299" },
+  { value: "toutiao", label: "头条", shortLabel: "头条", color: "#f85959" },
+  { value: "baidu", label: "百家号", shortLabel: "百家号", color: "#2932e1" },
+];
 
-watch(() => props.modelValue, (newVal) => {
-  selectedPlatforms.value = [...newVal]
-})
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    selectedPlatforms.value = [...newVal];
+  },
+);
 
 function handleChange(value: string[]) {
-  emit('update:modelValue', value)
+  emit("update:modelValue", value);
 }
 </script>
 
@@ -153,7 +185,9 @@ function handleChange(value: string[]) {
   border: 2px solid transparent;
   border-radius: var(--radius-sm, 8px);
   cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .platform-card:hover {

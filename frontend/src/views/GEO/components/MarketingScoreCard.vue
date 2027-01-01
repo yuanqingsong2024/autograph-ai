@@ -8,8 +8,12 @@
     </template>
 
     <div class="score-area">
-      <div class="score-value" :style="{ color: gradeColor }">{{ result.score }}</div>
-      <div class="score-grade" :class="gradeClass(result.score)">{{ gradeLabel(result.score) }}</div>
+      <div class="score-value" :style="{ color: gradeColor }">
+        {{ result.score }}
+      </div>
+      <div class="score-grade" :class="gradeClass(result.score)">
+        {{ gradeLabel(result.score) }}
+      </div>
     </div>
 
     <el-progress
@@ -21,7 +25,9 @@
 
     <!-- 建议列表 -->
     <div v-if="sortedSuggestions.length" class="suggestions">
-      <div class="suggestions-title">优化建议（{{ sortedSuggestions.length }} 条）</div>
+      <div class="suggestions-title">
+        优化建议（{{ sortedSuggestions.length }} 条）
+      </div>
       <el-collapse v-model="expanded" accordion class="suggestions-collapse">
         <el-collapse-item
           v-for="(s, idx) in sortedSuggestions"
@@ -58,7 +64,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { TrendCharts, Document } from "@element-plus/icons-vue";
-import type { ConversionResult, ConversionSuggestion } from "@/api/modules/marketing";
+import type {
+  ConversionResult,
+  ConversionSuggestion,
+} from "@/api/modules/marketing";
 
 const props = defineProps<{
   result: ConversionResult;

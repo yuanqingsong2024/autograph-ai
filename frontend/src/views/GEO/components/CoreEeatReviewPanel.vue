@@ -1,9 +1,7 @@
-/**
- * CORE-EEAT 审核结论面板（审核对话框内嵌）
- *
- * 展示门禁结论、修复项清单（FIX）、证据缺口（UNDECIDED）、未评分提示（NOT_SCORED），
- * 以及「不保证排名或 AI 引用」的诚实文案。仅供人审参考，不执行任何自动批准/发布。
- */
+/** * CORE-EEAT 审核结论面板（审核对话框内嵌） * *
+展示门禁结论、修复项清单（FIX）、证据缺口（UNDECIDED）、未评分提示（NOT_SCORED），
+* 以及「不保证排名或 AI
+引用」的诚实文案。仅供人审参考，不执行任何自动批准/发布。 */
 <template>
   <div v-if="coreEeat" class="core-eeat-panel" data-testid="core-eeat-panel">
     <div class="panel-header">
@@ -36,7 +34,11 @@
     <div v-if="coreEeat.veto_items_failed.length > 0" class="panel-section">
       <div class="section-label">否决项（禁止送审）</div>
       <ul class="item-list">
-        <li v-for="veto in coreEeat.veto_items_failed" :key="veto" class="item-row danger">
+        <li
+          v-for="veto in coreEeat.veto_items_failed"
+          :key="veto"
+          class="item-row danger"
+        >
           {{ veto }}
         </li>
       </ul>
@@ -46,7 +48,9 @@
     <div v-if="coreEeat.fix_items.length > 0" class="panel-section">
       <div class="section-label">
         修复项（{{ coreEeat.fix_items.length }}）
-        <span v-if="coreEeat.cap_applied" class="cap-hint">一票否决已封顶 final ≤ 59</span>
+        <span v-if="coreEeat.cap_applied" class="cap-hint"
+          >一票否决已封顶 final ≤ 59</span
+        >
       </div>
       <ul class="item-list">
         <li v-for="fix in coreEeat.fix_items" :key="fix.id" class="item-row">
@@ -55,7 +59,9 @@
           </span>
           <span class="item-id mono">{{ fix.id }}</span>
           <span class="item-reason">{{ fix.reason || "—" }}</span>
-          <span v-if="fix.source" class="item-source mono">{{ fix.source }}</span>
+          <span v-if="fix.source" class="item-source mono">{{
+            fix.source
+          }}</span>
         </li>
       </ul>
     </div>
@@ -72,7 +78,10 @@
     </div>
 
     <!-- UNDECIDED 非 gaps 时的兜底提示 -->
-    <div v-if="coreEeat.verdict === 'UNDECIDED' && !coreEeat.runtime_error" class="panel-section">
+    <div
+      v-if="coreEeat.verdict === 'UNDECIDED' && !coreEeat.runtime_error"
+      class="panel-section"
+    >
       <el-alert
         class="panel-alert"
         type="warning"
@@ -106,7 +115,8 @@
 
     <!-- 诚实口径 -->
     <div class="panel-footer">
-      分数仅为质检摘要，不保证排名或 AI 引用；本审计不构成对搜索结果、引用或流量的任何承诺。
+      分数仅为质检摘要，不保证排名或 AI
+      引用；本审计不构成对搜索结果、引用或流量的任何承诺。
     </div>
   </div>
 </template>

@@ -44,9 +44,14 @@
               :color="getScoreColor(result.entity_score?.score)"
             />
             <div class="score-detail">
-              <span>识别实体: {{ result.entity_score?.entity_count || 0 }} 个</span>
+              <span
+                >识别实体: {{ result.entity_score?.entity_count || 0 }} 个</span
+              >
             </div>
-            <div v-if="result.entity_score?.entities?.length" class="entity-list">
+            <div
+              v-if="result.entity_score?.entities?.length"
+              class="entity-list"
+            >
               <el-tag
                 v-for="(entity, i) in result.entity_score.entities.slice(0, 5)"
                 :key="i"
@@ -74,7 +79,10 @@
             />
             <div class="citation-tips">
               <div
-                v-for="(tip, i) in result.citation_score?.suggestions?.slice(0, 3)"
+                v-for="(tip, i) in result.citation_score?.suggestions?.slice(
+                  0,
+                  3,
+                )"
                 :key="i"
                 class="tip-item"
               >
@@ -126,23 +134,43 @@
           <div class="eeat-content">
             <div class="eeat-item">
               <span class="eeat-label">Experience 经验</span>
-              <el-progress :percentage="result.eeat_score?.experience || 0" :show-text="false" />
-              <span class="eeat-value">{{ result.eeat_score?.experience || 0 }}%</span>
+              <el-progress
+                :percentage="result.eeat_score?.experience || 0"
+                :show-text="false"
+              />
+              <span class="eeat-value"
+                >{{ result.eeat_score?.experience || 0 }}%</span
+              >
             </div>
             <div class="eeat-item">
               <span class="eeat-label">Expertise 专业</span>
-              <el-progress :percentage="result.eeat_score?.expertise || 0" :show-text="false" />
-              <span class="eeat-value">{{ result.eeat_score?.expertise || 0 }}%</span>
+              <el-progress
+                :percentage="result.eeat_score?.expertise || 0"
+                :show-text="false"
+              />
+              <span class="eeat-value"
+                >{{ result.eeat_score?.expertise || 0 }}%</span
+              >
             </div>
             <div class="eeat-item">
               <span class="eeat-label">Authoritativeness 权威</span>
-              <el-progress :percentage="result.eeat_score?.authoritativeness || 0" :show-text="false" />
-              <span class="eeat-value">{{ result.eeat_score?.authoritativeness || 0 }}%</span>
+              <el-progress
+                :percentage="result.eeat_score?.authoritativeness || 0"
+                :show-text="false"
+              />
+              <span class="eeat-value"
+                >{{ result.eeat_score?.authoritativeness || 0 }}%</span
+              >
             </div>
             <div class="eeat-item">
               <span class="eeat-label">Trustworthiness 可信</span>
-              <el-progress :percentage="result.eeat_score?.trustworthiness || 0" :show-text="false" />
-              <span class="eeat-value">{{ result.eeat_score?.trustworthiness || 0 }}%</span>
+              <el-progress
+                :percentage="result.eeat_score?.trustworthiness || 0"
+                :show-text="false"
+              />
+              <span class="eeat-value"
+                >{{ result.eeat_score?.trustworthiness || 0 }}%</span
+              >
             </div>
           </div>
         </el-card>
@@ -152,69 +180,75 @@
 </template>
 
 <script setup lang="ts">
-import { Connection, Link, Document, User, InfoFilled } from '@element-plus/icons-vue'
+import {
+  Connection,
+  Link,
+  Document,
+  User,
+  InfoFilled,
+} from "@element-plus/icons-vue";
 
 interface GEOEntity {
-  name: string
-  type: string
-  mentions: number
+  name: string;
+  type: string;
+  mentions: number;
 }
 
 interface GEOResult {
-  score: number
-  grade: string
+  score: number;
+  grade: string;
   entity_score?: {
-    score: number
-    entity_count: number
-    entities: GEOEntity[]
-  }
+    score: number;
+    entity_count: number;
+    entities: GEOEntity[];
+  };
   citation_score?: {
-    score: number
-    suggestions: string[]
-  }
+    score: number;
+    suggestions: string[];
+  };
   structure_score?: {
-    score: number
-    heading_score: number
-    list_score: number
-    paragraph_score: number
-  }
+    score: number;
+    heading_score: number;
+    list_score: number;
+    paragraph_score: number;
+  };
   eeat_score?: {
-    experience: number
-    expertise: number
-    authoritativeness: number
-    trustworthiness: number
-  }
+    experience: number;
+    expertise: number;
+    authoritativeness: number;
+    trustworthiness: number;
+  };
 }
 
 defineProps<{
-  result: GEOResult | null
-}>()
+  result: GEOResult | null;
+}>();
 
 function getScoreClass(score: number): string {
-  if (score >= 80) return 'score-excellent'
-  if (score >= 60) return 'score-good'
-  if (score >= 40) return 'score-medium'
-  return 'score-poor'
+  if (score >= 80) return "score-excellent";
+  if (score >= 60) return "score-good";
+  if (score >= 40) return "score-medium";
+  return "score-poor";
 }
 
 function getScoreColor(score: number | undefined): string {
-  if (!score) return '#909399'
-  if (score >= 80) return '#10b981'
-  if (score >= 60) return '#f59e0b'
-  if (score >= 40) return '#ef4444'
-  return '#909399'
+  if (!score) return "#909399";
+  if (score >= 80) return "#10b981";
+  if (score >= 60) return "#f59e0b";
+  if (score >= 40) return "#ef4444";
+  return "#909399";
 }
 
 function getGradeType(grade: string): string {
   const types: Record<string, string> = {
-    'A+': 'success',
-    'A': 'success',
-    'B': 'primary',
-    'C': 'warning',
-    'D': 'danger',
-    'F': 'danger'
-  }
-  return types[grade] || 'info'
+    "A+": "success",
+    A: "success",
+    B: "primary",
+    C: "warning",
+    D: "danger",
+    F: "danger",
+  };
+  return types[grade] || "info";
 }
 </script>
 
@@ -238,11 +272,19 @@ function getGradeType(grade: string): string {
   background: var(--el-fill-color-light);
   border-radius: 16px;
   border: 2px solid;
-  
-  &.score-excellent { border-color: #10b981; }
-  &.score-good { border-color: #f59e0b; }
-  &.score-medium { border-color: #ef4444; }
-  &.score-poor { border-color: #909399; }
+
+  &.score-excellent {
+    border-color: #10b981;
+  }
+  &.score-good {
+    border-color: #f59e0b;
+  }
+  &.score-medium {
+    border-color: #ef4444;
+  }
+  &.score-poor {
+    border-color: #909399;
+  }
 }
 
 .score-header {
@@ -262,13 +304,13 @@ function getGradeType(grade: string): string {
   display: flex;
   flex-direction: column;
   align-items: center;
-  
+
   .number {
     font-size: 48px;
     font-weight: 700;
     line-height: 1;
   }
-  
+
   .label {
     font-size: 14px;
     color: var(--el-text-color-secondary);
@@ -284,7 +326,7 @@ function getGradeType(grade: string): string {
 
 .score-card {
   border-radius: 12px;
-  
+
   :deep(.el-card__header) {
     padding: 12px 16px;
   }
@@ -295,7 +337,7 @@ function getGradeType(grade: string): string {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  
+
   .el-icon {
     font-size: 18px;
     color: var(--el-color-primary);
@@ -331,7 +373,7 @@ function getGradeType(grade: string): string {
   gap: 6px;
   font-size: 13px;
   color: var(--el-text-color-regular);
-  
+
   .el-icon {
     color: var(--el-color-primary);
   }
@@ -384,11 +426,11 @@ function getGradeType(grade: string): string {
   .geo-scores {
     grid-template-columns: 1fr;
   }
-  
+
   .eeat-card {
     grid-column: span 1;
   }
-  
+
   .eeat-content {
     grid-template-columns: repeat(2, 1fr);
   }

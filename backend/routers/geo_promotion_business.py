@@ -8,6 +8,7 @@ geo_publication_* / geo_monitoring_* / geo_metrics_* / geo_report_*）。
 from __future__ import annotations
 
 import asyncio
+from backend.services.geo_ballot import public as public_job_report
 import logging
 from datetime import datetime, timezone
 from typing import Any
@@ -165,7 +166,7 @@ async def list_generation_jobs(
             question_ids=list(j.question_ids or []),
             generation_type=j.generation_type,
             status=j.status,
-            quality_report=j.quality_report,
+            quality_report=public_job_report(j.quality_report),
             asset_id=j.asset_id,
             asset_version_id=j.asset_version_id,
             error_code=j.error_code,
@@ -201,7 +202,7 @@ async def get_generation_job(
         question_ids=list(job.question_ids or []),
         generation_type=job.generation_type,
         status=job.status,
-        quality_report=job.quality_report,
+        quality_report=public_job_report(job.quality_report),
         asset_id=job.asset_id,
         asset_version_id=job.asset_version_id,
         error_code=job.error_code,
@@ -420,6 +421,7 @@ def pub_response(pub: Any) -> PublicationExecutionResponse:
         asset_version_id=pub.asset_version_id,
         channel=pub.channel,
         status=pub.status,
+        publish_url=pub.publish_url,
         created_at=pub.created_at,
     )
 
@@ -493,6 +495,8 @@ async def confirm_manual_publication(
 def schedule_response(schedule: Any) -> MonitoringScheduleResponse:
     return MonitoringScheduleResponse(
         id=schedule.id,
+        interval_rule=schedule.interval_rule,
+        monthly_scope=schedule.monthly_scope,
         asset_version_id=schedule.asset_version_id,
         baseline_run_id=schedule.baseline_run_id,
         status=schedule.status,
@@ -579,9 +583,14 @@ async def update_monitoring_schedule(
     schedule = service.repository.get_schedule(owner_id, schedule_id)
     if schedule is None:
         return not_found("监测计划不存在")
+    rule = payload.get("interval_rule", schedule.interval_rule)
+    if not isinstance(rule, str) or (
+        rule != schedule.interval_rule and (rule.strip().lower() == "monthly" or schedule.monthly_scope)
+    ):
+        return error(409, "月报必须通过新建计划锁定范围，不能直接切换周期", GEOErrorCode.INVALID_FILTER)
     schedule = service.repository.update_schedule(
         owner_id, schedule_id, status=status_val,
-        interval_rule=payload.get("interval_rule", schedule.interval_rule),
+        interval_rule=rule,
     )
     return response("监测计划已更新", schedule_response(schedule).model_dump(mode="json"))
 
@@ -663,6 +672,8 @@ async def get_campaign_metrics(
             "效果监测指标计算失败：采样数据暂不可用，请稍后重试或联系管理员",
             GEOErrorCode.INTERNAL_ERROR,
         )
+    if result.campaign_id != campaign_id:
+        return not_found("该项目内不存在所选采样")
     return response("指标计算完成", result.model_dump(mode="json"))
 
 
@@ -687,6 +698,36 @@ async def create_campaign_report(
     return response("报告任务已创建", data)
 
 
+@router.get("/campaigns/{campaign_id}/reports", response_model=BaseResponse)
+def report_history(campaign_id: int, current_user: dict = Depends(get_current_user),
+                   service: GEOReportService = Depends(get_report_service)):
+    from backend.models.geo_trusted_models import GEOReportJob
+
+    rows = service.db.query(GEOReportJob.id, GEOReportJob.status, GEOReportJob.format,
+                            GEOReportJob.created_at, GEOReportJob.expires_at).filter_by(
+        user_id=user_id(current_user), campaign_id=campaign_id,
+    ).order_by(GEOReportJob.updated_at.desc()).limit(50).all()
+    from backend.models.geo_trusted_models import GEOProjectEvent
+    events = set(service.db.query(GEOProjectEvent.report_id, GEOProjectEvent.kind).filter_by(
+        user_id=user_id(current_user), campaign_id=campaign_id,
+    ).filter(GEOProjectEvent.report_id.in_([row.id for row in rows])))
+    return response("报告记录", [
+        {**row._mapping, "status": service.effective_status(row),
+         "downloaded": (row.id, "download") in events, "adopted": (row.id, "adopt") in events}
+        for row in rows
+    ])
+
+
+@router.post("/reports/{report_id}/revoke", response_model=BaseResponse)
+def revoke_report(report_id: int, current_user: dict = Depends(get_current_user),
+                  service: GEOReportService = Depends(get_report_service)):
+    try:
+        service.revoke(user_id(current_user), report_id)
+    except ReportScopeError as exc:
+        return not_found(str(exc))
+    return response("已撤销下载", {"id": report_id})
+
+
 @router.get("/reports/{report_id}", response_model=BaseResponse)
 async def get_report_detail(
     report_id: int,
@@ -700,14 +741,15 @@ async def get_report_detail(
     except ReportScopeError as exc:
         return not_found(str(exc))
     download_url = None
-    if job.download_token is not None:
+    status = service.effective_status(job)
+    if status == "succeeded" and job.download_token is not None:
         download_url = (
             f"/api/v1/geo-promotion/reports/{report_id}/download"
             f"?token={job.download_token}"
         )
     data = ReportDetail(
         id=job.id,
-        status=job.status,
+        status=status,
         format=job.format,
         download_url=download_url,
         error_code=job.error_code,
@@ -732,8 +774,13 @@ async def download_report_content(
         return not_found(str(exc))
     from fastapi.responses import Response
 
+    job = service.get_report(owner_id, report_id)
+    if job.format == "html":
+        from backend.services.geo_retention import record_event
+        record_event(service.db, job, "download")
+        service.db.commit()
     return Response(
         content=download.content,
         media_type=download.media_type,
-        headers={"Content-Disposition": f'attachment; filename="{download.filename}"'},
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": f'attachment; filename="{download.filename}"'},
     )

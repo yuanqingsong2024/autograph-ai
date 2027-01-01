@@ -25,7 +25,12 @@ describe("N15 · 平台归属规范化", () => {
   const backendPlatforms = [
     { id: "doubao", name: "豆包", provider: "字节跳动", status: "active" },
     { id: "claude", name: "Claude", provider: "Anthropic", status: "active" },
-    { id: "hailuoai", name: "Claude", provider: "字节跳动", status: "coming_soon" },
+    {
+      id: "hailuoai",
+      name: "Claude",
+      provider: "字节跳动",
+      status: "coming_soon",
+    },
     { id: "gemini", name: "Gemini", provider: "Google", status: "active" },
   ];
 
@@ -40,7 +45,9 @@ describe("N15 · 平台归属规范化", () => {
     const out = normalizePlatformAttribution(backendPlatforms);
     const claude = out.find((p) => p.name === "Claude");
     expect(claude?.provider).toBe("Anthropic");
-    expect(out.some((p) => p.name === "Claude" && p.provider === "字节跳动")).toBe(false);
+    expect(
+      out.some((p) => p.name === "Claude" && p.provider === "字节跳动"),
+    ).toBe(false);
   });
 
   it("字节跳动只挂在豆包上，不挂在 Claude 上", () => {
@@ -53,7 +60,12 @@ describe("N15 · 平台归属规范化", () => {
 
   it("同名且归属全错时保留该平台但纠正归属（不删平台）", () => {
     const out = normalizePlatformAttribution([
-      { id: "claude-cn", name: "Claude", provider: "字节跳动", status: "coming_soon" },
+      {
+        id: "claude-cn",
+        name: "Claude",
+        provider: "字节跳动",
+        status: "coming_soon",
+      },
     ]);
     expect(out).toHaveLength(1);
     expect(out[0].provider).toBe("Anthropic");
@@ -138,8 +150,16 @@ describe("C-G5 · 建议占位符文案映射", () => {
 describe("C-G5 · 建议去重", () => {
   it("同一占位符产生的两条表述合并为一条", () => {
     const list = [
-      { category: "内容类型优化", message: "[ARTICLE] 建议增加 FAQ 结构", action: "增加 FAQ" },
-      { category: "内容类型优化", message: "[ARTICLE] 建议增加 FAQ 结构", action: "增加 FAQ" },
+      {
+        category: "内容类型优化",
+        message: "[ARTICLE] 建议增加 FAQ 结构",
+        action: "增加 FAQ",
+      },
+      {
+        category: "内容类型优化",
+        message: "[ARTICLE] 建议增加 FAQ 结构",
+        action: "增加 FAQ",
+      },
       { category: "可读性", message: "句子偏长，建议缩短", action: "拆分长句" },
     ];
     const out = normalizeSuggestions(list);
@@ -157,8 +177,16 @@ describe("C-G5 · 建议去重", () => {
 
   it("映射后列表中不再出现任何 [XXX] 占位符", () => {
     const list = [
-      { category: "内容类型优化", message: "[ARTICLE] 建议增加 FAQ 结构", action: "[ARTICLE] 增加问答" },
-      { category: "内容类型优化", message: "[PRODUCT] 建议补充规格表", action: "[PRODUCT] 补规格" },
+      {
+        category: "内容类型优化",
+        message: "[ARTICLE] 建议增加 FAQ 结构",
+        action: "[ARTICLE] 增加问答",
+      },
+      {
+        category: "内容类型优化",
+        message: "[PRODUCT] 建议补充规格表",
+        action: "[PRODUCT] 补规格",
+      },
     ];
     const out = normalizeSuggestions(list);
     for (const s of out) {
@@ -170,7 +198,13 @@ describe("C-G5 · 建议去重", () => {
 
   it("保留原始优先级与类别（不改写其它字段）", () => {
     const out = normalizeSuggestions([
-      { category: "可读性", priority: "high", message: "句子偏长", action: "拆分", impact: "更易理解" },
+      {
+        category: "可读性",
+        priority: "high",
+        message: "句子偏长",
+        action: "拆分",
+        impact: "更易理解",
+      },
     ]);
     expect(out[0].priority).toBe("high");
     expect(out[0].category).toBe("可读性");

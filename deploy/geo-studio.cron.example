@@ -1,0 +1,10 @@
+# Example only. Never put database credentials in a crontab.
+# Adapt both paths. Arrange for the job runner to inject the same env as the workers.
+# Monitor nonzero exits; do not run cron to continuously restart a once-only worker.
+SHELL=/bin/sh
+APP=/srv/autograph
+PYTHON=/srv/autograph/backend/venv/bin/python
+*/5 * * * * cd "$APP" && "$PYTHON" -m backend.workers.geo_plans
+* * * * * cd "$APP" && "$PYTHON" -m backend.workers.geo_studio_health
+* * * * * cd "$APP" && "$PYTHON" -m backend.workers.delivery_health --read-only
+0 * * * * cd "$APP" && "$PYTHON" -m backend.workers.geo_handoff

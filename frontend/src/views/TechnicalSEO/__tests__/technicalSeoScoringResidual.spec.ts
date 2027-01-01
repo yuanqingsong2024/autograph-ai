@@ -16,7 +16,12 @@ import {
 
 const fixture = {
   meta_tags: {
-    title: { found: true, value: "Example Domain", length: 14, issues: ["标题过短（建议 30-60 字符）"] },
+    title: {
+      found: true,
+      value: "Example Domain",
+      length: 14,
+      issues: ["标题过短（建议 30-60 字符）"],
+    },
     description: { found: true, value: "desc", length: 120, issues: [] },
     viewport: { found: true, issues: [] },
     charset: { found: true, value: "utf-8" },
@@ -27,8 +32,14 @@ const fixture = {
   page_speed_hints: {
     image_optimization: { issues: ["图片缺少 Alt 属性"], score: 90 },
     css_optimization: { issues: [], score: 100 },
-    js_optimization: { issues: ["存在 4 个阻塞脚本，建议添加 async 或 defer"], score: 80 },
-    render_blocking: { issues: ["建议添加关键资源预加载（preload）"], score: 100 },
+    js_optimization: {
+      issues: ["存在 4 个阻塞脚本，建议添加 async 或 defer"],
+      score: 80,
+    },
+    render_blocking: {
+      issues: ["建议添加关键资源预加载（preload）"],
+      score: 100,
+    },
   },
   canonical: { found: true, correct: true },
 } as any;
@@ -36,7 +47,9 @@ const fixture = {
 describe("六项分量与后端 _calculate_score 同源", () => {
   it("六项分量各自的分值符合后端公式", () => {
     const items = computeScoreBreakdown(fixture);
-    const byKey = Object.fromEntries(items.map((item) => [item.key, item.score]));
+    const byKey = Object.fromEntries(
+      items.map((item) => [item.key, item.score]),
+    );
 
     expect(byKey.meta).toBe(95); // 100 - 1*5
     expect(byKey.og).toBe(40); // coverage 直接取值
@@ -53,7 +66,9 @@ describe("六项分量与后端 _calculate_score 同源", () => {
 
   it("权重展示为百分比（25% / 15% / 20% / 10%）", () => {
     const items = computeScoreBreakdown(fixture);
-    const byKey = Object.fromEntries(items.map((item) => [item.key, weightPercent(item.weight)]));
+    const byKey = Object.fromEntries(
+      items.map((item) => [item.key, weightPercent(item.weight)]),
+    );
     expect(byKey.meta).toBe("25%");
     expect(byKey.og).toBe("15%");
     expect(byKey.schema).toBe("15%");
@@ -81,7 +96,10 @@ describe("加载速度分数与文案同源", () => {
   });
 
   it("接口缺失 page_speed_hints 时速度项按满分处理（后端 .get(score, 100) 同款兜底）", () => {
-    const items = computeScoreBreakdown({ ...fixture, page_speed_hints: {} } as any);
+    const items = computeScoreBreakdown({
+      ...fixture,
+      page_speed_hints: {},
+    } as any);
     const speed = items.find((item) => item.key === "speed");
     expect(speed?.score).toBe(100);
     expect(speed?.hint).toBe("加载较快");

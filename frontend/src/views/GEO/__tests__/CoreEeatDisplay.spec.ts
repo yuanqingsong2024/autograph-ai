@@ -25,7 +25,10 @@ const elTooltipStub = {
 
 const elTagStub = {
   name: "ElTag",
-  props: { type: { type: String, default: "" }, effect: { type: String, default: "" } },
+  props: {
+    type: { type: String, default: "" },
+    effect: { type: String, default: "" },
+  },
   template: "<span class='el-tag' :data-type='type'><slot /></span>",
 };
 
@@ -40,7 +43,11 @@ const elAlertStub = {
     "<div class='el-alert'><span class='alert-title'>{{ title }}</span><span class='alert-desc'>{{ description }}</span><slot /></div>",
 };
 
-const stubs = { "el-tooltip": elTooltipStub, "el-tag": elTagStub, "el-alert": elAlertStub };
+const stubs = {
+  "el-tooltip": elTooltipStub,
+  "el-tag": elTagStub,
+  "el-alert": elAlertStub,
+};
 
 /** 构造 core_eeat fixture；分数键仅在显式传入时出现（缺省即缺省） */
 function makeCoreEeat(overrides: Partial<CoreEeatReport> = {}): CoreEeatReport {
@@ -93,7 +100,9 @@ describe("CoreEeatBadge 徽标", () => {
           final_score: 59,
           veto_items_failed: ["CORE-EEAT-T04"],
           veto_count: 1,
-          fix_items: [{ id: "CORE-EEAT-T04", state: "fail", reason: "必要披露缺失" }],
+          fix_items: [
+            { id: "CORE-EEAT-T04", state: "fail", reason: "必要披露缺失" },
+          ],
         }),
       },
       global: { stubs },
@@ -175,8 +184,16 @@ describe("CoreEeatReviewPanel 审核结论面板", () => {
           veto_items_failed: ["CORE-EEAT-T04"],
           veto_count: 1,
           fix_items: [
-            { id: "CORE-EEAT-T04", state: "fail", reason: "关联关系必要披露缺失" },
-            { id: "CORE-EEAT-C03", state: "partial", reason: "标题与正文口径不完全一致" },
+            {
+              id: "CORE-EEAT-T04",
+              state: "fail",
+              reason: "关联关系必要披露缺失",
+            },
+            {
+              id: "CORE-EEAT-C03",
+              state: "partial",
+              reason: "标题与正文口径不完全一致",
+            },
           ],
         }),
       },

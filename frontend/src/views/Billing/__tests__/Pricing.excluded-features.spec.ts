@@ -20,6 +20,7 @@ import Pricing from "@/views/Billing/Pricing.vue";
 vi.mock("@/api/modules/billing", () => ({
   billing: {
     plans: vi.fn(),
+    status: vi.fn(),
     checkout: vi.fn(),
     portal: vi.fn(),
     cancel: vi.fn(),
@@ -75,13 +76,14 @@ function mountPricing() {
   return mount(Pricing, {
     global: {
       stubs: {
+        "router-link": true,
         "el-button": { template: "<button><slot /></button>" },
         "el-icon": { template: "<i><slot /></i>" },
         "el-radio-group": { template: "<div><slot /></div>" },
         "el-radio-button": { template: "<label><slot /></label>" },
         "el-skeleton": { template: "<div><slot /></div>" },
         "el-tooltip": { template: "<span><slot /></span>" },
-        "el-dialog": { template: "<div><slot /></div>" },
+        "el-dialog": { template: "<div><slot /><slot name='footer' /></div>" },
         "el-divider": { template: "<hr />" },
         "el-form": { template: "<form><slot /></form>" },
         "el-form-item": { template: "<div><slot /></div>" },
@@ -96,7 +98,67 @@ function mountPricing() {
 describe("Pricing.vue 免费版「不包含」灰字渲染（渲染层判据）", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(billing.status).mockResolvedValue({
+      plan: "free", organization_id: 1, can_manage: true, configured: true, status: "pending", pilot_plans: ["pro"],
+    });
     (billing.plans as ReturnType<typeof vi.fn>).mockResolvedValue(buildPlansResponse());
+  });
+
+  it("以账单回查为准，待付和失败不授予权益，到期取消不提前降级", async () => {
+    const w = mountPricing();
+    await flushPromises();
+    const overview = w.get('[data-testid="billing-overview"]');
+    expect(overview.text()).toContain("正在等待到账");
+    expect(overview.text()).toContain("免费版");
+    const state = { organization_id: 1, can_manage: true, configured: true, portal: true };
+    vi.mocked(billing.status).mockResolvedValueOnce({ ...state, plan: "free", status: "failed" });
+    await overview.get("button").trigger("click");
+    await flushPromises();
+    expect(overview.text()).toContain("付款失败");
+    expect(overview.text()).not.toContain("已确认到账");
+    const paid = { ...state, plan: "pro", status: "active", subscribed: true };
+    vi.mocked(billing.status).mockResolvedValueOnce(paid);
+    await overview.get("button").trigger("click");
+    await flushPromises();
+    expect(overview.text()).toContain("专业版");
+    expect(overview.text()).toContain("账单与发票");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(billing.cancel).mockResolvedValueOnce({ status: "cancel_pending" });
+    vi.mocked(billing.status).mockResolvedValueOnce({ ...paid, cancel_pending: true });
+    await overview.findAll("button").find(b => b.text() === "到期取消")!.trigger("click");
+    await flushPromises();
+    expect(overview.text()).toContain("已安排到期取消");
+    expect(overview.text()).toContain("专业版");
+    confirm.mockRestore();
+    w.unmount();
+  });
+
+  it("对账暂停时展示原因且不能启动新开通", async () => {
+    vi.mocked(billing.status).mockResolvedValueOnce({
+      plan: "free", organization_id: 1, can_manage: true, configured: true, status: "none",
+      pilot_plans: [], pilot_reason: "账单待对账",
+    });
+    const wrapper = mountPricing();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="pilot-reason"]').text()).toContain("账单待对账");
+    expect(wrapper.text()).not.toContain("立即开通");
+    expect(wrapper.text()).toContain("暂未开放");
+    expect(billing.checkout).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("开通前确认人民币周期，结账无地址时不显示已到账", async () => {
+    const w = mountPricing();
+    await flushPromises();
+    await w.findAll("button").find(b => b.text() === "立即开通")!.trigger("click");
+    expect(w.text()).toContain("按人民币月费自动续订");
+    expect(billing.checkout).not.toHaveBeenCalled();
+    vi.mocked(billing.checkout).mockResolvedValueOnce({ url: "", order_id: "o1", status: "pending" });
+    await w.findAll("button").find(b => b.text() === "前往结账")!.trigger("click");
+    await flushPromises();
+    expect(billing.checkout).toHaveBeenCalledWith("pro");
+    expect(w.text()).not.toContain("已确认到账");
+    w.unmount();
   });
 
   it("挂载后能查到 data-testid=excluded-features（渲染本体存在）", async () => {

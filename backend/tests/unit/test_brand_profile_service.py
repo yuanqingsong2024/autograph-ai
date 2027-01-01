@@ -156,3 +156,17 @@ class TestBrandProfileService:
         profile = brand_profile_service.create_profile(user_id=7, name="A")
         brand_profile_service.archive_profile(profile["id"], 7)
         assert brand_profile_service.get_active_context(7) == ""
+
+
+def test_first_version_preserves_workspace_brand_rules(fake_db):
+    voice = {"tone": "professional", "forbidden_words": "绝对\n唯一"}
+    created = brand_profile_service.create_profile(
+        user_id=7, name="示例甲", initial_fields={
+            "target_audience": "企业客户", "brand_voice": voice, "version_no": 12,
+        },
+    )
+    saved = brand_profile_service.get_profile(created["id"], 7)["content"]
+    assert saved["version_no"] == 1
+    assert saved["target_audience"] == "企业客户"
+    assert saved["brand_voice"] == voice
+    assert saved["personas"] == []

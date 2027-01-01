@@ -14,24 +14,24 @@
 
 /** 维度条展示标签（与后端 DIMENSION_LABELS 口径一致，前端独立维护展示名） */
 export const GEO_DIMENSION_LABELS: Record<string, string> = {
-  eeat: '实体密度',
-  answerability: '引用友好度',
-  structure: '结构化程度',
-  readability: '可读性',
-}
+  eeat: "实体密度",
+  answerability: "引用友好度",
+  structure: "结构化程度",
+  readability: "可读性",
+};
 
 /** 各维度条旁的来源标注：key = dimension_avgs 的键 */
 export const GEO_DIMENSION_SOURCE_NOTES: Record<string, string> = {
-  answerability: '引用分（citation_score）代理',
-  eeat: '实体分（entity_score）代理',
-}
+  answerability: "引用分（citation_score）代理",
+  eeat: "实体分（entity_score）代理",
+};
 
 /** 修复清单维度标签旁的代理说明：key = fix_item.dimension 的键 */
 export const GEO_FIXLIST_DIMENSION_PROXY_NOTES: Record<string, string> = {
-  answerability: '可答性由引用分代理',
-  eeat: 'E-E-A-T 由实体分代理',
-}
+  answerability: "可答性由引用分代理",
+  eeat: "E-E-A-T 由实体分代理",
+};
 
 /** 页面来源说明一句话：本页分数来自 GEO 站点审计分析器，与「可引用性评分」不是同一套 */
 export const GEO_AUDIT_SOURCE_DISCLAIMER =
-  '本页分数来自 GEO 站点审计分析器，≠ GEO 可引用性评分，两套分析器相互独立'
+  "本页分数来自 GEO 站点审计分析器，≠ GEO 可引用性评分，两套分析器相互独立";

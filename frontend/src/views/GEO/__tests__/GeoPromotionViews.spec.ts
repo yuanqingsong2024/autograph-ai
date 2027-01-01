@@ -4,7 +4,7 @@
  * 覆盖：来源标签、未测量空态（不显示 0%）、null 指标处理。
  * 组件通过 shallow mount + 局部状态渲染，避免依赖完整后端。
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { shallowMount } from "@vue/test-utils";
 
 // Mock store 模块，隔离 API 依赖

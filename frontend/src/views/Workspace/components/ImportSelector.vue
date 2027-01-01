@@ -4,7 +4,9 @@
       <template #header>
         <div class="card-header">
           <span>从分析结果导入</span>
-          <el-tag size="small" type="info">{{ currentType === 'seo' ? 'SEO' : 'GEO' }}</el-tag>
+          <el-tag size="small" type="info">{{
+            currentType === "seo" ? "SEO" : "GEO"
+          }}</el-tag>
         </div>
       </template>
 
@@ -36,7 +38,7 @@
               <el-descriptions :column="1" border size="small">
                 <el-descriptions-item label="SEO 评分">
                   <el-tag :type="getScoreType(seoData.seo_score)" size="small">
-                    {{ seoData.seo_score || '-' }}
+                    {{ seoData.seo_score || "-" }}
                   </el-tag>
                 </el-descriptions-item>
                 <el-descriptions-item label="关键词">
@@ -49,7 +51,10 @@
                     >
                       {{ kw }}
                     </el-tag>
-                    <span v-if="(seoData.keywords || []).length > 5" class="more">
+                    <span
+                      v-if="(seoData.keywords || []).length > 5"
+                      class="more"
+                    >
                       +{{ seoData.keywords.length - 5 }}
                     </span>
                   </div>
@@ -63,7 +68,10 @@
                     >
                       {{ Number(i) + 1 }}. {{ s }}
                     </div>
-                    <span v-if="(seoData.suggestions || []).length > 2" class="more">
+                    <span
+                      v-if="(seoData.suggestions || []).length > 2"
+                      class="more"
+                    >
                       还有 {{ seoData.suggestions.length - 2 }} 条建议...
                     </span>
                   </div>
@@ -102,7 +110,7 @@
               <el-descriptions :column="1" border size="small">
                 <el-descriptions-item label="GEO 评分">
                   <el-tag :type="getScoreType(geoData.score)" size="small">
-                    {{ geoData.score || '-' }}
+                    {{ geoData.score || "-" }}
                   </el-tag>
                 </el-descriptions-item>
                 <el-descriptions-item label="实体数量">
@@ -110,17 +118,27 @@
                 </el-descriptions-item>
                 <el-descriptions-item label="E-E-A-T 评分">
                   <div v-if="geoData.eeat_score" class="eeat-scores">
-                    <span class="eeat-item">经验: {{ geoData.eeat_score.experience }}%</span>
-                    <span class="eeat-item">专业: {{ geoData.eeat_score.expertise }}%</span>
-                    <span class="eeat-item">权威: {{ geoData.eeat_score.authoritativeness }}%</span>
-                    <span class="eeat-item">可信: {{ geoData.eeat_score.trustworthiness }}%</span>
+                    <span class="eeat-item"
+                      >经验: {{ geoData.eeat_score.experience }}%</span
+                    >
+                    <span class="eeat-item"
+                      >专业: {{ geoData.eeat_score.expertise }}%</span
+                    >
+                    <span class="eeat-item"
+                      >权威: {{ geoData.eeat_score.authoritativeness }}%</span
+                    >
+                    <span class="eeat-item"
+                      >可信: {{ geoData.eeat_score.trustworthiness }}%</span
+                    >
                   </div>
                   <span v-else>-</span>
                 </el-descriptions-item>
                 <el-descriptions-item label="引用建议">
                   <div class="suggestions">
                     <div
-                      v-for="(s, i) in (geoData.citation_suggestions || []).slice(0, 2)"
+                      v-for="(s, i) in (
+                        geoData.citation_suggestions || []
+                      ).slice(0, 2)"
                       :key="i"
                       class="suggestion-item"
                     >
@@ -155,109 +173,112 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Search, Monitor, Download, Refresh } from '@element-plus/icons-vue'
-import { getLatestSeoAnalysis, getLatestGeoAnalysis } from '@/api/modules/workspace'
+import { ref, onMounted } from "vue";
+import { ElMessage } from "element-plus";
+import { Search, Monitor, Download, Refresh } from "@element-plus/icons-vue";
+import {
+  getLatestSeoAnalysis,
+  getLatestGeoAnalysis,
+} from "@/api/modules/workspace";
 
 const emit = defineEmits<{
-  import: [data: { type: string; data: any }]
-}>()
+  import: [data: { type: string; data: any }];
+}>();
 
 // 当前类型
-const currentType = ref<'seo' | 'geo'>('seo')
+const currentType = ref<"seo" | "geo">("seo");
 
 // 加载状态
-const seoLoading = ref(false)
-const geoLoading = ref(false)
+const seoLoading = ref(false);
+const geoLoading = ref(false);
 
 // 数据
-const seoData = ref<any>(null)
-const geoData = ref<any>(null)
+const seoData = ref<any>(null);
+const geoData = ref<any>(null);
 
 // 获取评分类型
 function getScoreType(score?: number): string {
-  if (!score) return 'info'
-  if (score >= 80) return 'success'
-  if (score >= 60) return 'warning'
-  return 'danger'
+  if (!score) return "info";
+  if (score >= 80) return "success";
+  if (score >= 60) return "warning";
+  return "danger";
 }
 
 // 加载 SEO 数据
 async function loadSeoData() {
-  seoLoading.value = true
+  seoLoading.value = true;
   try {
-    const res = await getLatestSeoAnalysis()
+    const res = await getLatestSeoAnalysis();
     // 后端 BaseResponse 成功字段是 status（code 是业务错误码），判 code===200 永远不进 success 分支
-    if (res.status === 'success' || res.success) {
-      seoData.value = res.data
+    if (res.status === "success" || res.success) {
+      seoData.value = res.data;
     }
   } catch (error) {
-    console.error('加载 SEO 数据失败:', error)
+    console.error("加载 SEO 数据失败:", error);
   } finally {
-    seoLoading.value = false
+    seoLoading.value = false;
   }
 }
 
 // 加载 GEO 数据
 async function loadGeoData() {
-  geoLoading.value = true
+  geoLoading.value = true;
   try {
-    const res = await getLatestGeoAnalysis()
+    const res = await getLatestGeoAnalysis();
     // 后端 BaseResponse 成功字段是 status（code 是业务错误码）
-    if (res.status === 'success' || res.success) {
-      geoData.value = res.data
+    if (res.status === "success" || res.success) {
+      geoData.value = res.data;
     }
   } catch (error) {
-    console.error('加载 GEO 数据失败:', error)
+    console.error("加载 GEO 数据失败:", error);
   } finally {
-    geoLoading.value = false
+    geoLoading.value = false;
   }
 }
 
 // 刷新 SEO
 function refreshSeo() {
-  loadSeoData()
-  ElMessage.success('已刷新')
+  loadSeoData();
+  ElMessage.success("已刷新");
 }
 
 // 刷新 GEO
 function refreshGeo() {
-  loadGeoData()
-  ElMessage.success('已刷新')
+  loadGeoData();
+  ElMessage.success("已刷新");
 }
 
 // 导入 SEO 数据
 function importSeoData() {
   if (seoData.value) {
-    emit('import', { type: 'seo', data: seoData.value })
-    ElMessage.success('SEO 数据已导入')
+    emit("import", { type: "seo", data: seoData.value });
+    ElMessage.success("SEO 数据已导入");
   }
 }
 
 // 导入 GEO 数据
 function importGeoData() {
   if (geoData.value) {
-    emit('import', { type: 'geo', data: geoData.value })
-    ElMessage.success('GEO 数据已导入')
+    emit("import", { type: "geo", data: geoData.value });
+    ElMessage.success("GEO 数据已导入");
   }
 }
 
 // 跳转到 SEO 页面
 function goToSeo() {
-  window.location.href = '/seo/analyze'
+  window.location.href = "/seo/analyze";
 }
 
 // 跳转到 GEO 页面
 function goToGeo() {
-  window.location.href = '/geo/analyze'
+  window.location.href = "/geo/analyze";
 }
 
 // 初始化
 onMounted(() => {
-  loadSeoData()
-  loadGeoData()
-})
+  loadSeoData();
+  loadGeoData();
+});
 </script>
 
 <style scoped>

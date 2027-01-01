@@ -136,7 +136,10 @@ function assertReadable(rules: CssRule[], alpha: number, label: string): void {
   const stops: { stop: string; ratio: number }[] = [];
   for (const rule of rules) {
     for (const stop of gradientStops(rule.body)) {
-      stops.push({ stop, ratio: contrastRatio(overWhite(stop, alpha), "#ffffff") });
+      stops.push({
+        stop,
+        ratio: contrastRatio(overWhite(stop, alpha), "#ffffff"),
+      });
     }
   }
   expect(
@@ -167,30 +170,49 @@ const VARIANTS = [
 describe("A-G1 · 卡片头部白字对比度 ≥ 4.5:1", () => {
   it("亮色主题：每个渐变变体的每个停靠点都 ≥ 4.5:1（含 10% 白装饰层）", () => {
     // 基础规则（无修饰类）也必须达标
-    assertReadable(lightRulesFor(`${BASE}.gradient-primary`).filter((r) =>
-      r.selectors.includes(BASE),
-    ), 0.1, "基础 .unified-card-header");
+    assertReadable(
+      lightRulesFor(`${BASE}.gradient-primary`).filter((r) =>
+        r.selectors.includes(BASE),
+      ),
+      0.1,
+      "基础 .unified-card-header",
+    );
 
     for (const variant of VARIANTS) {
-      assertReadable(lightRulesFor(`${BASE}.${variant}`), 0.1, `亮色 ${variant}`);
+      assertReadable(
+        lightRulesFor(`${BASE}.${variant}`),
+        0.1,
+        `亮色 ${variant}`,
+      );
     }
   });
 
   it("暗色主题：每个渐变变体的每个停靠点都 ≥ 4.5:1（含 6% 白装饰层）", () => {
     for (const variant of VARIANTS) {
-      assertReadable(darkRulesFor(`${BASE}.${variant}`), 0.06, `暗色 ${variant}`);
+      assertReadable(
+        darkRulesFor(`${BASE}.${variant}`),
+        0.06,
+        `暗色 ${variant}`,
+      );
     }
   });
 
   it("标题文字确实是白色（否则上面的对比度结论不成立）", () => {
-    const titleRule = css.match(/\.unified-card-header \.header-title\s*\{([\s\S]*?)\}/);
-    expect(titleRule, "未找到 .unified-card-header .header-title 规则").not.toBeNull();
+    const titleRule = css.match(
+      /\.unified-card-header \.header-title\s*\{([\s\S]*?)\}/,
+    );
+    expect(
+      titleRule,
+      "未找到 .unified-card-header .header-title 规则",
+    ).not.toBeNull();
     expect(titleRule![1]).toMatch(/color:\s*#ffffff\s*!important/i);
   });
 
   it("渐变收敛为单一变量：基础规则与各变体都引用 --card-header-gradient", () => {
     // 防止有人又把渐变硬编码回基础规则，造成「改一处漏一处」
-    const baseRule = RULES.find((r) => r.selectors.length === 1 && r.selectors[0] === BASE);
+    const baseRule = RULES.find(
+      (r) => r.selectors.length === 1 && r.selectors[0] === BASE,
+    );
     expect(baseRule, "未找到基础 .unified-card-header 规则").toBeDefined();
     expect(baseRule!.body).toMatch(/var\(--card-header-gradient/);
 
@@ -202,7 +224,9 @@ describe("A-G1 · 卡片头部白字对比度 ≥ 4.5:1", () => {
         .trim();
 
     for (const variant of VARIANTS) {
-      const rules = RULES.filter((r) => r.selectors.includes(`${BASE}.${variant}`));
+      const rules = RULES.filter((r) =>
+        r.selectors.includes(`${BASE}.${variant}`),
+      );
       expect(rules.length, `亮色 ${variant} 规则缺失`).toBeGreaterThan(0);
       // 至少有一条亮色（未被 dark 前缀修饰）规则通过令牌给色
       // ⚠️ 判据必须是「选择器带 dark 前缀」，不能是「选择器含 dark 子串」——
@@ -212,7 +236,9 @@ describe("A-G1 · 卡片头部白字对比度 ≥ 4.5:1", () => {
           r.body.includes("--card-header-gradient:") &&
           r.selectors.some((s) => stripDark(s) === s),
       );
-      expect(viaToken, `亮色 ${variant} 未走 --card-header-gradient 令牌`).toBe(true);
+      expect(viaToken, `亮色 ${variant} 未走 --card-header-gradient 令牌`).toBe(
+        true,
+      );
     }
   });
 });
@@ -224,7 +250,10 @@ describe("A-G1 · 卡片头部白字对比度 ≥ 4.5:1", () => {
  * 这条断言锁住「组件不得重新引入覆盖底色」，否则共享令牌改得再好也会被盖掉。
  */
 describe("A-G1 · 「建议下一步」卡片不得自带浅色底色覆盖", () => {
-  const PANEL_PATH = resolve(__dirname, "../../components/NextActionsPanel.vue");
+  const PANEL_PATH = resolve(
+    __dirname,
+    "../../components/NextActionsPanel.vue",
+  );
   const panelSfc = readFileSync(PANEL_PATH, "utf8");
 
   /** 取出 SFC 里所有 <style> 块的 CSS 文本 */
@@ -241,7 +270,10 @@ describe("A-G1 · 「建议下一步」卡片不得自带浅色底色覆盖", ()
     const infoRules = panelRules.filter((r) =>
       r.selectors.some((s) => /\.gradient-info\b/.test(s)),
     );
-    expect(infoRules.length, "NextActionsPanel 里应仍保留 .gradient-info 规则").toBeGreaterThan(0);
+    expect(
+      infoRules.length,
+      "NextActionsPanel 里应仍保留 .gradient-info 规则",
+    ).toBeGreaterThan(0);
 
     const offenders = infoRules.filter(
       (r) => /\bbackground\s*:/.test(r.body) || /linear-gradient/.test(r.body),

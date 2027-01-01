@@ -232,3 +232,28 @@ def test_cancel_on_cancelled_run_is_idempotent(client):
 def test_cancel_missing_run_is_404(client):
     resp = client.post("/sampling/runs/999999999/cancel", json={})
     assert resp.status_code == 404, resp.text
+
+
+@pytest.mark.parametrize("status", ["queued", "running", "succeeded", "expired"])
+def test_reports_protect_only_referenced_runs(client, status):
+    from backend.models.geo_trusted_models import GEOReportJob
+
+    session = client.app.state.test_session
+    target = _seed_run(session, status="succeeded")
+    other = _seed_run(session, status="succeeded")
+    session.add(GEOReportJob(user_id=OWNER, campaign_id=1, request_hash="a" * 64,
+                             run_ids=[target], status=status, format="csv"))
+    session.commit()
+    assert client.delete(f"/sampling/runs/{other}").status_code == 200
+    response = client.delete(f"/sampling/runs/{target}")
+    assert response.status_code == 409 and "报告" in response.text
+    assert session.get(GEOSamplingRun, target)
+
+
+def test_existing_retest_protects_baseline(client):
+    session = client.app.state.test_session
+    before = _seed_run(session, status="succeeded")
+    after = _seed_run(session, status="succeeded")
+    session.get(GEOSamplingRun, after).config_snapshot = {"baseline_run_id": before}
+    session.commit()
+    assert client.delete(f"/sampling/runs/{before}").status_code == 409

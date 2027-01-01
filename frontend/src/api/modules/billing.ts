@@ -73,24 +73,36 @@ export interface BillingPlan {
   contact_email?: string | null;
 }
 
+export interface BillingState {
+  organization_id: number | null
+  plan: string | null
+  requested_plan?: string
+  status: string
+  can_manage: boolean
+  pilot_plans?: string[]
+  pilot_reason?: string | null
+  configured?: boolean
+  subscribed?: boolean
+  cancel_pending?: boolean
+  paid_until?: number
+  portal?: boolean
+}
+
 export const billing = {
+  status: (): Promise<BillingState> => service.get("/billing/status"),
   /** 获取可用套餐列表 */
   plans: () => service.get<{ plans: BillingPlan[] }>("/billing/plans"),
 
   /** 创建结账会话 */
-  checkout: (plan: string, paymentMethodId?: string) =>
-    service.post<{
-      subscription_id?: string;
-      client_secret?: string;
-      status?: string;
-    }>("/billing/checkout", { plan, payment_method_id: paymentMethodId }),
+  checkout: (plan: string): Promise<{url: string; order_id: string; status: string}> =>
+    service.post("/billing/checkout", { plan }),
 
   /** 创建客户门户会话（返回 url） */
   portal: () => service.post<{ url: string }>("/billing/portal"),
 
   /** 取消订阅 */
   cancel: () =>
-    service.post<{ status?: string; canceled_at?: number | null }>(
+    service.post<{ status?: string; paid_until?: number }>(
       "/billing/cancel",
     ),
 };

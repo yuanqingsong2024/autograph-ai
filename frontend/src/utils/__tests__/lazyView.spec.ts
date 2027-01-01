@@ -54,7 +54,9 @@ describe("defineLazyView：成功路径", () => {
 
     const wrapper = mount(mod.default);
     expect(wrapper.find('[data-testid="real-page"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      false,
+    );
     expect(loader).toHaveBeenCalledTimes(1);
   });
 
@@ -76,7 +78,9 @@ describe("defineLazyView：成功路径", () => {
     expect(attempts.length).toBeGreaterThanOrEqual(3);
     const wrapper = mount(mod.default);
     expect(wrapper.find('[data-testid="real-page"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      false,
+    );
   });
 
   it("父组件传入的 props / 事件透传给页面组件（不吞掉 Dashboard 现有用法）", async () => {
@@ -85,7 +89,9 @@ describe("defineLazyView：成功路径", () => {
     const mod = await Page();
     const onPing = vi.fn();
 
-    const wrapper = mount(mod.default, { attrs: { autoRefresh: true, onPing } });
+    const wrapper = mount(mod.default, {
+      attrs: { autoRefresh: true, onPing },
+    });
     const probe = wrapper.find('[data-testid="real-page"]');
     expect(probe.exists()).toBe(true);
     expect(probe.text()).toBe("true");
@@ -156,16 +162,22 @@ describe("defineLazyView：全部失败后的降级 UI", () => {
     const mod = await Page();
     const wrapper = mount(mod.default);
     await flushPromises();
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      true,
+    );
     const vmBefore = wrapper.vm;
 
-    await wrapper.find('[data-testid="lazy-load-fallback-retry"]').trigger("click");
+    await wrapper
+      .find('[data-testid="lazy-load-fallback-retry"]')
+      .trigger("click");
     await flushPromises();
 
     // 确实重新触发了一次加载（loader 被再次调用）
     expect(loader.mock.calls.length).toBeGreaterThan(1);
     // 成功后降级 UI 消失，真实组件就位
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      false,
+    );
     expect(wrapper.find('[data-testid="real-page"]').exists()).toBe(true);
     // 同一个组件实例（没有整页刷新导致整棵树重建、SPA 状态丢失）
     expect(wrapper.vm).toBe(vmBefore);
@@ -197,11 +209,17 @@ describe("defineLazyView：全部失败后的降级 UI", () => {
     const mod = await Page();
     const wrapper = mount(mod.default);
     await flushPromises();
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      true,
+    );
 
-    await wrapper.find('[data-testid="lazy-load-fallback-retry"]').trigger("click");
+    await wrapper
+      .find('[data-testid="lazy-load-fallback-retry"]')
+      .trigger("click");
     // 手动重试进行中：降级 UI 仍在，按钮处于加载态（避免用户连点重复触发）
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      true,
+    );
     expect(
       wrapper.find('[data-testid="lazy-load-fallback-retrying"]').exists(),
     ).toBe(true);
@@ -216,7 +234,9 @@ describe("defineLazyView：全部失败后的降级 UI", () => {
     await flushPromises();
 
     // 重试仍失败：降级 UI 保持，不白屏、不抛错
-    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="lazy-load-fallback"]').exists()).toBe(
+      true,
+    );
     expect(wrapper.find('[data-testid="real-page"]').exists()).toBe(false);
   });
 

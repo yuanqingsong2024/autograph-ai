@@ -412,6 +412,23 @@ class BatchDeleteRequest(BaseModel):
     ids: List[int] = Field(..., description="要删除的数据项ID列表")
 
 
+class TemporarySelection(BaseModel):
+    ids: List[int] = Field(min_length=1, max_length=100)
+
+
+@router.delete("/temp/items/batch-delete")
+def discard_selected_temp_results(
+    request: TemporarySelection,
+    current_user: dict = Depends(get_current_user),
+):
+    """Discard only the temporary rows returned by /list, never saved collected_data."""
+    owner = current_user["id"]
+    if not owner:
+        raise HTTPException(status_code=401, detail="请重新登录")
+    count = get_temp_result_repository().delete_by_ids(list(set(request.ids)), owner)
+    return {"success": True, "data": {"deleted_count": count}}
+
+
 @router.delete("/batch-delete")
 async def batch_delete_data_items(
     request: BatchDeleteRequest,

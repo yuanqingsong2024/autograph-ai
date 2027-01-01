@@ -1,502 +1,654 @@
 <template>
   <div class="website-audit page-background">
     <div class="page-track page-track--wide">
-    <div class="website-audit-container">
-      <div class="main-content-area">
-        <PageHeader
-          title="网站审计"
-          subtitle="输入网站 URL，自动发现页面并进行 SEO/GEO 全站分析"
-          :stats="headerStats"
-          :compact="true"
-        />
-      </div>
+      <div class="website-audit-container">
+        <div class="main-content-area">
+          <PageHeader
+            title="网站审计"
+            subtitle="输入网站 URL，自动发现页面并进行 SEO/GEO 全站分析"
+            :stats="headerStats"
+            :compact="true"
+          />
+        </div>
 
-      <!-- 主内容区域 -->
-      <div class="main-content">
-        <!-- 左侧：输入和状态区域 -->
-        <div class="left-section">
-          <!-- 开始审计表单 -->
-          <el-card class="input-card" shadow="never">
-            <template #header>
-              <div class="card-header">
-                <span>开始新审计</span>
-              </div>
-            </template>
-            <el-form :model="form" label-position="top" :rules="rules" ref="formRef">
-              <el-form-item label="网站 URL" prop="url">
-                <el-input
-                  v-model="form.url"
-                  placeholder="https://example.com"
-                  clearable
-                  class="audit-url-input"
-                >
-                  <template #prefix>
-                    <el-icon><Link /></el-icon>
-                  </template>
-                </el-input>
-                <!-- B-S5 / B-G4 / B-G8：禁用原因用 inline 文字给在按钮旁，不依赖 tooltip -->
-                <div v-if="urlError" class="form-inline-hint" :class="{ 'is-error': Boolean(form.url.trim()) }">
-                  {{ urlError }}
+        <!-- 主内容区域 -->
+        <div class="main-content">
+          <!-- 左侧：输入和状态区域 -->
+          <div class="left-section">
+            <!-- 开始审计表单 -->
+            <el-card class="input-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span>开始新审计</span>
                 </div>
-              </el-form-item>
-              <el-form-item label="最大页面数" prop="max_pages">
-                <el-input-number
-                  v-model="form.max_pages"
-                  :min="1"
-                  :max="500"
-                  :step="10"
-                  style="width: 100%"
-                />
-                <div class="form-tip">限制爬取的页面数量，默认 50</div>
-                <!--
+              </template>
+              <el-form
+                ref="formRef"
+                :model="form"
+                label-position="top"
+                :rules="rules"
+              >
+                <el-form-item label="网站 URL" prop="url">
+                  <el-input
+                    v-model="form.url"
+                    placeholder="https://example.com"
+                    clearable
+                    class="audit-url-input"
+                  >
+                    <template #prefix>
+                      <el-icon><Link /></el-icon>
+                    </template>
+                  </el-input>
+                  <!-- B-S5 / B-G4 / B-G8：禁用原因用 inline 文字给在按钮旁，不依赖 tooltip -->
+                  <div
+                    v-if="urlError"
+                    class="form-inline-hint"
+                    :class="{ 'is-error': Boolean(form.url.trim()) }"
+                  >
+                    {{ urlError }}
+                  </div>
+                </el-form-item>
+                <el-form-item label="最大页面数" prop="max_pages">
+                  <el-input-number
+                    v-model="form.max_pages"
+                    :min="1"
+                    :max="500"
+                    :step="10"
+                    style="width: 100%"
+                  />
+                  <div class="form-tip">限制爬取的页面数量，默认 50</div>
+                  <!--
                   B-S5：校验与按钮启用状态**同源**（都读 maxPagesError）。
                   此前 max_pages 挂了 required 规则，async-validator 在 el-input-number 上的
                   触发时机与按钮 disabled 条件各算一套 ⇒ 出现「标 [invalid] 但按钮可用」的矛盾。
                   现在 rules 里去掉 max_pages，改由同一个 computed 驱动显式提示与 disabled，
                   两边不可能再不一致。
                 -->
-                <div v-if="maxPagesError" class="form-inline-hint is-error" data-test="audit-max-pages-error">
-                  {{ maxPagesError }}
-                </div>
-              </el-form-item>
-              <el-form-item label="目标关键词（可选）">
-                <el-input
-                  v-model="keywordInput"
-                  placeholder="输入关键词后回车"
-                  @keyup.enter="addKeyword"
-                  clearable
-                />
-                <div v-if="form.target_keywords.length" class="keyword-tags">
-                  <el-tag
-                    v-for="(kw, idx) in form.target_keywords"
-                    :key="idx"
-                    closable
-                    @close="removeKeyword(idx)"
-                    class="keyword-tag"
+                  <div
+                    v-if="maxPagesError"
+                    class="form-inline-hint is-error"
+                    data-test="audit-max-pages-error"
                   >
-                    {{ kw }}
-                  </el-tag>
-                </div>
-              </el-form-item>
-              <el-form-item>
-                <el-button
-                  type="primary"
-                  :loading="loading"
-                  :disabled="startDisabled"
-                  @click="handleStartAudit"
-                  style="width: 100%"
-                >
-                  <el-icon><Search /></el-icon>
-                  开始审计
-                </el-button>
-                <!-- B-S5：额度用尽时按钮旁明示重置时间（不只靠点下去才弹的 429） -->
-                <div
-                  v-if="quotaBlockedReason"
-                  class="form-inline-hint is-error"
-                  role="alert"
-                  data-test="audit-quota-blocked-reason"
-                >
-                  {{ quotaBlockedReason }}
-                </div>
-              </el-form-item>
-            </el-form>
-          </el-card>
-
-          <!-- 当前审计状态 -->
-          <el-card v-if="currentAudit" class="status-card" shadow="never">
-            <template #header>
-              <div class="card-header">
-                <span>审计进度</span>
-                <el-tag :type="getStatusType(currentAudit.status)">
-                  {{ getStatusText(currentAudit.status) }}
-                </el-tag>
-              </div>
-            </template>
-            <div class="status-info">
-              <div class="status-url">{{ currentAudit.url }}</div>
-              <el-progress
-                v-if="currentAudit.status === 'running'"
-                :percentage="getProgressPercentage(currentAudit)"
-                :stroke-width="10"
-              />
-              <div class="status-stats">
-                <div class="stat-item">
-                  <span class="stat-label">已分析</span>
-                  <span class="stat-value">{{ currentAudit.analyzed_pages }} / {{ currentAudit.total_pages }}</span>
-                </div>
-                <div class="stat-item">
-                  <span class="stat-label">SEO 均分</span>
-                  <span class="stat-value">{{ currentAudit.seo_score_avg?.toFixed(1) || '-' }}</span>
-                </div>
-                <div class="stat-item">
-                  <span class="stat-label">GEO 均分</span>
-                  <span class="stat-value">{{ currentAudit.geo_score_avg?.toFixed(1) || '-' }}</span>
-                </div>
-              </div>
-              <div class="status-issues">
-                <el-tag type="danger" size="small">严重 {{ currentAudit.issues.critical }}</el-tag>
-                <el-tag type="warning" size="small">警告 {{ currentAudit.issues.warning }}</el-tag>
-                <el-tag type="info" size="small">建议 {{ currentAudit.issues.suggestion }}</el-tag>
-              </div>
-            </div>
-          </el-card>
-
-          <!-- 审计历史 -->
-          <el-card class="history-card" shadow="never">
-            <template #header>
-              <div class="card-header">
-                <span>审计历史</span>
-                <el-button link type="primary" @click="loadHistory" :loading="historyLoading">
-                  刷新
-                </el-button>
-              </div>
-            </template>
-            <div v-if="historyLoading" class="loading-placeholder">
-              <el-skeleton :rows="3" animated />
-            </div>
-            <div v-else-if="history.length === 0" class="empty-history">
-              <el-empty description="暂无审计记录" :image-size="60" />
-            </div>
-            <div v-else class="history-list">
-              <div
-                v-for="item in history"
-                :key="item.id"
-                class="history-item"
-                :class="{ active: currentAudit?.id === item.id }"
-                @click="selectHistoryItem(item)"
-              >
-                <div class="history-url">{{ item.url }}</div>
-                <div class="history-meta">
-                  <el-tag :type="getStatusType(item.status)" size="small">
-                    {{ getStatusText(item.status) }}
-                  </el-tag>
-                  <span class="history-date">{{ formatDate(item.created_at) }}</span>
-                </div>
-                <div class="history-scores">
-                  <span v-if="item.seo_score_avg" class="score-tag seo">
-                    SEO: {{ item.seo_score_avg.toFixed(1) }}
-                  </span>
-                  <span v-if="item.geo_score_avg" class="score-tag geo">
-                    GEO: {{ item.geo_score_avg.toFixed(1) }}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </el-card>
-        </div>
-
-        <!-- 右侧：报告结果区域 -->
-        <div class="right-section">
-          <!-- 骨架屏 -->
-          <SkeletonGrid
-            v-if="loadingReport && !report"
-            :count="4"
-            :columns="2"
-            :lines="4"
-            show-header
-          />
-
-          <!-- 空状态 -->
-          <el-empty
-            v-else-if="!report && !currentAudit"
-            description="选择或创建审计任务查看报告"
-          />
-
-          <!-- 审计报告 -->
-          <div v-else-if="report" class="report-content">
-            <!-- 概览卡片 -->
-            <el-card class="overview-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span>审计概览</span>
-                  <div class="card-actions">
-                    <el-button link type="primary" @click="handleRefreshReport">
-                      <el-icon><Refresh /></el-icon>
-                      刷新
-                    </el-button>
-                    <ReportExport :report-id="currentAudit?.id" />
+                    {{ maxPagesError }}
                   </div>
-                </div>
-              </template>
-              <div class="overview-grid">
-                <div class="overview-item">
-                  <div class="overview-icon seo">
-                    <el-icon><Search /></el-icon>
-                  </div>
-                  <div class="overview-info">
-                    <div class="overview-value">{{ (report.scores?.seo_avg ?? 0).toFixed(1) }}</div>
-                    <div class="overview-label">SEO 平均分</div>
-                  </div>
-                </div>
-                <div class="overview-item">
-                  <div class="overview-icon geo">
-                    <el-icon><Cpu /></el-icon>
-                  </div>
-                  <div class="overview-info">
-                    <div class="overview-value">{{ (report.scores?.geo_avg ?? 0).toFixed(1) }}</div>
-                    <div class="overview-label">GEO 平均分</div>
-                  </div>
-                </div>
-                <div class="overview-item">
-                  <div class="overview-icon pages">
-                    <el-icon><Document /></el-icon>
-                  </div>
-                  <div class="overview-info">
-                    <div class="overview-value">{{ report.analyzed_pages }} / {{ report.total_pages }}</div>
-                    <div class="overview-label">已分析页面</div>
-                  </div>
-                </div>
-                <div class="overview-item">
-                  <div class="overview-icon health">
-                    <el-icon><CircleCheck /></el-icon>
-                  </div>
-                  <div class="overview-info">
-                    <div class="overview-value">{{ report.summary?.overall_health ?? 'N/A' }}</div>
-                    <div class="overview-label">健康状态</div>
-                  </div>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- 修复行动卡 -->
-            <el-card v-if="report.fix_categories?.length" class="fix-categories-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span>🔧 先修哪类</span>
-                  <span class="card-tip">按严重度和影响面排序，点击进入对应工具</span>
-                </div>
-              </template>
-              <div class="fix-categories">
-                <div
-                  v-for="cat in report.fix_categories"
-                  :key="cat.category"
-                  class="fix-category-card"
-                  :class="`severity-${cat.severity_max}`"
-                  @click="navigateToFix(cat)"
-                >
-                  <div class="category-icon">
-                    <el-icon><component :is="getCategoryIcon(cat.icon)" /></el-icon>
-                  </div>
-                  <div class="category-info">
-                    <div class="category-label">{{ cat.label }}</div>
-                    <div class="category-meta">
-                      <span class="issue-count">{{ cat.issue_count }} 个问题</span>
-                      <span class="affected-pages">影响 {{ cat.affected_pages_count }} 页面</span>
-                    </div>
-                  </div>
-                  <div class="category-action">
-                    <el-tag :type="getSeverityType(cat.severity_max)" size="small">
-                      {{ cat.severity_max }}
-                    </el-tag>
-                    <el-icon class="action-arrow"><ArrowRight /></el-icon>
-                  </div>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- 问题汇总 -->
-            <el-card class="issues-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span>问题汇总</span>
-                  <el-tag type="danger">严重 {{ report.issues_summary.critical }}</el-tag>
-                  <el-tag type="warning">警告 {{ report.issues_summary.warning }}</el-tag>
-                  <el-tag type="info">建议 {{ report.issues_summary.suggestion }}</el-tag>
-                </div>
-              </template>
-              <div class="top-issues">
-                <el-collapse v-if="report.top_issues.length" :accordion="false">
-                  <el-collapse-item
-                    v-for="issue in report.top_issues"
-                    :key="issue.type"
-                    :title="`${issue.type} (${issue.count})`"
-                  >
-                    <template #title>
-                      <div class="issue-title">
-                        <el-tag :type="getSeverityType(issue.severity)" size="small">
-                          {{ issue.severity }}
-                        </el-tag>
-                        <span>{{ issue.type }}</span>
-                        <span class="issue-count">({{ issue.count }})</span>
-                      </div>
-                    </template>
-                    <div class="issue-content">
-                      <p class="issue-desc">{{ issue.description }}</p>
-                      <p class="issue-recommendation">
-                        <strong>建议：</strong>{{ issue.recommendation }}
-                      </p>
-                      <div v-if="issue.affected_urls.length" class="affected-urls">
-                        <strong>受影响页面：</strong>
-                        <div
-                          v-for="url in issue.affected_urls.slice(0, 5)"
-                          :key="url"
-                          class="affected-url"
-                        >
-                          {{ url }}
-                        </div>
-                        <div v-if="issue.affected_urls.length > 5" class="more-urls">
-                          还有 {{ issue.affected_urls.length - 5 }} 个页面...
-                        </div>
-                      </div>
-                    </div>
-                  </el-collapse-item>
-                </el-collapse>
-                <el-empty v-else description="暂无问题" :image-size="60" />
-              </div>
-            </el-card>
-
-            <!-- 页面列表 -->
-            <el-card class="pages-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span>页面审计结果</span>
-                  <div class="pages-toolbar">
-                    <el-select
-                      v-model="pageSortBy"
-                      size="small"
-                      style="width: 120px"
-                      @change="loadPages"
-                    >
-                      <el-option label="SEO 分数" value="seo_score" />
-                      <el-option label="GEO 分数" value="geo_score" />
-                      <el-option label="字数" value="word_count" />
-                    </el-select>
-                    <el-select
-                      v-model="pageOrder"
-                      size="small"
-                      style="width: 80px"
-                      @change="loadPages"
-                    >
-                      <el-option label="升序" value="asc" />
-                      <el-option label="降序" value="desc" />
-                    </el-select>
-                  </div>
-                </div>
-              </template>
-              <div v-if="pagesLoading" class="loading-placeholder">
-                <el-skeleton :rows="5" animated />
-              </div>
-              <div v-else class="pages-table">
-                <el-table
-                  :data="pages"
-                  stripe
-                  style="width: 100%"
-                  @row-click="handlePageRowClick"
-                >
-                  <el-table-column prop="url" label="URL" min-width="200" show-overflow-tooltip>
-                    <template #default="{ row }">
-                      <a :href="row.url" target="_blank" class="page-link" @click.stop>
-                        {{ row.url }}
-                      </a>
-                    </template>
-                  </el-table-column>
-                  <el-table-column prop="title" label="标题" min-width="150" show-overflow-tooltip />
-                  <el-table-column prop="seo_score" label="SEO" width="80" sortable>
-                    <template #default="{ row }">
-                      <span :class="getScoreClass(row.seo_score)">
-                        {{ row.seo_score?.toFixed(1) || '-' }}
-                      </span>
-                    </template>
-                  </el-table-column>
-                  <el-table-column prop="geo_score" label="GEO" width="80" sortable>
-                    <template #default="{ row }">
-                      <span :class="getScoreClass(row.geo_score)">
-                        {{ row.geo_score?.toFixed(1) || '-' }}
-                      </span>
-                    </template>
-                  </el-table-column>
-                  <el-table-column prop="word_count" label="字数" width="80" sortable />
-                  <el-table-column label="状态" width="100">
-                    <template #default="{ row }">
-                      <el-tag :type="getHttpStatusType(row.http_status)" size="small">
-                        {{ row.http_status || 'N/A' }}
-                      </el-tag>
-                    </template>
-                  </el-table-column>
-                </el-table>
-                <div class="pagination-wrapper">
-                  <el-pagination
-                    v-model:current-page="page"
-                    v-model:page-size="pageSize"
-                    :total="pagesTotal"
-                    :page-sizes="[10, 20, 50]"
-                    layout="total, sizes, prev, pager, next"
-                    @size-change="loadPages"
-                    @current-change="loadPages"
+                </el-form-item>
+                <el-form-item label="目标关键词（可选）">
+                  <el-input
+                    v-model="keywordInput"
+                    placeholder="输入关键词后回车"
+                    clearable
+                    @keyup.enter="addKeyword"
                   />
+                  <div v-if="form.target_keywords.length" class="keyword-tags">
+                    <el-tag
+                      v-for="(kw, idx) in form.target_keywords"
+                      :key="idx"
+                      closable
+                      class="keyword-tag"
+                      @close="removeKeyword(idx)"
+                    >
+                      {{ kw }}
+                    </el-tag>
+                  </div>
+                </el-form-item>
+                <el-form-item>
+                  <el-button
+                    type="primary"
+                    :loading="loading"
+                    :disabled="startDisabled"
+                    style="width: 100%"
+                    @click="handleStartAudit"
+                  >
+                    <el-icon><Search /></el-icon>
+                    开始审计
+                  </el-button>
+                  <!-- B-S5：额度用尽时按钮旁明示重置时间（不只靠点下去才弹的 429） -->
+                  <div
+                    v-if="quotaBlockedReason"
+                    class="form-inline-hint is-error"
+                    role="alert"
+                    data-test="audit-quota-blocked-reason"
+                  >
+                    {{ quotaBlockedReason }}
+                  </div>
+                </el-form-item>
+              </el-form>
+            </el-card>
+
+            <!-- 当前审计状态 -->
+            <el-card v-if="currentAudit" class="status-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span>审计进度 #{{ currentAudit.id }}</span>
+                  <el-tag :type="getStatusType(currentAudit.status)">
+                    {{ getStatusText(currentAudit.status) }}
+                  </el-tag>
+                </div>
+              </template>
+              <div class="status-info">
+                <div class="status-url">{{ currentAudit.url }}</div>
+                <p v-if="currentAudit.error_message" role="alert">
+                  {{ currentAudit.error_message }}
+                </p>
+                <el-progress
+                  v-if="currentAudit.status === 'running'"
+                  :percentage="getProgressPercentage(currentAudit)"
+                  :stroke-width="10"
+                />
+                <div class="status-stats">
+                  <div class="stat-item">
+                    <span class="stat-label">已分析</span>
+                    <span class="stat-value"
+                      >{{ currentAudit.analyzed_pages }} /
+                      {{ currentAudit.total_pages }}</span
+                    >
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">SEO 均分</span>
+                    <span class="stat-value">{{
+                      currentAudit.seo_score_avg?.toFixed(1) || "-"
+                    }}</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">GEO 均分</span>
+                    <span class="stat-value">{{
+                      currentAudit.geo_score_avg?.toFixed(1) || "-"
+                    }}</span>
+                  </div>
+                </div>
+                <div class="status-issues">
+                  <el-tag type="danger" size="small"
+                    >严重 {{ currentAudit.issues.critical }}</el-tag
+                  >
+                  <el-tag type="warning" size="small"
+                    >警告 {{ currentAudit.issues.warning }}</el-tag
+                  >
+                  <el-tag type="info" size="small"
+                    >建议 {{ currentAudit.issues.suggestion }}</el-tag
+                  >
+                </div>
+              </div>
+            </el-card>
+
+            <!-- 审计历史 -->
+            <el-card class="history-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span>审计历史</span>
+                  <el-button
+                    link
+                    type="primary"
+                    :loading="historyLoading"
+                    @click="loadHistory"
+                  >
+                    刷新
+                  </el-button>
+                </div>
+              </template>
+              <div v-if="historyLoading" class="loading-placeholder">
+                <el-skeleton :rows="3" animated />
+              </div>
+              <div v-else-if="history.length === 0" class="empty-history">
+                <el-empty description="暂无审计记录" :image-size="60" />
+              </div>
+              <div v-else class="history-list">
+                <div
+                  v-for="item in history"
+                  :key="item.id"
+                  class="history-item"
+                  :class="{ active: currentAudit?.id === item.id }"
+                  @click="selectHistoryItem(item)"
+                >
+                  <div class="history-url">#{{ item.id }} · {{ item.url }}</div>
+                  <div class="history-meta">
+                    <el-tag :type="getStatusType(item.status)" size="small">
+                      {{ getStatusText(item.status) }}
+                    </el-tag>
+                    <span class="history-date">{{
+                      formatDate(item.created_at)
+                    }}</span>
+                  </div>
+                  <div class="history-scores">
+                    <span
+                      v-if="item.seo_score_avg != null"
+                      class="score-tag seo"
+                    >
+                      SEO: {{ item.seo_score_avg.toFixed(1) }}
+                    </span>
+                    <span
+                      v-if="item.geo_score_avg != null"
+                      class="score-tag geo"
+                    >
+                      GEO: {{ item.geo_score_avg.toFixed(1) }}
+                    </span>
+                  </div>
                 </div>
               </div>
             </el-card>
           </div>
-        </div>
-      </div>
 
-      <!-- 页面详情抽屉 -->
-      <el-drawer
-        v-model="pageDetailVisible"
-        title="页面详细分析"
-        size="60%"
-        direction="rtl"
-      >
-        <div v-if="pageDetail" class="page-detail">
-          <div class="detail-header">
-            <a :href="pageDetail.url" target="_blank" class="detail-url">
-              {{ pageDetail.url }}
-            </a>
-          </div>
-          <div class="detail-scores">
-            <el-card class="score-card">
-              <div class="score-title">SEO 分数</div>
-              <div class="score-value" :class="getScoreClass(pageDetail.seo_score)">
-                {{ pageDetail.seo_score?.toFixed(1) || '-' }}
-              </div>
-            </el-card>
-            <el-card class="score-card">
-              <div class="score-title">GEO 分数</div>
-              <div class="score-value" :class="getScoreClass(pageDetail.geo_score)">
-                {{ pageDetail.geo_score?.toFixed(1) || '-' }}
-              </div>
-            </el-card>
-          </div>
-          <el-card class="detail-issues">
-            <template #header>发现的问题</template>
-            <div v-if="pageDetail.issues.length" class="issues-list">
-              <div
-                v-for="(issue, idx) in pageDetail.issues"
-                :key="idx"
-                class="issue-item"
+          <!-- 右侧：报告结果区域 -->
+          <div class="right-section">
+            <!-- 骨架屏 -->
+            <SkeletonGrid
+              v-if="loadingReport && !report"
+              :count="4"
+              :columns="2"
+              :lines="4"
+              show-header
+            />
+
+            <!-- 空状态 -->
+            <el-empty
+              v-else-if="!report && !currentAudit"
+              description="选择或创建审计任务查看报告"
+            />
+
+            <!-- 审计报告 -->
+            <div v-else-if="report" class="report-content">
+              <!-- 概览卡片 -->
+              <el-card class="overview-card" shadow="hover">
+                <template #header>
+                  <div class="card-header">
+                    <span>审计概览</span>
+                    <div class="card-actions">
+                      <el-button
+                        link
+                        type="primary"
+                        @click="handleRefreshReport"
+                      >
+                        <el-icon><Refresh /></el-icon>
+                        刷新
+                      </el-button>
+                      <ReportExport :report-id="currentAudit?.id" />
+                    </div>
+                  </div>
+                </template>
+                <div class="overview-grid">
+                  <div class="overview-item">
+                    <div class="overview-icon seo">
+                      <el-icon><Search /></el-icon>
+                    </div>
+                    <div class="overview-info">
+                      <div class="overview-value">
+                        {{ (report.scores?.seo_avg ?? 0).toFixed(1) }}
+                      </div>
+                      <div class="overview-label">SEO 平均分</div>
+                    </div>
+                  </div>
+                  <div class="overview-item">
+                    <div class="overview-icon geo">
+                      <el-icon><Cpu /></el-icon>
+                    </div>
+                    <div class="overview-info">
+                      <div class="overview-value">
+                        {{ (report.scores?.geo_avg ?? 0).toFixed(1) }}
+                      </div>
+                      <div class="overview-label">GEO 平均分</div>
+                    </div>
+                  </div>
+                  <div class="overview-item">
+                    <div class="overview-icon pages">
+                      <el-icon><Document /></el-icon>
+                    </div>
+                    <div class="overview-info">
+                      <div class="overview-value">
+                        {{ report.analyzed_pages }} / {{ report.total_pages }}
+                      </div>
+                      <div class="overview-label">已分析页面</div>
+                    </div>
+                  </div>
+                  <div class="overview-item">
+                    <div class="overview-icon health">
+                      <el-icon><CircleCheck /></el-icon>
+                    </div>
+                    <div class="overview-info">
+                      <div class="overview-value">
+                        {{ report.summary?.overall_health ?? "N/A" }}
+                      </div>
+                      <div class="overview-label">健康状态</div>
+                    </div>
+                  </div>
+                </div>
+              </el-card>
+
+              <!-- 修复行动卡 -->
+              <el-card
+                v-if="report.fix_categories?.length"
+                class="fix-categories-card"
+                shadow="hover"
               >
-                <el-tag :type="getSeverityType(issue.severity)" size="small">
-                  {{ issue.severity }}
-                </el-tag>
-                <span class="issue-message">{{ issue.message }}</span>
-              </div>
+                <template #header>
+                  <div class="card-header">
+                    <span>🔧 先修哪类</span>
+                    <span class="card-tip"
+                      >按严重度和影响面排序，点击进入对应工具</span
+                    >
+                  </div>
+                </template>
+                <div class="fix-categories">
+                  <div
+                    v-for="cat in report.fix_categories"
+                    :key="cat.category"
+                    class="fix-category-card"
+                    :class="`severity-${cat.severity_max}`"
+                    @click="navigateToFix(cat)"
+                  >
+                    <div class="category-icon">
+                      <el-icon
+                        ><component :is="getCategoryIcon(cat.icon)"
+                      /></el-icon>
+                    </div>
+                    <div class="category-info">
+                      <div class="category-label">{{ cat.label }}</div>
+                      <div class="category-meta">
+                        <span class="issue-count"
+                          >{{ cat.issue_count }} 个问题</span
+                        >
+                        <span class="affected-pages"
+                          >影响 {{ cat.affected_pages_count }} 页面</span
+                        >
+                      </div>
+                    </div>
+                    <div class="category-action">
+                      <el-tag
+                        :type="getSeverityType(cat.severity_max)"
+                        size="small"
+                      >
+                        {{ cat.severity_max }}
+                      </el-tag>
+                      <el-icon class="action-arrow"><ArrowRight /></el-icon>
+                    </div>
+                  </div>
+                </div>
+              </el-card>
+
+              <!-- 问题汇总 -->
+              <el-card class="issues-card" shadow="hover">
+                <template #header>
+                  <div class="card-header">
+                    <span>问题汇总</span>
+                    <el-tag type="danger"
+                      >严重 {{ report.issues_summary.critical }}</el-tag
+                    >
+                    <el-tag type="warning"
+                      >警告 {{ report.issues_summary.warning }}</el-tag
+                    >
+                    <el-tag type="info"
+                      >建议 {{ report.issues_summary.suggestion }}</el-tag
+                    >
+                  </div>
+                </template>
+                <div class="top-issues">
+                  <el-collapse
+                    v-if="report.top_issues.length"
+                    :accordion="false"
+                  >
+                    <el-collapse-item
+                      v-for="issue in report.top_issues"
+                      :key="issue.type"
+                      :title="`${issue.type} (${issue.count})`"
+                    >
+                      <template #title>
+                        <div class="issue-title">
+                          <el-tag
+                            :type="getSeverityType(issue.severity)"
+                            size="small"
+                          >
+                            {{ issue.severity }}
+                          </el-tag>
+                          <span>{{ issue.type }}</span>
+                          <span class="issue-count">({{ issue.count }})</span>
+                        </div>
+                      </template>
+                      <div class="issue-content">
+                        <p class="issue-desc">{{ issue.description }}</p>
+                        <p class="issue-recommendation">
+                          <strong>建议：</strong>{{ issue.recommendation }}
+                        </p>
+                        <div
+                          v-if="issue.affected_urls.length"
+                          class="affected-urls"
+                        >
+                          <strong>受影响页面：</strong>
+                          <div
+                            v-for="url in issue.affected_urls.slice(0, 5)"
+                            :key="url"
+                            class="affected-url"
+                          >
+                            {{ url }}
+                          </div>
+                          <div
+                            v-if="issue.affected_urls.length > 5"
+                            class="more-urls"
+                          >
+                            还有 {{ issue.affected_urls.length - 5 }} 个页面...
+                          </div>
+                        </div>
+                      </div>
+                    </el-collapse-item>
+                  </el-collapse>
+                  <el-empty v-else description="暂无问题" :image-size="60" />
+                </div>
+              </el-card>
+
+              <!-- 页面列表 -->
+              <el-card class="pages-card" shadow="hover">
+                <template #header>
+                  <div class="card-header">
+                    <span>页面审计结果</span>
+                    <div class="pages-toolbar">
+                      <el-select
+                        v-model="pageSortBy"
+                        size="small"
+                        style="width: 120px"
+                        @change="loadPages"
+                      >
+                        <el-option label="SEO 分数" value="seo_score" />
+                        <el-option label="GEO 分数" value="geo_score" />
+                        <el-option label="字数" value="word_count" />
+                      </el-select>
+                      <el-select
+                        v-model="pageOrder"
+                        size="small"
+                        style="width: 80px"
+                        @change="loadPages"
+                      >
+                        <el-option label="升序" value="asc" />
+                        <el-option label="降序" value="desc" />
+                      </el-select>
+                    </div>
+                  </div>
+                </template>
+                <div v-if="pagesLoading" class="loading-placeholder">
+                  <el-skeleton :rows="5" animated />
+                </div>
+                <div v-else class="pages-table">
+                  <el-table
+                    :data="pages"
+                    stripe
+                    style="width: 100%"
+                    @row-click="handlePageRowClick"
+                  >
+                    <el-table-column
+                      prop="url"
+                      label="URL"
+                      min-width="200"
+                      show-overflow-tooltip
+                    >
+                      <template #default="{ row }">
+                        <a
+                          :href="row.url"
+                          target="_blank"
+                          class="page-link"
+                          @click.stop
+                        >
+                          {{ row.url }}
+                        </a>
+                      </template>
+                    </el-table-column>
+                    <el-table-column
+                      prop="title"
+                      label="标题"
+                      min-width="150"
+                      show-overflow-tooltip
+                    />
+                    <el-table-column
+                      prop="seo_score"
+                      label="SEO"
+                      width="80"
+                      sortable
+                    >
+                      <template #default="{ row }">
+                        <span :class="getScoreClass(row.seo_score)">
+                          {{ row.seo_score?.toFixed(1) || "-" }}
+                        </span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column
+                      prop="geo_score"
+                      label="GEO"
+                      width="80"
+                      sortable
+                    >
+                      <template #default="{ row }">
+                        <span :class="getScoreClass(row.geo_score)">
+                          {{ row.geo_score?.toFixed(1) || "-" }}
+                        </span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column
+                      prop="word_count"
+                      label="字数"
+                      width="80"
+                      sortable
+                    />
+                    <el-table-column label="状态" width="100">
+                      <template #default="{ row }">
+                        <el-tag
+                          :type="getHttpStatusType(row.http_status)"
+                          size="small"
+                        >
+                          {{ row.http_status || "N/A" }}
+                        </el-tag>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                  <div class="pagination-wrapper">
+                    <el-pagination
+                      v-model:current-page="page"
+                      v-model:page-size="pageSize"
+                      :total="pagesTotal"
+                      :page-sizes="[10, 20, 50]"
+                      layout="total, sizes, prev, pager, next"
+                      @size-change="loadPages"
+                      @current-change="loadPages"
+                    />
+                  </div>
+                </div>
+              </el-card>
             </div>
-            <el-empty v-else description="暂无问题" :image-size="60" />
-          </el-card>
+          </div>
         </div>
-      </el-drawer>
-    </div>
+
+        <!-- 页面详情抽屉 -->
+        <el-drawer
+          v-model="pageDetailVisible"
+          title="页面详细分析"
+          size="60%"
+          direction="rtl"
+        >
+          <div v-if="pageDetail" class="page-detail">
+            <p v-if="pageDetail.error_message" role="alert">
+              {{ pageDetail.error_message }}
+            </p>
+            <div class="detail-header">
+              <a :href="pageDetail.url" target="_blank" class="detail-url">
+                {{ pageDetail.url }}
+              </a>
+            </div>
+            <div class="detail-scores">
+              <el-card class="score-card">
+                <div class="score-title">SEO 分数</div>
+                <div
+                  class="score-value"
+                  :class="getScoreClass(pageDetail.seo_score)"
+                >
+                  {{ pageDetail.seo_score?.toFixed(1) || "-" }}
+                </div>
+              </el-card>
+              <el-card class="score-card">
+                <div class="score-title">GEO 分数</div>
+                <div
+                  class="score-value"
+                  :class="getScoreClass(pageDetail.geo_score)"
+                >
+                  {{ pageDetail.geo_score?.toFixed(1) || "-" }}
+                </div>
+              </el-card>
+            </div>
+            <el-card class="detail-issues">
+              <template #header>发现的问题</template>
+              <div v-if="pageDetail.issues.length" class="issues-list">
+                <div
+                  v-for="(issue, idx) in pageDetail.issues"
+                  :key="idx"
+                  class="issue-item"
+                >
+                  <el-tag :type="getSeverityType(issue.severity)" size="small">
+                    {{ issue.severity }}
+                  </el-tag>
+                  <span class="issue-message">{{ issue.message }}</span>
+                </div>
+              </div>
+              <el-empty v-else description="暂无问题" :image-size="60" />
+            </el-card>
+          </div>
+        </el-drawer>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onUnmounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { Search, Link, Cpu, Document, CircleCheck, Refresh, ArrowRight, Setting, DataLine, User, Connection } from '@element-plus/icons-vue';
-import { websiteAudit, type AuditStatus, type AuditReport, type AuditFixCategory, type PageAuditResult, type PageDetail, type AuditHistoryItem } from '@/api/modules/websiteAudit';
-import { fetchQuotaUsage, type QuotaFeatureUsage } from '@/api/modules/quota';
-import { pickFeatureUsage, quotaExhaustedReason } from '@/utils/quota-display';
-import SkeletonGrid from '@/components/SkeletonGrid.vue';
-import ReportExport from '@/components/ReportExport/ReportExport.vue';
-import PageHeader from '@/components/PageHeader.vue';
+import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
+import {
+  Search,
+  Link,
+  Cpu,
+  Document,
+  CircleCheck,
+  Refresh,
+} from "@element-plus/icons-vue";
+import {
+  websiteAudit,
+  type AuditStatus,
+  type AuditReport,
+  type AuditFixCategory,
+  type PageAuditResult,
+  type PageDetail,
+  type AuditHistoryItem,
+} from "@/api/modules/websiteAudit";
+import { fetchQuotaUsage, type QuotaFeatureUsage } from "@/api/modules/quota";
+import { pickFeatureUsage, quotaExhaustedReason } from "@/utils/quota-display";
+import SkeletonGrid from "@/components/SkeletonGrid.vue";
+import ReportExport from "@/components/ReportExport/ReportExport.vue";
+import PageHeader from "@/components/PageHeader.vue";
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: currentAudit.value?.seo_score_avg?.toFixed(1) || '-', label: 'SEO 均分', type: 'success' },
-  { value: currentAudit.value?.geo_score_avg?.toFixed(1) || '-', label: 'GEO 均分', type: 'primary' },
+  {
+    value: currentAudit.value?.seo_score_avg?.toFixed(1) || "-",
+    label: "SEO 均分",
+    type: "success",
+  },
+  {
+    value: currentAudit.value?.geo_score_avg?.toFixed(1) || "-",
+    label: "GEO 均分",
+    type: "primary",
+  },
 ]);
 
 const router = useRouter();
@@ -509,11 +661,11 @@ const pagesLoading = ref(false);
 
 // 表单
 const form = reactive({
-  url: '',
+  url: "",
   max_pages: 50,
   target_keywords: [] as string[],
 });
-const keywordInput = ref('');
+const keywordInput = ref("");
 
 // 当前审计
 const currentAudit = ref<AuditStatus | null>(null);
@@ -527,8 +679,8 @@ const page = ref(1);
 const pageSize = ref(20);
 const pagesTotal = ref(0);
 const pages = ref<PageAuditResult[]>([]);
-const pageSortBy = ref('seo_score');
-const pageOrder = ref('asc');
+const pageSortBy = ref("seo_score");
+const pageOrder = ref("asc");
 
 // 页面详情
 const pageDetailVisible = ref(false);
@@ -542,41 +694,49 @@ let statusPollingTimer: ReturnType<typeof setInterval> | null = null;
 //    统一提供，按钮 disabled 也读同一个值 —— 校验与启用状态不可能再各算一套。
 const rules = {
   url: [
-    { required: true, message: '请输入网站 URL', trigger: 'blur' },
-    { validator: (rule: any, value: any, callback: any) => {
-      if (value && !isValidUrl(value)) {
-        callback(new Error('请输入有效的 URL'));
-      } else {
-        callback();
-      }
-    }, trigger: 'blur' }
+    { required: true, message: "请输入网站 URL", trigger: "blur" },
+    {
+      validator: (rule: any, value: any, callback: any) => {
+        if (value && !isValidUrl(value)) {
+          callback(new Error("请输入有效的 URL"));
+        } else {
+          callback();
+        }
+      },
+      trigger: "blur",
+    },
   ],
 };
 
 // URL 校验原因（inline 可见文字，与按钮 disabled 同源）
 const urlError = computed(() => {
-  if (!form.url.trim()) return '请输入网站 URL 后再开始审计';
-  if (!isValidUrl(form.url)) return 'URL 格式不正确，需以 http:// 或 https:// 开头';
-  return '';
+  if (!form.url.trim()) return "请输入网站 URL 后再开始审计";
+  if (!isValidUrl(form.url))
+    return "URL 格式不正确，需以 http:// 或 https:// 开头";
+  return "";
 });
 
 // B-S5：最大页面数校验 —— 与按钮启用状态同源。
 // 合法区间 1–500（含端点，整数）；填 5 属于合法值，不得标 invalid。
 const maxPagesError = computed(() => {
   const value = Number(form.max_pages);
-  if (form.max_pages === null || form.max_pages === undefined || Number.isNaN(value)) {
-    return '请输入最大页面数';
+  if (
+    form.max_pages === null ||
+    form.max_pages === undefined ||
+    Number.isNaN(value)
+  ) {
+    return "请输入最大页面数";
   }
   if (!Number.isInteger(value) || value < 1 || value > 500) {
-    return '最大页面数需为 1–500 之间的整数';
+    return "最大页面数需为 1–500 之间的整数";
   }
-  return '';
+  return "";
 });
 
 // B-S5 / B-G4：额度前置查询 —— 额度用尽时按钮旁直接给重置时间
 const auditQuota = ref<QuotaFeatureUsage | null>(null);
 const quotaBlockedReason = computed(() =>
-  quotaExhaustedReason(auditQuota.value, '网站审计'),
+  quotaExhaustedReason(auditQuota.value, "网站审计"),
 );
 
 /** 按钮禁用原因（优先级：额度 > URL > 最大页面数） */
@@ -584,22 +744,24 @@ const startDisabledReason = computed(() => {
   if (quotaBlockedReason.value) return quotaBlockedReason.value;
   if (urlError.value) return urlError.value;
   if (maxPagesError.value) return maxPagesError.value;
-  return '';
+  return "";
 });
 
 /** 校验/额度与按钮启用状态同源：任一原因成立即禁用 */
-const startDisabled = computed(() => loading.value || Boolean(startDisabledReason.value));
+const startDisabled = computed(
+  () => loading.value || Boolean(startDisabledReason.value),
+);
 
 async function loadQuota() {
   const usage = await fetchQuotaUsage();
-  auditQuota.value = pickFeatureUsage(usage, 'website_audit');
+  auditQuota.value = pickFeatureUsage(usage, "website_audit");
 }
 
 // URL 验证
 function isValidUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return ['http:', 'https:'].includes(parsed.protocol);
+    return ["http:", "https:"].includes(parsed.protocol);
   } catch {
     return false;
   }
@@ -610,7 +772,7 @@ function addKeyword() {
   const kw = keywordInput.value.trim();
   if (kw && !form.target_keywords.includes(kw)) {
     form.target_keywords.push(kw);
-    keywordInput.value = '';
+    keywordInput.value = "";
   }
 }
 
@@ -633,9 +795,11 @@ async function handleStartAudit() {
     const res = await websiteAudit.startAudit({
       url: form.url,
       max_pages: form.max_pages,
-      target_keywords: form.target_keywords.length > 0 ? form.target_keywords : undefined,
+      target_keywords:
+        form.target_keywords.length > 0 ? form.target_keywords : undefined,
     });
 
+    resetSelection();
     currentAudit.value = {
       id: res.data.report_id,
       url: res.data.url,
@@ -654,17 +818,22 @@ async function handleStartAudit() {
       completed_at: null,
       error_message: null,
     };
-    ElMessage.success('审计任务已启动');
+    ElMessage.success("审计任务已启动");
     startStatusPolling();
     loadHistory();
+    void loadQuota();
   } catch (error: any) {
     // B-S5：失败原因必须可读。优先用后端 message / detail，避免只给「启动审计失败」一句。
     const raw = error?.response?.data ?? error?.data ?? error;
     const detail =
-      typeof raw === 'string'
+      typeof raw === "string"
         ? raw
-        : raw?.message || raw?.detail || error?.message || '';
-    ElMessage.error(detail ? `启动审计失败：${detail}` : '启动审计失败，请稍后重试或联系管理员');
+        : raw?.message || raw?.detail || error?.message || "";
+    ElMessage.error(
+      detail
+        ? `启动审计失败：${detail}`
+        : "启动审计失败，请稍后重试或联系管理员",
+    );
     // 429 = 额度已用尽：立刻回读配额，让按钮旁的重置时间当场出现
     if (error?.response?.status === 429) await loadQuota();
   } finally {
@@ -672,31 +841,46 @@ async function handleStartAudit() {
   }
 }
 
-// 状态轮询
+// 切换任务后丢弃旧报告、页面、详情以及未返回的请求。
+let selection = 0;
+let pageRequest = 0;
+let detailRequest = 0;
+function resetSelection() {
+  stopStatusPolling();
+  selection++;
+  pageRequest++;
+  detailRequest++;
+  page.value = 1;
+  pages.value = [];
+  pagesTotal.value = 0;
+  report.value = null;
+  pageDetail.value = null;
+  pageDetailVisible.value = false;
+  loadingReport.value = pagesLoading.value = false;
+}
+
 function startStatusPolling() {
   stopStatusPolling();
+  const version = selection;
+  let pending = false;
   statusPollingTimer = setInterval(async () => {
-    if (!currentAudit.value || ['completed', 'partial', 'failed'].includes(currentAudit.value.status)) {
-      stopStatusPolling();
-      if (currentAudit.value && ['completed', 'partial'].includes(currentAudit.value.status)) {
-        await loadReport();
-      }
-      return;
-    }
-    
+    if (pending || version !== selection || !currentAudit.value) return;
+    pending = true;
     const auditId = currentAudit.value.id;
     try {
-      const res = await websiteAudit.getStatus(auditId);
-      const newAudit = res.data;
-      if (newAudit) {
-        currentAudit.value = newAudit;
-        // 自动加载报告当完成时
-        if (['completed', 'partial'].includes(newAudit.status)) {
-          await loadReport();
-        }
+      const { data } = await websiteAudit.getStatus(auditId);
+      if (version !== selection || data?.id !== auditId) return;
+      currentAudit.value = data;
+      if (["completed", "partial", "failed"].includes(data.status)) {
+        stopStatusPolling();
+        void loadHistory();
+        void loadQuota();
+        if (data.status !== "failed") await loadReport();
       }
     } catch (error) {
-      console.error('轮询状态失败', error);
+      console.error("轮询状态失败", error);
+    } finally {
+      pending = false;
     }
   }, 3000);
 }
@@ -711,15 +895,18 @@ function stopStatusPolling() {
 // 加载报告
 async function loadReport() {
   if (!currentAudit.value) return;
-  
+
+  const version = selection;
   loadingReport.value = true;
   try {
     const res = await websiteAudit.getReport(currentAudit.value.id);
+    if (version !== selection || res.data.id !== currentAudit.value?.id) return;
     report.value = res.data;
+    await loadPages();
   } catch (error) {
-    console.error('加载报告失败', error);
+    console.error("加载报告失败", error);
   } finally {
-    loadingReport.value = false;
+    if (version === selection) loadingReport.value = false;
   }
 }
 
@@ -731,7 +918,8 @@ async function handleRefreshReport() {
 // 加载页面列表
 async function loadPages() {
   if (!currentAudit.value) return;
-  
+
+  const request = ++pageRequest;
   pagesLoading.value = true;
   try {
     const res = await websiteAudit.getPages(currentAudit.value.id, {
@@ -740,13 +928,14 @@ async function loadPages() {
       sort_by: pageSortBy.value as any,
       order: pageOrder.value as any,
     });
-    
+
+    if (request !== pageRequest) return;
     pages.value = res.data.pages;
     pagesTotal.value = res.data.pagination.total;
   } catch (error) {
-    console.error('加载页面列表失败', error);
+    console.error("加载页面列表失败", error);
   } finally {
-    pagesLoading.value = false;
+    if (request === pageRequest) pagesLoading.value = false;
   }
 }
 
@@ -757,7 +946,7 @@ async function loadHistory() {
     const res = await websiteAudit.getHistory({ page_size: 10 });
     history.value = res.data.reports;
   } catch (error) {
-    console.error('加载历史失败', error);
+    console.error("加载历史失败", error);
   } finally {
     historyLoading.value = false;
   }
@@ -765,15 +954,16 @@ async function loadHistory() {
 
 // 选择历史项
 async function selectHistoryItem(item: AuditHistoryItem) {
+  resetSelection();
   currentAudit.value = {
     id: item.id,
     url: item.url,
-    domain: new URL(item.url).hostname,
+    domain: item.domain,
     status: item.status as any,
     total_pages: item.total_pages,
     analyzed_pages: item.analyzed_pages,
-    seo_score_avg: item.seo_score_avg ?? 0,
-    geo_score_avg: item.geo_score_avg ?? 0,
+    seo_score_avg: item.seo_score_avg,
+    geo_score_avg: item.geo_score_avg,
     issues: {
       critical: item.issues_critical,
       warning: item.issues_warning,
@@ -781,46 +971,50 @@ async function selectHistoryItem(item: AuditHistoryItem) {
     },
     started_at: item.created_at,
     completed_at: item.completed_at,
-    error_message: null,
+    error_message: item.error_message ?? null,
   };
-  
-  if (['completed', 'partial'].includes(item.status)) {
+
+  if (["completed", "partial"].includes(item.status)) {
     await loadReport();
+  } else if (item.status !== "failed") {
+    startStatusPolling();
   }
 }
 
 // 页面行点击
 async function handlePageRowClick(row: PageAuditResult) {
   if (!currentAudit.value) return;
-  
+
   try {
+    const request = ++detailRequest;
     const res = await websiteAudit.getPageDetail(currentAudit.value.id, row.id);
+    if (request !== detailRequest) return;
     pageDetail.value = res.data;
     pageDetailVisible.value = true;
   } catch (error) {
-    console.error('加载页面详情失败', error);
+    console.error("加载页面详情失败", error);
   }
 }
 
 // 辅助函数
 function getStatusType(status: string): string {
   const map: Record<string, string> = {
-    pending: 'info',
-    running: 'warning',
-    completed: 'success',
-    partial: 'warning',
-    failed: 'danger',
+    pending: "info",
+    running: "warning",
+    completed: "success",
+    partial: "warning",
+    failed: "danger",
   };
-  return map[status] || 'info';
+  return map[status] || "info";
 }
 
 function getStatusText(status: string): string {
   const map: Record<string, string> = {
-    pending: '等待中',
-    running: '进行中',
-    completed: '已完成',
-    partial: '部分完成',
-    failed: '失败',
+    pending: "等待中",
+    running: "进行中",
+    completed: "已完成",
+    partial: "部分完成",
+    failed: "失败",
   };
   return map[status] || status;
 }
@@ -832,30 +1026,30 @@ function getProgressPercentage(audit: AuditStatus): number {
 
 function getSeverityType(severity: string): string {
   const map: Record<string, string> = {
-    critical: 'danger',
-    warning: 'warning',
-    suggestion: 'info',
+    critical: "danger",
+    warning: "warning",
+    suggestion: "info",
   };
-  return map[severity] || 'info';
+  return map[severity] || "info";
 }
 
 function getScoreClass(score: number | null): string {
-  if (score === null) return '';
-  if (score >= 80) return 'score-good';
-  if (score >= 60) return 'score-medium';
-  return 'score-bad';
+  if (score === null) return "";
+  if (score >= 80) return "score-good";
+  if (score >= 60) return "score-medium";
+  return "score-bad";
 }
 
 // 类别图标映射
 function getCategoryIcon(icon: string): string {
   const map: Record<string, string> = {
-    'Setting': 'Setting',
-    'Document': 'Document',
-    'DataLine': 'DataLine',
-    'User': 'User',
-    'Connection': 'Connection',
+    Setting: "Setting",
+    Document: "Document",
+    DataLine: "DataLine",
+    User: "User",
+    Connection: "Connection",
   };
-  return map[icon] || 'Setting';
+  return map[icon] || "Setting";
 }
 
 // 导航到修复工具
@@ -863,26 +1057,26 @@ function navigateToFix(cat: AuditFixCategory) {
   if (cat.path) {
     router.push({
       path: cat.path,
-      query: { from: 'audit' }
+      query: { from: "audit" },
     });
   }
 }
 
 function getHttpStatusType(status: string | null): string {
-  if (!status) return 'info';
-  if (status.startsWith('2')) return 'success';
-  if (status.startsWith('4')) return 'danger';
-  if (status.startsWith('5')) return 'danger';
-  return 'info';
+  if (!status) return "info";
+  if (status.startsWith("2")) return "success";
+  if (status.startsWith("4")) return "danger";
+  if (status.startsWith("5")) return "danger";
+  return "info";
 }
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
-  return date.toLocaleDateString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
+  return date.toLocaleDateString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
@@ -892,14 +1086,17 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  stopStatusPolling();
+  resetSelection();
 });
 </script>
 
 <style scoped>
 .website-audit {
   min-height: 100vh;
-  background: var(--surface-page, var(--page-background, var(--el-fill-color-light)));
+  background: var(
+    --surface-page,
+    var(--page-background, var(--el-fill-color-light))
+  );
 }
 
 .website-audit-container {
@@ -1079,7 +1276,11 @@ onUnmounted(() => {
 }
 
 .score-tag.geo {
-  background: color-mix(in srgb, var(--status-success) 12%, var(--surface-card));
+  background: color-mix(
+    in srgb,
+    var(--status-success) 12%,
+    var(--surface-card)
+  );
   color: var(--status-success);
 }
 
@@ -1116,7 +1317,11 @@ onUnmounted(() => {
 }
 
 .overview-icon.seo {
-  background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--action-primary) 0%,
+    var(--action-primary-active) 100%
+  );
   color: white;
 }
 
@@ -1287,7 +1492,7 @@ onUnmounted(() => {
   .main-content {
     grid-template-columns: 1fr;
   }
-  
+
   .overview-grid {
     grid-template-columns: repeat(2, 1fr);
   }

@@ -34,7 +34,7 @@
           <el-form-item label="追踪器名称" prop="name">
             <el-input
               v-model="form.name"
-              maxlength="200"
+              :maxlength="200"
               placeholder="主推问题集跟踪"
               data-testid="field-name"
             />
@@ -133,16 +133,24 @@
               />
             </el-select>
             <div
-              v-if="!isEdit && unfrozenQuestionSetPresent && frozenQuestionSetExists"
+              v-if="
+                !isEdit && unfrozenQuestionSetPresent && frozenQuestionSetExists
+              "
               class="ai-tracker-drawer__asset-hint"
               data-testid="question-set-unfrozen-disabled"
             >
-              <span>未冻结的问题集需先冻结后才能用于创建追踪器，请先完成问题集冻结。</span>
+              <span
+                >未冻结的问题集需先冻结后才能用于创建追踪器，请先完成问题集冻结。</span
+              >
             </div>
             <div
               v-if="!isEdit && questionSetMissing"
               class="ai-tracker-drawer__asset-missing"
-              :data-testid="props.questionSets.length === 0 ? 'no-question-set' : 'question-set-none-frozen'"
+              :data-testid="
+                props.questionSets.length === 0
+                  ? 'no-question-set'
+                  : 'question-set-none-frozen'
+              "
             >
               <span>{{ questionSetMissingText }}</span>
               <router-link
@@ -233,10 +241,20 @@
           <el-form-item v-if="!isEdit" label="创建后立即启用">
             <el-switch
               v-model="form.enabled"
-              :aria-label="form.enabled ? '创建后立即启用：已开启' : '创建后立即启用：已关闭'"
+              :aria-label="
+                form.enabled
+                  ? '创建后立即启用：已开启'
+                  : '创建后立即启用：已关闭'
+              "
               data-testid="field-enabled"
             />
-            <span class="ai-tracker-drawer__switch-hint" data-testid="field-enabled-status">{{ form.enabled ? "已开启" : "已关闭" }}，创建后按周期自动运行</span>
+            <span
+              class="ai-tracker-drawer__switch-hint"
+              data-testid="field-enabled-status"
+              >{{
+                form.enabled ? "已开启" : "已关闭"
+              }}，创建后按周期自动运行</span
+            >
           </el-form-item>
 
           <!-- 编辑模式：已跟踪问题 -->
@@ -320,7 +338,6 @@ import {
   newIdempotencyKey,
   patchTracker,
   parseApiError,
-  type AITracker,
   type TrackerDetail,
   type TrackerPrompt,
 } from "@/api/modules/aiVisibility";
@@ -346,10 +363,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "update:open", value: boolean): void;
-  (e: "created", trackerId: number): void;
-  (e: "saved"): void;
-  (e: "campaign-change", campaignId: number): void;
+  "update:open": [value: boolean];
+  created: [trackerId: number];
+  saved: [];
+  "campaign-change": [campaignId: number];
 }>();
 
 const appStore = useAppStore();
@@ -390,7 +407,7 @@ const rules: FormRules = {
       validator: (
         _rule: unknown,
         value: number | null,
-        callback: (error?: Error) => void,
+        callback: (_error?: Error) => void,
       ): void => {
         if (value === null || value === undefined) {
           callback(new Error("请选择问题集"));
@@ -483,9 +500,7 @@ const brandOptions = computed(() =>
 const questionSetOptions = computed(() =>
   props.questionSets.map((q) => ({
     id: q.id,
-    label: q.frozen
-      ? `${q.label}（已冻结）`
-      : `${q.label}（未冻结）· 需先冻结`,
+    label: q.frozen ? `${q.label}（已冻结）` : `${q.label}（未冻结）· 需先冻结`,
     disabled: !q.frozen,
   })),
 );

@@ -111,26 +111,23 @@ def create_profile(
     )
     profile_id = int(rows[0]["id"]) if rows else 0
 
-    # 初始版本字段：把白名单内的非空初始值并入 v1，避免「创建后再 publish → v2」。
+    # 默认值与首版资料按列合并。重复列在 SQLite 会忽略后值，PG 则会拒绝写入。
     init = initial_fields or {}
-    field_columns = [f for f in VERSION_FIELDS if f in init]
-    value_cols = ", ".join(field_columns)
-    value_ph = ", ".join("?" for _ in field_columns)
-    values: List[Any] = []
-    for f in field_columns:
-        v = init[f]
-        values.append(json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else str(v))
-
+    values = []
+    for field in VERSION_FIELDS:
+        if field in {"brand_voice", "goals"}:
+            default = {}
+        elif field in {"one_liner", "what_it_does", "category", "business_model", "target_audience"}:
+            default = ""
+        else:
+            default = []
+        value = init.get(field)
+        if value is None:
+            value = default
+        values.append(json.dumps(value, ensure_ascii=False) if isinstance(value, (list, dict)) else str(value))
     db_manager.execute_update(
-        "INSERT INTO brand_profile_versions "
-        "(profile_id, version_no, change_note, one_liner, what_it_does, category, "
-        " business_model, target_audience, personas, pain_points, competitors, "
-        " differentiators, objections, customer_language, brand_voice, proof_points, goals, created_at"
-        + (f", {value_cols}" if field_columns else "")
-        + ") "
-        "VALUES (?, 1, ?, '', '', '', '', '', '[]', '[]', '[]', '[]', '[]', '[]', '{}', '[]', '{}', CURRENT_TIMESTAMP"
-        + (f", {value_ph}" if field_columns else "")
-        + ")",
+        f"INSERT INTO brand_profile_versions (profile_id, version_no, change_note, created_at, {', '.join(VERSION_FIELDS)}) "
+        f"VALUES (?, 1, ?, CURRENT_TIMESTAMP, {', '.join('?' for _ in VERSION_FIELDS)})",
         [profile_id, change_note or "初始版本"] + values,
     )
     return get_profile(profile_id, user_id)
@@ -283,14 +280,12 @@ def get_active_customer_language(user_id: int) -> List[str]:
     return _parse_json_list(version.get("customer_language", ""))
 
 
-def auto_draft_profile(profile_id: int, user_id: int, site_url: str) -> Dict[str, Any]:
+async def auto_draft_profile(profile_id: int, user_id: int, site_url: str) -> Dict[str, Any]:
     """从站点自动草拟档案内容并保存为新版本。
 
     流程：Jina Reader 抓取站点 → LLM 按档案结构生成 14 字段 JSON →
     publish_version 保存（change_note=auto-draft）。AI 不可用时降级为基础摘要。
     """
-    import asyncio
-
     if not _owns_profile(profile_id, user_id):
         raise KeyError(f"品牌档案不存在或无权访问: id={profile_id}")
 
@@ -298,14 +293,12 @@ def auto_draft_profile(profile_id: int, user_id: int, site_url: str) -> Dict[str
 
     # 1. 抓取站点内容（异步）
     try:
+        if not site_url.strip():
+            raise ValueError("未填写站点地址")
         from backend.services.collectors.jina_adapter import JinaReaderAdapter
 
-        async def _crawl():
-            async with JinaReaderAdapter() as adapter:
-                data = await adapter.extract_content(site_url)
-                return data
-
-        extracted = asyncio.run(_crawl())
+        async with JinaReaderAdapter() as adapter:
+            extracted = await adapter.extract_content(site_url)
         title = getattr(extracted, "title", "") or profile.get("name", "")
         content = getattr(extracted, "content", "") or getattr(extracted, "markdown", "") or ""
     except Exception as crawl_err:
@@ -337,11 +330,8 @@ def auto_draft_profile(profile_id: int, user_id: int, site_url: str) -> Dict[str
         from backend.services.content_generator import get_content_generator
         import json as _json
 
-        async def _generate():
-            generator = get_content_generator()
-            return await generator.generate_text(prompt, user_id=user_id, max_tokens=2000)
-
-        raw = asyncio.run(_generate())
+        generator = get_content_generator()
+        raw = await generator.generate_text(prompt, user_id=user_id, max_tokens=2000)
         text = raw.get("content", "") if isinstance(raw, dict) else str(raw)
 
         # 提取 JSON（兼容被 markdown 包裹的情况）

@@ -9,7 +9,7 @@
 import os
 import sys
 from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 from fastapi import APIRouter, HTTPException, UploadFile, File, Header, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field
@@ -93,7 +93,11 @@ class PasswordChangeRequest(BaseModel):
 
 class PreferencesUpdateRequest(BaseModel):
     """用户偏好设置更新请求"""
-    theme: Optional[str] = None
+    theme: Literal["light", "dark", "auto"] | None = None
+    density: Literal["compact", "default", "comfortable"] | None = None
+    landing: Literal["/dashboard", "/creation-center", "/geo/promotion", "/content-library"] | None = None
+    library_view: Literal["grid", "table"] | None = None
+    library_sort: Literal["recent", "oldest", "title"] | None = None
     language: Optional[str] = None
     notifications_email: Optional[bool] = None
     notifications_push: Optional[bool] = None
@@ -607,6 +611,10 @@ async def update_preferences(
                 current_prefs = {}
 
         # 更新偏好设置
+        for key in ("density", "landing", "library_view", "library_sort"):
+            value = getattr(preferences, key)
+            if value is not None:
+                current_prefs[key] = value
         if preferences.theme is not None:
             current_prefs['theme'] = preferences.theme
         if preferences.language is not None:

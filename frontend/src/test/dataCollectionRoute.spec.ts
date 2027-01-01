@@ -45,12 +45,16 @@ describe("W1 · /data-collection 路由已注册（点击「数据采集」不�
    * 5s ⇒ 用例因超时而红，与断言语义无关（单独跑 3/3 通过，耗时 3.4s/3.2s/3.0s）。
    * 这里显式给足超时：断言一字未改，只解决「测模块是否存在」被性能抖动干扰的问题。
    */
-  it("数据采集完整页面入口文件存在（恢复被删的 index.vue）", { timeout: 30000 }, async () => {
-    const mod = await import("@/views/DataCollection/index.vue");
-    // defineLazyView 返回的组件对象必须有 render/setup，说明是可渲染组件
-    expect(mod.default).toBeTruthy();
-    expect(typeof mod.default).toBe("object");
-  });
+  it(
+    "数据采集完整页面入口文件存在（恢复被删的 index.vue）",
+    { timeout: 30000 },
+    async () => {
+      const mod = await import("@/views/DataCollection/index.vue");
+      // defineLazyView 返回的组件对象必须有 render/setup，说明是可渲染组件
+      expect(mod.default).toBeTruthy();
+      expect(typeof mod.default).toBe("object");
+    },
+  );
 
   it("ReturnToCreationCenter 的 sourcePage 取值全部对应已注册路由（回跳不自洽）", () => {
     // 该组件把这三个值当作「已有页面」处理；路由表必须真的都有，否则回跳 404
@@ -62,7 +66,9 @@ describe("W1 · /data-collection 路由已注册（点击「数据采集」不�
   });
 
   it("路由以真实组件注册（不是 redirect 壳，保证进入可用页面）", () => {
-    const records = router.getRoutes().filter((r) => r.name === "DataCollection");
+    const records = router
+      .getRoutes()
+      .filter((r) => r.name === "DataCollection");
     expect(records.length).toBe(1);
     const rec = records[0];
     // 关键防线：若有人改回当年的 redirect 壳，这里会转红
@@ -76,6 +82,6 @@ describe("W1 · /data-collection 路由已注册（点击「数据采集」不�
       "src/views/DataCollection/components/FloatingToolbar/SettingsPanel.vue",
     );
     expect(src).toContain("/settings?tab=data-collection-api");
-    expect(src).not.toContain("/settings?tab=data-collection\"");
+    expect(src).not.toContain('/settings?tab=data-collection"');
   });
 });

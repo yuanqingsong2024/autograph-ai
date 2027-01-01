@@ -4,7 +4,10 @@
     <div v-if="empty" class="chart-empty-state" data-testid="trend-empty-state">
       <el-icon class="chart-icon"><DataLine /></el-icon>
       <p>暂无评分趋势数据</p>
-      <span class="chart-hint">{{ periodLabel }}暂无内容评分记录，先去「SEO 内容分析」或「AI 优化」跑一次</span>
+      <span class="chart-hint"
+        >{{ periodLabel }}暂无内容评分记录，先去「SEO 内容分析」或「AI
+        优化」跑一次</span
+      >
     </div>
     <v-chart v-else class="chart" :option="option" autoresize />
   </div>
@@ -17,85 +20,84 @@
  * B-S7：把开发占位文案「评分趋势图表 / 集成 ECharts 或 Chart.js 显示」换成真实 ECharts 折线图。
  * 空态只走中文一套「暂无评分趋势数据」，避免出现英文 No Data / 占位提示。
  */
-import { computed } from 'vue'
-import { DataLine } from '@element-plus/icons-vue'
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { LineChart } from 'echarts/charts'
-import {
-  GridComponent,
-  TooltipComponent,
-} from 'echarts/components'
-import VChart from 'vue-echarts'
+import { computed } from "vue";
+import { DataLine } from "@element-plus/icons-vue";
+import { use } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+import { LineChart } from "echarts/charts";
+import { GridComponent, TooltipComponent } from "echarts/components";
+import VChart from "vue-echarts";
 
-use([CanvasRenderer, LineChart, GridComponent, TooltipComponent])
+use([CanvasRenderer, LineChart, GridComponent, TooltipComponent]);
 
 interface TrendPoint {
-  date: string
-  avg_score: number
-  content_count: number
+  date: string;
+  avg_score: number;
+  content_count: number;
 }
 
 const props = defineProps<{
-  trend: TrendPoint[]
-  period: '7d' | '30d'
-}>()
+  trend: TrendPoint[];
+  period: "7d" | "30d";
+}>();
 
-const periodLabel = computed(() => (props.period === '7d' ? '近 7 天' : '近 30 天'))
+const periodLabel = computed(() =>
+  props.period === "7d" ? "近 7 天" : "近 30 天",
+);
 
-const empty = computed(() => !props.trend || props.trend.length === 0)
+const empty = computed(() => !props.trend || props.trend.length === 0);
 
 const option = computed(() => ({
   grid: { left: 40, right: 20, top: 20, bottom: 30 },
   tooltip: {
-    trigger: 'axis',
+    trigger: "axis",
     formatter: (params: any) => {
-      const p = Array.isArray(params) ? params[0] : params
-      const point = props.trend[p.dataIndex]
-      const count = point?.content_count ?? 0
-      return `${p.axisValue}<br/>平均评分 ${p.data}<br/>内容数 ${count} 篇`
+      const p = Array.isArray(params) ? params[0] : params;
+      const point = props.trend[p.dataIndex];
+      const count = point?.content_count ?? 0;
+      return `${p.axisValue}<br/>平均评分 ${p.data}<br/>内容数 ${count} 篇`;
     },
   },
   xAxis: {
-    type: 'category',
+    type: "category",
     data: props.trend.map((t) => t.date),
     axisLabel: {
-      color: '#6b7280',
+      color: "#6b7280",
       fontSize: 11,
     },
   },
   yAxis: {
-    type: 'value',
+    type: "value",
     min: 0,
     max: 100,
-    axisLabel: { color: '#6b7280', fontSize: 11 },
-    splitLine: { lineStyle: { color: '#e5e7eb' } },
+    axisLabel: { color: "#6b7280", fontSize: 11 },
+    splitLine: { lineStyle: { color: "#e5e7eb" } },
   },
   series: [
     {
-      type: 'line',
+      type: "line",
       smooth: true,
-      symbol: 'circle',
+      symbol: "circle",
       symbolSize: 6,
       data: props.trend.map((t) => t.avg_score),
-      lineStyle: { color: '#1a73e8', width: 2 },
-      itemStyle: { color: '#1a73e8' },
+      lineStyle: { color: "#1a73e8", width: 2 },
+      itemStyle: { color: "#1a73e8" },
       areaStyle: {
         color: {
-          type: 'linear',
+          type: "linear",
           x: 0,
           y: 0,
           x2: 0,
           y2: 1,
           colorStops: [
-            { offset: 0, color: 'rgba(26, 115, 232, 0.25)' },
-            { offset: 1, color: 'rgba(26, 115, 232, 0.02)' },
+            { offset: 0, color: "rgba(26, 115, 232, 0.25)" },
+            { offset: 1, color: "rgba(26, 115, 232, 0.02)" },
           ],
         },
       },
     },
   ],
-}))
+}));
 </script>
 
 <style scoped>

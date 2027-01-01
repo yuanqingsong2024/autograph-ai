@@ -35,7 +35,9 @@ vi.mock("@/api/client", () => ({
 
 vi.mock("@/api/modules/geoBriefs", () => ({ geoBriefs: { list: vi.fn() } }));
 vi.mock("@/api/modules/seoGrowth", () => ({ geoScore: { history: vi.fn() } }));
-vi.mock("@/api/modules/citationTracker", () => ({ getCitationTracks: vi.fn() }));
+vi.mock("@/api/modules/citationTracker", () => ({
+  getCitationTracks: vi.fn(),
+}));
 vi.mock("@/api/modules/websiteAudit", () => ({
   websiteAudit: { getHistory: vi.fn(), getReport: vi.fn() },
 }));
@@ -53,6 +55,8 @@ const auditReport400 = {
   },
 };
 
+// 不依赖 Vitest 各版本对异步 mock.results 的不同记录方式。
+let reportRequest: Promise<never>;
 beforeEach(async () => {
   setActivePinia(createPinia());
   vi.clearAllMocks();
@@ -62,8 +66,14 @@ beforeEach(async () => {
   const { websiteAudit } = await import("@/api/modules/websiteAudit");
   const { getCitationTracks } = await import("@/api/modules/citationTracker");
 
-  vi.mocked(geoScore.history).mockResolvedValue({ success: true, data: { items: [], total: 0 } });
-  vi.mocked(geoBriefs.list).mockResolvedValue({ success: true, data: { items: [] } });
+  vi.mocked(geoScore.history).mockResolvedValue({
+    success: true,
+    data: { items: [], total: 0 },
+  });
+  vi.mocked(geoBriefs.list).mockResolvedValue({
+    success: true,
+    data: { items: [] },
+  });
   vi.mocked(getCitationTracks).mockResolvedValue({
     success: true,
     data: { page: 1, page_size: 1, total: 0, tracks: [] },
@@ -90,7 +100,10 @@ beforeEach(async () => {
       ],
     },
   });
-  vi.mocked(websiteAudit.getReport).mockRejectedValue(auditReport400);
+  vi.mocked(websiteAudit.getReport).mockImplementation(() => {
+    reportRequest = Promise.reject(auditReport400);
+    return reportRequest;
+  });
 });
 
 describe("A-S4 / N-D · 审计报告探测请求必须标 silent", () => {
@@ -113,9 +126,8 @@ describe("A-S4 / N-D · 审计报告探测请求必须标 silent", () => {
     await loadSignals();
 
     // 请求确实失败了（不是被假装成成功）—— 被调用的 promise 是 rejected
-    const result = vi.mocked(websiteAudit.getReport).mock.results[0];
-    expect(result.type).toBe("return");
-    await expect(result.value).rejects.toBeTruthy();
+    expect(websiteAudit.getReport).toHaveBeenCalledTimes(1);
+    await expect(reportRequest).rejects.toBe(auditReport400);
     // 调用方能感知：signals 里如实标记「审计报告不可用」
     expect(signals.value.auditReportUnavailable).toBe(true);
     expect(signals.value.auditReportNotice).toContain("审计任务已失败");
@@ -129,9 +141,8 @@ describe("A-S4 / N-D · 审计报告探测请求必须标 silent", () => {
     await loadSignals();
 
     // 直接断言被调用方捕获的仍是原始 400 错误对象
-    const caught = await vi
-      .mocked(websiteAudit.getReport)
-      .mock.results[0].value.catch((e: unknown) => e);
+    expect(websiteAudit.getReport).toHaveBeenCalledTimes(1);
+    const caught = await reportRequest.catch((e: unknown) => e);
     expect((caught as any).response.status).toBe(400);
     expect((caught as any).response.data.error_code).toBe("INVALID_REQUEST");
   });
@@ -163,7 +174,8 @@ describe("A-S4 / N-D · 页面层如实但不打扰的呈现", () => {
   /** 挂载 NextActionsPanel（它自己会 onMounted → loadSignals） */
   async function mountPanel() {
     const { mount, flushPromises } = await import("@vue/test-utils");
-    const NextActionsPanel = (await import("@/components/NextActionsPanel.vue")).default;
+    const NextActionsPanel = (await import("@/components/NextActionsPanel.vue"))
+      .default;
     const wrapper = mount(NextActionsPanel, {
       global: {
         stubs: {
@@ -215,6 +227,8 @@ describe("A-S4 / N-D · 页面层如实但不打扰的呈现", () => {
 
     const wrapper = await mountPanel();
 
-    expect(wrapper.find('[data-testid="next-actions-audit-notice"]').exists()).toBe(false);
+    expect(
+      wrapper.find('[data-testid="next-actions-audit-notice"]').exists(),
+    ).toBe(false);
   });
 });

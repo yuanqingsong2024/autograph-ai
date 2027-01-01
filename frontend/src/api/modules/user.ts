@@ -25,6 +25,7 @@ export const user = {
   getStatistics: () => service.get("/user/statistics"),
   getActivities: (params: ActivityParams) =>
     service.get("/user/activities", { params }),
+  feedback: (params: Record<string, unknown>) => service.post("/user/feedback", params),
   getPreferences: () => service.get("/user/preferences"),
   updatePreferences: (params: Record<string, unknown>) =>
     service.put("/user/preferences", params),

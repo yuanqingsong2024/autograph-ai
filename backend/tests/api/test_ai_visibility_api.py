@@ -604,6 +604,10 @@ def test_p1_5_existing_empty_runs_not_backfilled(api_client: TestClient) -> None
     trend_run = next(r for r in trend["runs"] if r["run_id"] == stale_id)
     assert trend_run["model"] is None
     assert trend_run["provider"] is None
+    # 原提示口径保留在单次历史中，但不能对新口径的无提示趋势作贡献。
+    assert trend["current"]["coverage"]["expected"] == 0
+    assert trend["comparison"] == "no_data"
+    assert trend_run["mention_rate"] is None and trend_run["citation_rate"] is None
 
     session.expire_all()
     row = session.query(GEOSamplingRun).filter(GEOSamplingRun.id == stale_id).one()
@@ -727,6 +731,21 @@ def test_f05_sources_and_answer(api_client: TestClient) -> None:
     assert len(data["sources"]) == 3
     assert len(data["brand_mentions_spans"]) >= 1
     assert data["brand_mentions_spans"][0]["start"] >= 0
+
+    # 导出保留全部来源的归属，不把其他两条算作品牌官网。
+    import json
+    from backend.schemas.geo_trusted import ReportCreate
+    from backend.services.geo_report_service import GEOReportService
+    from backend.models.geo_trusted_models import GEOSamplingRun
+
+    service = GEOReportService(session)
+    campaign = session.get(GEOSamplingRun, run_id).campaign_id
+    job = service.create_report(1, campaign, ReportCreate(run_ids=[run_id]))
+    report = json.loads(service.generate_json(1, job.id))
+    samples = report["runs"][0]["samples"]
+    exported = next(s for s in samples if s["answer"] == data["answer_text"])
+    assert {s["ownership"] for s in exported["sources"]} == {"own", "competitor", "other"}
+    assert {s["url"] for s in exported["sources"]} == {s["url"] for s in data["sources"]}
 
     # 摘要：citations = own sources 数
     assert results["summaries"][0]["citations"] == 1
@@ -1167,3 +1186,18 @@ def test_redline_no_forbidden_phrases_in_responses(api_client: TestClient) -> No
         assert "mention rate" not in flattened
         assert "已被 ai 引用" not in flattened
         assert '"observed"' not in flattened
+
+def test_tracker_stops_before_external_call_at_zero_budget(api_client):
+    from backend.models.geo_trusted_models import GEOCampaign, GEOCostAttempt
+    ctx = build_brand_and_frozen_set(api_client)
+    tracker = create_tracker(api_client, ctx)["tracker"]
+    root = f"/api/v1/geo-promotion/ai-trackers/{tracker['id']}/runs"
+    session = _session_from_client(api_client)
+    session.query(GEOCampaign).one().sampling_budget = {"cap": 0, "unit": 1}
+    session.commit()
+    run = api_client.post(root, json={"purpose": "ad_hoc"}).json()["data"]["run"]
+    adapter = FakeSearchAdapter()
+    execute_run(api_client, tracker["id"], run["id"], adapter)
+    assert not adapter.calls
+    assert session.query(GEOCostAttempt).filter_by(state="blocked").count() == 2
+    assert api_client.get(root + "/" + str(run["id"])).json()["data"]["status"] == "failed"

@@ -26,6 +26,30 @@
     <!-- 表单内容 -->
     <div class="form-container">
       <el-form label-position="top" class="profile-form-content">
+        <div class="form-card">
+          <div class="card-header"><h4>工作区</h4></div>
+          <div class="card-content">
+            <el-form-item label="界面密度"><DensitySelector v-model="localPreferences.density" /></el-form-item>
+            <el-form-item label="登录后打开">
+              <el-select v-model="localPreferences.landing" aria-label="登录后打开">
+                <el-option v-for="(title, path) in destinations" :key="path" :label="title" :value="path" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="内容库默认视图">
+              <el-radio-group v-model="localPreferences.library_view">
+                <el-radio-button value="grid">卡片</el-radio-button>
+                <el-radio-button value="table">列表</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item label="内容库排序">
+              <el-select v-model="localPreferences.library_sort" aria-label="内容库排序">
+                <el-option label="最新优先" value="recent" />
+                <el-option label="最早优先" value="oldest" />
+                <el-option label="标题升序" value="title" />
+              </el-select>
+            </el-form-item>
+          </div>
+        </div>
         <!-- 通知设置卡片 -->
         <div class="form-card">
           <div class="card-header">
@@ -70,16 +94,8 @@
             <el-row :gutter="32">
               <el-col :xs="24" :sm="12" :md="8">
                 <el-form-item label="主题模式">
-                  <el-select
-                    v-model="localPreferences.theme"
-                    placeholder="选择主题"
-                    size="large"
-                  >
-                    <el-option label="浅色主题" value="light" />
-                    <el-option label="深色主题" value="dark" />
-                    <el-option label="跟随系统" value="auto" />
-                  </el-select>
-                  <div class="field-hint">选择浅色或深色主题</div>
+                  <ThemeSwitcher v-model="localPreferences.theme" />
+                  <div class="field-hint">保存后同步到当前账号</div>
                 </el-form-item>
               </el-col>
               <el-col :xs="24" :sm="12" :md="8">
@@ -122,6 +138,9 @@ const log = createLogger("PreferencesPanel");
 import { ref, watch, nextTick, onMounted } from "vue";
 import { ElMessage } from "element-plus";
 import api from "@/api";
+import { applyPreferences, defaults, destinations, normalizeExperience } from "@/composables/useExperience";
+import DensitySelector from "@/components/DensitySelector.vue";
+import ThemeSwitcher from "@/components/ThemeSwitcher.vue";
 import { useUserStore } from "@/stores/user";
 import { useReducedMotion } from "@/composables/useReducedMotion";
 import {
@@ -185,6 +204,7 @@ const resolveAnimationsEnabled = (pref) =>
   typeof pref === "boolean" ? pref : readStoredAnimationsEnabled();
 
 const localPreferences = ref({
+  ...normalizeExperience(props.preferences),
   theme: props.preferences.theme || "light",
   language: props.preferences.language || "zh-CN",
   animationsEnabled: resolveAnimationsEnabled(
@@ -203,6 +223,7 @@ watch(
       newVal.animationsEnabled,
     );
     localPreferences.value = {
+      ...normalizeExperience(newVal),
       theme: newVal.theme || "light",
       language: newVal.language || "zh-CN",
       animationsEnabled,
@@ -222,20 +243,6 @@ watch(
   },
   { deep: true },
 );
-
-// Apply theme change immediately
-const applyTheme = (theme) => {
-  if (theme === "auto") {
-    const prefersDark =
-      window.matchMedia?.("(prefers-color-scheme: dark)")?.matches || false;
-    document.documentElement.setAttribute(
-      "data-theme",
-      prefersDark ? "dark" : "light",
-    );
-  } else {
-    document.documentElement.setAttribute("data-theme", theme);
-  }
-};
 
 // Apply language change immediately
 const applyLanguage = (language) => {
@@ -275,6 +282,7 @@ const savePreferences = async () => {
   try {
     // 先真实持久化到后端，失败就不动本地（D-S2：禁止先报成功）
     const payload = {
+      ...normalizeExperience(localPreferences.value),
       theme: localPreferences.value.theme,
       language: localPreferences.value.language,
       animationsEnabled: localPreferences.value.animationsEnabled,
@@ -282,13 +290,13 @@ const savePreferences = async () => {
       notifications_in_app: localPreferences.value.notifications.inApp,
     };
     const resp = await api.user.updatePreferences(payload);
-    if (resp && resp.success === false) {
-      ElMessage.error(resp.message || "保存失败，请重试");
+    if (!resp?.success) {
+      ElMessage.error(resp?.message || "保存失败，请重试");
       return;
     }
 
     // 后端已确认落库（后端内部有重读校验，不一致会抛错），再应用本地
-    applyTheme(localPreferences.value.theme);
+    applyPreferences(localPreferences.value);
     applyLanguage(localPreferences.value.language);
     applyAnimationPreference(localPreferences.value.animationsEnabled);
 
@@ -309,6 +317,7 @@ const savePreferences = async () => {
 
 const resetPreferences = () => {
   localPreferences.value = {
+    ...defaults,
     theme: "light",
     language: "zh-CN",
     animationsEnabled: true,
@@ -317,7 +326,7 @@ const resetPreferences = () => {
       inApp: true,
     },
   };
-  ElMessage.info("已重置为默认设置");
+  ElMessage.info("已恢复默认选项，保存后生效");
 };
 </script>
 

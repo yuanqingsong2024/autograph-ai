@@ -11,8 +11,8 @@
 
 <script setup lang="ts">
 defineProps<{
-  text?: string
-}>()
+  text?: string;
+}>();
 </script>
 
 <style scoped lang="scss">
@@ -39,7 +39,7 @@ defineProps<{
   border-top-color: #4a90d9;
   border-radius: 50%;
   animation: spin 1.2s linear infinite;
-  
+
   &:nth-child(2) {
     width: 80%;
     height: 80%;
@@ -48,7 +48,7 @@ defineProps<{
     border-top-color: #6ba5e7;
     animation-delay: -0.3s;
   }
-  
+
   &:nth-child(3) {
     width: 60%;
     height: 60%;
@@ -60,8 +60,12 @@ defineProps<{
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .loading-text {

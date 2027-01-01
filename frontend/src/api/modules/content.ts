@@ -3,14 +3,27 @@
  */
 import { service } from "../client";
 
-interface ListParams { page?: number; size?: number; query?: string }
-interface TemplateParams { page?: number; size?: number; category?: string }
+interface ListParams {
+  page?: number;
+  size?: number;
+  query?: string;
+}
+interface TemplateParams {
+  page?: number;
+  size?: number;
+  category?: string;
+}
 
 /** 发布单平台参数（对应后端 /api/publishing/publish） */
-export interface PublishParams { content_id: string; platform: string }
+export interface PublishParams {
+  content_id: string;
+  platform: string;
+}
 
 /** 批量发布参数（对应后端 /api/publishing/batch-publish） */
-export interface BatchPublishParams { items: PublishParams[] }
+export interface BatchPublishParams {
+  items: PublishParams[];
+}
 
 /** 发布记录详情 */
 export interface PublishRecord {
@@ -36,16 +49,19 @@ export interface PublishStats {
 export const publishing = {
   health: () => service.get("/publishing/health"),
 
-  publish: (params: PublishParams) => service.post("/publishing/publish", params),
+  publish: (params: PublishParams) =>
+    service.post("/publishing/publish", params),
 
   batchPublish: (params: BatchPublishParams) =>
     service.post("/publishing/batch-publish", params),
 
   getList: (params: ListParams) => service.get("/publishing/list", { params }),
 
-  getDetail: (id: string) => service.get(`/publishing/record/${parseInt(id, 10)}`),
+  getDetail: (id: string) =>
+    service.get(`/publishing/record/${parseInt(id, 10)}`),
 
-  delete: (id: string) => service.delete(`/publishing/record/${parseInt(id, 10)}`),
+  delete: (id: string) =>
+    service.delete(`/publishing/record/${parseInt(id, 10)}`),
 
   deleteRecord: (id: string) =>
     service.delete(`/publishing/record/${parseInt(id, 10)}`),
@@ -58,18 +74,20 @@ export const publishing = {
 export const templates = {
   getCategories: () => service.get("/templates/categories"),
 
-  getList: (params?: TemplateParams) => service.get("/templates/list", { params }),
+  getList: (params?: TemplateParams) =>
+    service.get("/templates/list", { params }),
 
   getDetail: (templateId: string) => service.get(`/templates/${templateId}`),
 
   create: (params: { name: string; content: string; category?: string }) =>
     service.post("/templates", params),
 
-  update: (templateId: string, params: { name?: string; content?: string; category?: string }) =>
-    service.put(`/templates/${templateId}`, params),
+  update: (
+    templateId: string,
+    params: { name?: string; content?: string; category?: string },
+  ) => service.put(`/templates/${templateId}`, params),
 
   delete: (templateId: string) => service.delete(`/templates/${templateId}`),
-
 };
 
 export const versions = {

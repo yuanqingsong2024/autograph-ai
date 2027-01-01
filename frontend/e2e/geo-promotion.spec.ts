@@ -13,6 +13,9 @@ async function mockApis(page: Page) {
     if (path.endsWith('/auth/user-info')) {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: user }) })
     }
+    if (path.endsWith('/user/preferences')) {
+      return route.fulfill({ json: { success: true, data: { theme: 'light', density: 'default' } } })
+    }
     // 品牌列表：提供一个 Campaign 供工作台恢复
     if (path.endsWith('/geo-promotion/brands')) {
       return route.fulfill({
@@ -63,7 +66,7 @@ test.beforeEach(async ({ page }) => {
 test('GEO 推广工作台渲染五个视图标签', async ({ page }) => {
   await page.goto('/geo/promotion')
   // 页面加载，标题存在
-  await expect(page.locator('body')).toContainText(/可信 GEO 推广工作台/)
+  await expect(page.getByRole('heading', { name: 'GEO 推广工作台', exact: true, level: 2 })).toBeVisible()
   // 五个视图标签
   await expect(page.locator('body')).toContainText(/品牌知识/)
   await expect(page.locator('body')).toContainText(/可见度诊断/)
@@ -95,10 +98,10 @@ test.describe('移动端视口 390×844', () => {
 
   test('五视图标签可切换且无横向溢出', async ({ page }) => {
     await page.goto('/geo/promotion')
-    await expect(page.locator('body')).toContainText(/可信 GEO 推广工作台/)
+    await expect(page.getByRole('heading', { name: 'GEO 推广工作台', exact: true, level: 2 })).toBeVisible()
     for (const tab of ['品牌知识', '可见度诊断', '内容生产', '内容资产', '效果监测']) {
       await page.getByRole('tab', { name: tab }).click()
-      await expect(page.locator('body')).toContainText(tab)
+      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true')
     }
     // 无横向滚动溢出
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)

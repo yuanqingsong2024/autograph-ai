@@ -63,6 +63,11 @@ def test_zero_pages_analyzed_is_failed_with_null_scores(db, monkeypatch):
     assert report.analyzed_pages == 0
     assert report.seo_score_avg is None and report.geo_score_avg is None
     assert report.error_message
+    history = asyncio.run(router_mod.get_audit_history(
+        page=1, page_size=10, status="failed", db=db, current_user={"id": 1}))
+    failed = history["data"]["reports"][0]
+    assert failed["id"] == report.id and failed["error_message"] == report.error_message
+    assert failed["seo_score_avg"] is None
 
 
 def test_some_pages_analyzed_is_partial(db, monkeypatch):
@@ -80,6 +85,13 @@ def test_all_pages_analyzed_is_completed(db, monkeypatch):
 def test_pages_endpoints_return_analyzed_at_without_500(db, monkeypatch):
     rid, _, _ = _run(db, monkeypatch, [True, False])
     user = {"id": 1}
+    history = asyncio.run(router_mod.get_audit_history(
+        page=1, page_size=10, status=None, db=db, current_user=user))
+    selected = history["data"]["reports"][0]
+    assert selected["id"] == rid
+    report = asyncio.run(router_mod.get_audit_report(
+        report_id=selected["id"], db=db, current_user=user))["data"]
+    assert report["id"] == rid and report["status"] == selected["status"]
     out = asyncio.run(router_mod.get_audit_pages(
         report_id=rid, page=1, page_size=20, sort_by="seo_score", order="asc", db=db, current_user=user))
     items = out["data"]["items"] if "items" in out["data"] else out["data"]["pages"]

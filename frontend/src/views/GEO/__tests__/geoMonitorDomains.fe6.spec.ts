@@ -30,7 +30,13 @@ describe("serializeErrorDetail（C-S1 根因：杜绝 [object Object]）", () =>
   });
 
   it("FastAPI 422 校验错误（detail 为 list）序列化保留字段", () => {
-    const detail = [{ loc: ["body", "brand_name"], msg: "field required", type: "value_error" }];
+    const detail = [
+      {
+        loc: ["body", "brand_name"],
+        msg: "field required",
+        type: "value_error",
+      },
+    ];
     const text = serializeErrorDetail(detail);
     expect(text).not.toContain("[object Object]");
     expect(text).toContain("field required");
@@ -98,7 +104,12 @@ vi.mock("element-plus", async (importOriginal) => {
   const actual = await importOriginal<any>();
   return {
     ...actual,
-    ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
+    ElMessage: {
+      success: vi.fn(),
+      warning: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    },
     ElMessageBox: { confirm: vi.fn().mockResolvedValue(true) },
   };
 });
@@ -173,7 +184,12 @@ describe("DiagnosisWorkspace（C-G1 冻结原因 / C-G2 删除入口）", () => 
     const wrapper = mountWorkspace();
     const vm = wrapper.vm as any;
     vm.currentSet = { id: 20, name: "冻结集", status: "frozen" };
-    vm.questionForm = { text: "测试问题", intent: "brand_fact", target_entity: "", position: 1 };
+    vm.questionForm = {
+      text: "测试问题",
+      intent: "brand_fact",
+      target_entity: "",
+      position: 1,
+    };
     await vm.saveQuestion();
     expect(trustedMock.createQuestion).not.toHaveBeenCalled();
     expect(ElMessage.warning).toHaveBeenCalled();
@@ -183,7 +199,12 @@ describe("DiagnosisWorkspace（C-G1 冻结原因 / C-G2 删除入口）", () => 
     const wrapper = mountWorkspace();
     const vm = wrapper.vm as any;
     vm.currentSet = { id: 21, name: "草稿集", status: "draft" };
-    vm.questionForm = { text: "测试问题", intent: "brand_fact", target_entity: "", position: 1 };
+    vm.questionForm = {
+      text: "测试问题",
+      intent: "brand_fact",
+      target_entity: "",
+      position: 1,
+    };
     storeMock.fetchQuestionSetDetail.mockResolvedValue([]);
     await vm.saveQuestion();
     expect(trustedMock.createQuestion).toHaveBeenCalled();
@@ -226,7 +247,9 @@ describe("DiagnosisWorkspace（C-G1 冻结原因 / C-G2 删除入口）", () => 
   });
 
   it("C-G2：删除后端未实现（404）时给可读提示而非静默", async () => {
-    trustedMock.deleteQuestionSet.mockRejectedValue({ response: { status: 404 } });
+    trustedMock.deleteQuestionSet.mockRejectedValue({
+      response: { status: 404 },
+    });
     const wrapper = mountWorkspace();
     const vm = wrapper.vm as any;
     await vm.deleteQuestionSet({ id: 40, name: "无接口集", status: "draft" });

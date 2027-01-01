@@ -25,7 +25,11 @@ vi.mock("axios", () => ({ default: { get: axiosGetMock } }));
 
 import { mount, shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { existsSync, readdirSync, readFileSync as fsReadFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync as fsReadFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import {
   __resetDashboardDataForTests,
@@ -74,7 +78,12 @@ function stubNewAccount() {
           success: true,
           data: {
             basic: {},
-            quality: { avg_quality: 0, high_quality: 0, medium_quality: 0, low_quality: 0 },
+            quality: {
+              avg_quality: 0,
+              high_quality: 0,
+              medium_quality: 0,
+              low_quality: 0,
+            },
           },
         });
       case "/statistics/growth":
@@ -91,8 +100,16 @@ function stubNewAccount() {
           success: true,
           data: {
             status: "healthy",
-            services: { database: { status: "healthy" }, minio: { status: "healthy" } },
-            system: { cpu_percent: 12, memory_percent: 34, disk_percent: 21, disk_free_gb: 88 },
+            services: {
+              database: { status: "healthy" },
+              minio: { status: "healthy" },
+            },
+            system: {
+              cpu_percent: 12,
+              memory_percent: 34,
+              disk_percent: 21,
+              disk_free_gb: 88,
+            },
           },
         });
       default:
@@ -104,7 +121,13 @@ function stubNewAccount() {
 /** 按 UTC 取日历日（与服务的桶口径一致：utcDateKeys / utcDayStart 都按 UTC 切日） */
 function utcDate(offsetDays: number = 0) {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offsetDays));
+  return new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + offsetDays,
+    ),
+  );
 }
 
 /** 后端统一格式 `YYYY-MM-DD HH:mm:ss`（UTC naive），与服务 toDate 的解析口径一致 */
@@ -121,95 +144,133 @@ const YESTERDAY = utcTimestamp(-1, "02:00:00");
 
 /** 有数据的账号：三处计数 2/2/2、2 个平台、3 天各 1 次发布、质量分布 1/1/0 */
 function stubAccountWithData() {
-  serviceGetMock.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
-    const params = config?.params || {};
-    if (url === "/data-collection/list") {
-      const isToday = Boolean(params.start_date);
-      const items = isToday
-        ? [{ id: 1, title: "今天采集", created_at: TODAY }]
-        : [
-            { id: 1, title: "今天采集", created_at: TODAY },
-            { id: 2, title: "昨天采集", created_at: YESTERDAY },
-          ];
-      return Promise.resolve({ success: true, data: { items, total: isToday ? 1 : 2 } });
-    }
-    if (url === "/ai-generation/list") {
-      return Promise.resolve({
-        success: true,
-        data: {
-          items: [
-            { id: 1, title: "今天生成", created_at: TODAY },
-            { id: 2, title: "昨天生成", created_at: YESTERDAY },
-          ],
-          total: 2,
-        },
-      });
-    }
-    if (url === "/publishing/list") {
-      return Promise.resolve({
-        success: true,
-        data: {
-          items: [
-            { id: 1, title: "今天发布1", platform: "微博", publish_time: utcTimestamp(0, "04:00:00") },
-            { id: 2, title: "今天发布2", platform: "微博", publish_time: utcTimestamp(0, "05:00:00") },
-            { id: 3, title: "今天发布3", platform: "微博", publish_time: utcTimestamp(0, "06:00:00") },
-            { id: 4, title: "昨天发布", platform: "微信", publish_time: utcTimestamp(-1, "04:00:00") },
-          ],
-          total: 4,
-        },
-      });
-    }
-    if (url === "/ai-generation/stats") {
-      return Promise.resolve({
-        success: true,
-        data: { total: 2, today: 1, success_rate: 50, totalWords: 1200 },
-      });
-    }
-    if (url === "/publishing/stats") {
-      return Promise.resolve({
-        success: true,
-        data: {
-          total: 2,
-          totalPublished: 2,
-          successRate: 100,
-          platforms: [
-            { name: "微博", published: 3 },
-            { name: "微信", published: 1 },
-          ],
-        },
-      });
-    }
-    if (url === "/statistics/content") {
-      return Promise.resolve({
-        success: true,
-        data: {
-          basic: { total_content: 2 },
-          quality: { avg_quality: 72, high_quality: 1, medium_quality: 1, low_quality: 0 },
-        },
-      });
-    }
-    if (url === "/statistics/growth") {
-      return Promise.resolve({
-        success: true,
-        data: {
-          data_collection: { week_count: 2, week_growth: 100 },
-          content_generation: { week_count: 2, week_growth: 50 },
-          publishing: { week_count: 2, week_growth: 33 },
-        },
-      });
-    }
-    if (url === "/monitoring/health") {
-      return Promise.resolve({
-        success: true,
-        data: {
-          status: "healthy",
-          services: { database: { status: "healthy" }, minio: { status: "healthy" } },
-          system: { cpu_percent: 12, memory_percent: 34, disk_percent: 21, disk_free_gb: 88 },
-        },
-      });
-    }
-    return Promise.reject(new Error(`W3 spec: unexpected url ${url}`));
-  });
+  serviceGetMock.mockImplementation(
+    (url: string, config?: { params?: Record<string, unknown> }) => {
+      const params = config?.params || {};
+      if (url === "/data-collection/list") {
+        const isToday = Boolean(params.start_date);
+        const items = isToday
+          ? [{ id: 1, title: "今天采集", created_at: TODAY }]
+          : [
+              { id: 1, title: "今天采集", created_at: TODAY },
+              { id: 2, title: "昨天采集", created_at: YESTERDAY },
+            ];
+        return Promise.resolve({
+          success: true,
+          data: { items, total: isToday ? 1 : 2 },
+        });
+      }
+      if (url === "/ai-generation/list") {
+        return Promise.resolve({
+          success: true,
+          data: {
+            items: [
+              { id: 1, title: "今天生成", created_at: TODAY },
+              { id: 2, title: "昨天生成", created_at: YESTERDAY },
+            ],
+            total: 2,
+          },
+        });
+      }
+      if (url === "/publishing/list") {
+        return Promise.resolve({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 1,
+                title: "今天发布1",
+                platform: "微博",
+                publish_time: utcTimestamp(0, "04:00:00"),
+              },
+              {
+                id: 2,
+                title: "今天发布2",
+                platform: "微博",
+                publish_time: utcTimestamp(0, "05:00:00"),
+              },
+              {
+                id: 3,
+                title: "今天发布3",
+                platform: "微博",
+                publish_time: utcTimestamp(0, "06:00:00"),
+              },
+              {
+                id: 4,
+                title: "昨天发布",
+                platform: "微信",
+                publish_time: utcTimestamp(-1, "04:00:00"),
+              },
+            ],
+            total: 4,
+          },
+        });
+      }
+      if (url === "/ai-generation/stats") {
+        return Promise.resolve({
+          success: true,
+          data: { total: 2, today: 1, success_rate: 50, totalWords: 1200 },
+        });
+      }
+      if (url === "/publishing/stats") {
+        return Promise.resolve({
+          success: true,
+          data: {
+            total: 2,
+            totalPublished: 2,
+            successRate: 100,
+            platforms: [
+              { name: "微博", published: 3 },
+              { name: "微信", published: 1 },
+            ],
+          },
+        });
+      }
+      if (url === "/statistics/content") {
+        return Promise.resolve({
+          success: true,
+          data: {
+            basic: { total_content: 2 },
+            quality: {
+              avg_quality: 72,
+              high_quality: 1,
+              medium_quality: 1,
+              low_quality: 0,
+            },
+          },
+        });
+      }
+      if (url === "/statistics/growth") {
+        return Promise.resolve({
+          success: true,
+          data: {
+            data_collection: { week_count: 2, week_growth: 100 },
+            content_generation: { week_count: 2, week_growth: 50 },
+            publishing: { week_count: 2, week_growth: 33 },
+          },
+        });
+      }
+      if (url === "/monitoring/health") {
+        return Promise.resolve({
+          success: true,
+          data: {
+            status: "healthy",
+            services: {
+              database: { status: "healthy" },
+              minio: { status: "healthy" },
+            },
+            system: {
+              cpu_percent: 12,
+              memory_percent: 34,
+              disk_percent: 21,
+              disk_free_gb: 88,
+            },
+          },
+        });
+      }
+      return Promise.reject(new Error(`W3 spec: unexpected url ${url}`));
+    },
+  );
 }
 
 const GLOBAL_STUBS = {
@@ -240,7 +301,8 @@ describe("W3 · 新账号：概览 / 数据趋势 / 平台分布 / 深入分析 
   });
 
   it("四处共用同一份快照：计数全 0、平台分布空、趋势序列全 0、质量分布全 0", async () => {
-    const { DashboardStatsService } = await import("@/services/dashboard-stats-service");
+    const { DashboardStatsService } =
+      await import("@/services/dashboard-stats-service");
     const snapshot = await DashboardStatsService.getSnapshot({ period: "7d" });
 
     // 概览卡片
@@ -260,43 +322,63 @@ describe("W3 · 新账号：概览 / 数据趋势 / 平台分布 / 深入分析 
 
     // 平台分布：空数组 ⇒ 「N 个平台」文案与饼图同源，都为 0
     expect(snapshot.platformDistribution).toEqual([]);
-    expect(snapshot.stats.activePlatforms).toBe(snapshot.platformDistribution.length);
+    expect(snapshot.stats.activePlatforms).toBe(
+      snapshot.platformDistribution.length,
+    );
 
     // 质量分布：全 0 ⇒ 走空态
-    expect(snapshot.qualityDistribution).toEqual({ high: 0, medium: 0, low: 0, average: 0 });
+    expect(snapshot.qualityDistribution).toEqual({
+      high: 0,
+      medium: 0,
+      low: 0,
+      average: 0,
+    });
   });
 
   it("深入分析不再自造数据：系统状态=整体成功率 0.0%，活跃平台=0，且 axios 一次都没调用", async () => {
-    const wrapper = shallowMount(AnalyticsTab, { global: { stubs: GLOBAL_STUBS } });
+    const wrapper = shallowMount(AnalyticsTab, {
+      global: { stubs: GLOBAL_STUBS },
+    });
     await flushPromises();
 
     const card = wrapper.find('[data-testid="analytics-status-card"]');
     expect(card.exists()).toBe(true);
     expect(card.text()).toContain("0.0%"); // 与概览卡片同一个 stats.successRate
     expect(card.text()).not.toContain("98.5"); // 变异防线：改回写死 98.5% 即转红
-    expect(wrapper.find('[data-testid="analytics-active-platforms"]').text()).toContain("0 个平台");
+    expect(
+      wrapper.find('[data-testid="analytics-active-platforms"]').text(),
+    ).toContain("0 个平台");
     // 变异防线：把 `stats.activePlatforms || 0` 改回 `|| 4` 即转红
-    expect(wrapper.find('[data-testid="analytics-active-platforms"]').text()).not.toContain(
-      "4 个平台",
-    );
+    expect(
+      wrapper.find('[data-testid="analytics-active-platforms"]').text(),
+    ).not.toContain("4 个平台");
 
     // 旧的自造数据路径必须彻底断开
     expect(axiosGetMock).not.toHaveBeenCalled();
   });
 
   it("三张空白图表都有空态文案（发布趋势 / 平台占比 / 质量分布）", async () => {
-    const wrapper = shallowMount(AnalyticsTab, { global: { stubs: GLOBAL_STUBS } });
+    const wrapper = shallowMount(AnalyticsTab, {
+      global: { stubs: GLOBAL_STUBS },
+    });
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="analytics-trend-empty"]').text()).toContain("暂无发布趋势数据");
-    expect(wrapper.find('[data-testid="analytics-platform-empty"]').text()).toContain("暂无平台占比数据");
-    expect(wrapper.find('[data-testid="analytics-quality-empty"]').text()).toContain("暂无质量分布数据");
+    expect(
+      wrapper.find('[data-testid="analytics-trend-empty"]').text(),
+    ).toContain("暂无发布趋势数据");
+    expect(
+      wrapper.find('[data-testid="analytics-platform-empty"]').text(),
+    ).toContain("暂无平台占比数据");
+    expect(
+      wrapper.find('[data-testid="analytics-quality-empty"]').text(),
+    ).toContain("暂无质量分布数据");
     // 空态时不渲染任何图表实例
     expect(wrapper.findAll(".v-chart")).toHaveLength(0);
   });
 
   it("刷新两次得到完全相同的结果（不得再出现 63/46/39 → 38/28/35）", async () => {
-    const { DashboardStatsService } = await import("@/services/dashboard-stats-service");
+    const { DashboardStatsService } =
+      await import("@/services/dashboard-stats-service");
 
     const first = await DashboardStatsService.getSnapshot({ period: "7d" });
     const second = await DashboardStatsService.getSnapshot({ period: "7d" });
@@ -310,7 +392,8 @@ describe("W3 · 新账号：概览 / 数据趋势 / 平台分布 / 深入分析 
   });
 
   it("周期切换后趋势天数随之变化（同一数据源、只是窗口不同）", async () => {
-    const { DashboardStatsService } = await import("@/services/dashboard-stats-service");
+    const { DashboardStatsService } =
+      await import("@/services/dashboard-stats-service");
 
     const week = await DashboardStatsService.getSnapshot({ period: "7d" });
     const month = await DashboardStatsService.getSnapshot({ period: "30d" });
@@ -319,7 +402,9 @@ describe("W3 · 新账号：概览 / 数据趋势 / 平台分布 / 深入分析 
     expect(week.trend.dates).toHaveLength(7);
     expect(month.trend.dates).toHaveLength(30);
     expect(quarter.trend.dates).toHaveLength(90);
-    expect(month.stats.totalPublishedContent).toBe(week.stats.totalPublishedContent);
+    expect(month.stats.totalPublishedContent).toBe(
+      week.stats.totalPublishedContent,
+    );
   });
 });
 
@@ -335,8 +420,11 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
   });
 
   it("趋势按日聚合来自真实记录，且与列表 total 同口径", async () => {
-    const { DashboardStatsService } = await import("@/services/dashboard-stats-service");
-    const { stats, trend } = await DashboardStatsService.getSnapshot({ period: "7d" });
+    const { DashboardStatsService } =
+      await import("@/services/dashboard-stats-service");
+    const { stats, trend } = await DashboardStatsService.getSnapshot({
+      period: "7d",
+    });
 
     expect(stats.totalCollectedData).toBe(2);
     expect(stats.totalGeneratedContent).toBe(2);
@@ -355,7 +443,9 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
     // 变异防线：平台分布若仍读 /configs/overview 的 enabled，activePlatforms 会变 0，这条转红
     expect(stats.activePlatforms).toBe(2);
     expect(stats.activePlatforms).toBe(
-      await DashboardStatsService.getSnapshot({ period: "7d" }).then((s) => s.platformDistribution.length),
+      await DashboardStatsService.getSnapshot({ period: "7d" }).then(
+        (s) => s.platformDistribution.length,
+      ),
     );
     expect(stats.totalGeneratedWords).toBe(1200);
     expect(axiosGetMock).not.toHaveBeenCalled();
@@ -384,12 +474,22 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
 
     const badge = wrapper.find('[data-testid="platform-count"]');
     expect(badge.text()).toBe("2 个平台");
-    expect(wrapper.find('[data-testid="platform-empty-state"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="platform-empty-state"]').exists()).toBe(
+      false,
+    );
 
-    const pieOption = JSON.parse(wrapper.find('[data-testid="platform-chart-container"] .v-chart').attributes("data-option"));
-    expect(pieOption.series[0].data.map((d: { name: string }) => d.name)).toEqual(["微博", "微信"]);
+    const pieOption = JSON.parse(
+      wrapper
+        .find('[data-testid="platform-chart-container"] .v-chart')
+        .attributes("data-option"),
+    );
+    expect(
+      pieOption.series[0].data.map((d: { name: string }) => d.name),
+    ).toEqual(["微博", "微信"]);
     // 变异防线：恢复硬编码 [35 微博,30 微信,25 抖音,10 其他] 时，抖音会回到饼图，这条转红
-    expect(pieOption.series[0].data.map((d: { name: string }) => d.name)).not.toContain("抖音");
+    expect(
+      pieOption.series[0].data.map((d: { name: string }) => d.name),
+    ).not.toContain("抖音");
   });
 
   it("趋势图画进 chart 的序列就是真实聚合结果（X 轴也来自同一序列的日期键）", () => {
@@ -418,7 +518,11 @@ describe("W3 · 有数据时四处取自同一数据源", () => {
       global: { stubs: GLOBAL_STUBS },
     });
 
-    const option = JSON.parse(wrapper.find('[data-testid="trend-chart-container"] .v-chart').attributes("data-option"));
+    const option = JSON.parse(
+      wrapper
+        .find('[data-testid="trend-chart-container"] .v-chart')
+        .attributes("data-option"),
+    );
     expect(option.xAxis.data).toEqual([mmdd(yesterdayKey), mmdd(todayKey)]);
     expect(option.series[0].data).toEqual([2, 0]);
     expect(option.series[2].data).toEqual([4, 0]);
@@ -443,9 +547,15 @@ describe("W3 · 空态渲染（无数据 ⇒ 不画图 + 一句文案）", () =>
     });
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="trend-empty-state"]').text()).toContain("暂无数据趋势数据");
-    expect(wrapper.find('[data-testid="platform-empty-state"]').text()).toContain("暂无平台分布数据");
-    expect(wrapper.find('[data-testid="platform-count"]').text()).toBe("0 个平台");
+    expect(wrapper.find('[data-testid="trend-empty-state"]').text()).toContain(
+      "暂无数据趋势数据",
+    );
+    expect(
+      wrapper.find('[data-testid="platform-empty-state"]').text(),
+    ).toContain("暂无平台分布数据");
+    expect(wrapper.find('[data-testid="platform-count"]').text()).toBe(
+      "0 个平台",
+    );
     // 变异防线：只要还有任何 v-chart 被渲染，就说明空态没生效
     expect(wrapper.findAll(".v-chart")).toHaveLength(0);
   });
@@ -453,8 +563,12 @@ describe("W3 · 空态渲染（无数据 ⇒ 不画图 + 一句文案）", () =>
 
 describe("W3 · 代码级回归：示例数据与随机数必须从图表链路消失", () => {
   it("图表组件里不再有 Math.random / 硬编码饼图 / 写死的 98.5", () => {
-    const charts = readFileSync("../views/Dashboard/components/ChartsSection.vue");
-    const analytics = readFileSync("../views/Dashboard/components/AnalyticsTab.vue");
+    const charts = readFileSync(
+      "../views/Dashboard/components/ChartsSection.vue",
+    );
+    const analytics = readFileSync(
+      "../views/Dashboard/components/AnalyticsTab.vue",
+    );
 
     expect(charts).not.toMatch(/Math\.random/);
     expect(charts).not.toMatch(/value:\s*35/); // 旧硬编码平台饼图
@@ -471,12 +585,17 @@ describe("W3 · 代码级回归：示例数据与随机数必须从图表链路�
   });
 
   it("随机 mock 服务已被删除（DashboardMockService）", async () => {
-    const mockPath = resolve(__dirname, "../services/dashboard-mock-service.js");
+    const mockPath = resolve(
+      __dirname,
+      "../services/dashboard-mock-service.js",
+    );
     expect(existsSync(mockPath)).toBe(false);
 
     // 源码里也不允许再 import 它
     const serviceDir = resolve(__dirname, "../services");
-    const files = readdirSync(serviceDir).filter((f: string) => f.endsWith(".js"));
+    const files = readdirSync(serviceDir).filter((f: string) =>
+      f.endsWith(".js"),
+    );
     for (const file of files) {
       const content = fsReadFileSync(resolve(serviceDir, file), "utf8");
       expect(content.includes("DashboardMockService")).toBe(false);
@@ -518,9 +637,15 @@ describe("W3 · 概览整页集成（同一次挂载里的卡片与图表）", (
     expect(gridText).toContain("0 个平台"); // 活跃平台数（与平台分布同源）
 
     // 图表：趋势与平台分布都为空态，且页面上没有画任何曲线/饼图
-    expect(wrapper.find('[data-testid="trend-empty-state"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="platform-empty-state"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="platform-count"]').text()).toBe("0 个平台");
+    expect(wrapper.find('[data-testid="trend-empty-state"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find('[data-testid="platform-empty-state"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find('[data-testid="platform-count"]').text()).toBe(
+      "0 个平台",
+    );
     expect(wrapper.findAll(".v-chart")).toHaveLength(0);
     // 旧的两个假数据路径都不允许再出现
     expect(gridText).not.toContain("个平台，已配置 8");
@@ -529,13 +654,18 @@ describe("W3 · 概览整页集成（同一次挂载里的卡片与图表）", (
 
   it("概览与深入分析共用同一个周期源：切换概览周期，深入分析同步（同一单例）", async () => {
     // 只让 7 天窗口有数据：30 天窗口的发布列表为空 ⇒ 改周期后深入分析应转空态
-    serviceGetMock.mockImplementation((url: string, config?: { params?: Record<string, unknown> }) => {
-      const params = config?.params || {};
-      if (url === "/publishing/list" && Number(params.size) === 50) {
-        return Promise.resolve({ success: true, data: { items: [], total: 0 } });
-      }
-      return Promise.reject(new Error("not reached"));
-    });
+    serviceGetMock.mockImplementation(
+      (url: string, config?: { params?: Record<string, unknown> }) => {
+        const params = config?.params || {};
+        if (url === "/publishing/list" && Number(params.size) === 50) {
+          return Promise.resolve({
+            success: true,
+            data: { items: [], total: 0 },
+          });
+        }
+        return Promise.reject(new Error("not reached"));
+      },
+    );
     const overview = mount(OverviewTab, {
       global: { stubs: OVERVIEW_STUBS },
     });
@@ -554,7 +684,9 @@ describe("W3 · 概览整页集成（同一次挂载里的卡片与图表）", (
     await flushPromises();
 
     // 30 天窗口里没有发布记录 ⇒ 空态；7 天窗口里有 ⇒ 出图。
-    expect(analytics.find('[data-testid="analytics-trend-empty"]').exists()).toBe(true);
+    expect(
+      analytics.find('[data-testid="analytics-trend-empty"]').exists(),
+    ).toBe(true);
     expect(analytics.findAll(".v-chart")).toHaveLength(0);
 
     // 行为断言：周期写入的是同一个单例（深入分析下一帧就跟着变）

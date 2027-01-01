@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -15,12 +16,19 @@ from backend.models.geo_trusted_models import (
     GEOAssetVersion,
     GEOContentAsset,
     GEOMonitoringSchedule,
+    GEOMonthlyIssue,
     GEOPublicationExecution,
     GEOQuestionSet,
     GEOSamplingRun,
 )
 from backend.repositories.geo_monitoring_repository import GEOMonitoringRepository
 from backend.schemas.geo_trusted import MonitoringRunCreate, MonitoringScheduleCreate
+
+
+def next_month(now: datetime, day: int) -> datetime:
+    """本地时间保留日锚点，1 月 31 日 → 2 月末 → 3 月 31 日。"""
+    year, month = now.year + int(now.month == 12), now.month % 12 + 1
+    return now.replace(year=year, month=month, day=min(day, calendar.monthrange(year, month)[1]))
 
 
 class GEOMonitoringError(RuntimeError):
@@ -52,11 +60,12 @@ class GEOMonitoringService:
         except ZoneInfoNotFoundError as exc:
             raise GEOMonitoringError("监测计划时区无效", "GEO_INVALID_FILTER") from exc
         rule = data.interval_rule.strip().lower()
+        if rule == "monthly":
+            return next_month(local_now, local_now.day).astimezone(timezone.utc)
         intervals = {
             "hourly": timedelta(hours=1),
             "daily": timedelta(days=1),
             "weekly": timedelta(weeks=1),
-            "monthly": timedelta(days=30),
         }
         interval = intervals.get(rule)
         if interval is None and rule.startswith("every:"):
@@ -95,7 +104,7 @@ class GEOMonitoringService:
             GEOContentAsset.id == version.asset_id,
             GEOContentAsset.user_id == user_id,
         ).first()
-        if asset is None:
+        if asset is None or asset.campaign_id != baseline.campaign_id:
             raise GEOMonitoringError("资产不存在", "GEO_NOT_FOUND")
         if asset.status not in {"published", "monitoring"}:
             raise GEOMonitoringError("只有已发布资产可以创建监测计划", "GEO_ASSET_INVALID_STATE")
@@ -103,7 +112,8 @@ class GEOMonitoringService:
             GEOPublicationExecution.user_id == user_id,
             GEOPublicationExecution.asset_version_id == version.id,
             GEOPublicationExecution.status == "published",
-        ).first()
+            GEOPublicationExecution.campaign_id == baseline.campaign_id,
+        ).order_by(GEOPublicationExecution.id.desc()).first()
         if publication is None:
             raise GEOMonitoringError("资产版本没有可核验的发布执行", "GEO_ASSET_INVALID_STATE")
         question_set = self.db.query(GEOQuestionSet).filter(
@@ -112,6 +122,7 @@ class GEOMonitoringService:
         ).first()
         if (
             question_set is None
+            or question_set.campaign_id != baseline.campaign_id
             or question_set.status != "frozen"
             or question_set.version != baseline.question_set_version
             or question_set.set_hash != baseline.set_hash
@@ -123,9 +134,20 @@ class GEOMonitoringService:
             GEOMonitoringSchedule.asset_version_id == data.asset_version_id,
             GEOMonitoringSchedule.baseline_run_id == data.baseline_run_id,
         ).first()
+        monthly = data.interval_rule.strip().lower() == "monthly"
         if existing is not None:
+            if monthly != bool(existing.monthly_scope):
+                raise GEOMonitoringError("同一版本与基线已有不同计划，不能静默改为月报", "GEO_INVALID_FILTER")
             return existing
         current = self._as_utc(now or datetime.now(timezone.utc))
+        due = self._next_run(data, current)
+        scope = None
+        if monthly:
+            from backend.services.geo_monthly import locked_scope
+            try:
+                scope = locked_scope(self.db, baseline, version, publication, data, current)
+            except ValueError as exc:
+                raise GEOMonitoringError(str(exc), "GEO_INVALID_FILTER") from exc
         try:
             schedule = self.repository.create_schedule(
                 user_id,
@@ -136,7 +158,8 @@ class GEOMonitoringService:
                 source_types=list(data.source_types),
                 interval_rule=data.interval_rule,
                 timezone=data.timezone,
-                next_run_at=self._next_run(data, current),
+                next_run_at=due,
+                monthly_scope=scope,
                 status="active",
             )
         except IntegrityError:
@@ -148,6 +171,8 @@ class GEOMonitoringService:
             ).first()
             if existing is None:
                 raise
+            if monthly != bool(existing.monthly_scope):
+                raise GEOMonitoringError("已有不同周期计划，请刷新", "GEO_INVALID_FILTER")
             schedule = existing
         asset.status = "monitoring"
         self.db.commit()
@@ -159,8 +184,21 @@ class GEOMonitoringService:
         user_id: int,
         schedule_id: int,
         window: MonitoringRunCreate,
+        *,
+        claimed_until: datetime | None = None,
+        next_due: datetime | None = None,
     ) -> GEOSamplingRun:
         """复制基线三元组创建不重叠、可幂等重放的 retest 运行。"""
+        if claimed_until is not None:
+            if next_due is None:
+                raise GEOMonitoringError("缺少下次执行时间", "GEO_INVALID_FILTER")
+            updated = self.db.query(GEOMonitoringSchedule).filter(
+                GEOMonitoringSchedule.id == schedule_id, GEOMonitoringSchedule.user_id == user_id,
+                GEOMonitoringSchedule.status == "active", GEOMonitoringSchedule.next_run_at == claimed_until,
+            ).update({"next_run_at": next_due}, synchronize_session="fetch")
+            if updated != 1:
+                self.db.rollback()
+                raise GEOMonitoringError("监测计划已被其他任务接管", "GEO_SAMPLING_INVALID_STATE")
         schedule = self.repository.get_schedule(user_id, schedule_id)
         if schedule is None:
             raise GEOMonitoringError("监测计划不存在", "GEO_NOT_FOUND")
@@ -184,7 +222,26 @@ class GEOMonitoringService:
             or baseline.source_type not in schedule.source_types
         ):
             raise GEOMonitoringError("复测问题集或来源与基线不兼容", "GEO_COMPARISON_INCOMPATIBLE")
+        scope = schedule.monthly_scope if claimed_until is not None else None
+        if scope:
+            period = datetime.now(timezone.utc).astimezone(ZoneInfo(schedule.timezone)).strftime("%Y-%m")
+            previous_issue = self.db.query(GEOMonthlyIssue).filter_by(
+                schedule_id=schedule_id, period=period, user_id=user_id,
+            ).first()
+            if previous_issue:
+                existing_run = self.db.get(GEOSamplingRun, previous_issue.run_id)
+                self.db.commit()
+                return existing_run
+        # 默认窗口接续上一次复测，显式传入的时间仍走原有幂等和冲突校验。
         window_start = window.window_start or baseline.window_end
+        if window.window_start is None and window.window_end is None and schedule.last_run_id:
+            previous = self.db.query(GEOSamplingRun).filter(
+                GEOSamplingRun.id == schedule.last_run_id,
+                GEOSamplingRun.user_id == user_id,
+                GEOSamplingRun.campaign_id == baseline.campaign_id,
+            ).first()
+            if previous is not None:
+                window_start = max(self._as_utc(window_start), self._as_utc(previous.window_end))
         window_end = window.window_end or datetime.now(timezone.utc)
         window_start = self._as_utc(window_start)
         window_end = self._as_utc(window_end)
@@ -226,7 +283,10 @@ class GEOMonitoringService:
             "schedule_id": schedule.id,
             "source_types": list(schedule.source_types),
             "baseline_config_hash": baseline.config_hash,
+            "baseline_run_id": baseline.id,
         }
+        if scope:
+            config_payload["monthly"] = {**scope, "period": period}
         config_encoded = json.dumps(config_payload, sort_keys=True, separators=(",", ":"))
         run = GEOSamplingRun(
             user_id=user_id,
@@ -249,6 +309,13 @@ class GEOMonitoringService:
         )
         self.db.add(run)
         try:
+            self.db.flush()
+            schedule.last_run_id = run.id
+            if scope:
+                self.db.add(GEOMonthlyIssue(
+                    user_id=user_id, campaign_id=baseline.campaign_id, schedule_id=schedule_id,
+                    period=period, run_id=run.id, status="sampling", created_at=datetime.now(timezone.utc),
+                ))
             self.db.commit()
             self.db.refresh(run)
         except IntegrityError:
@@ -260,6 +327,4 @@ class GEOMonitoringService:
             if existing is None:
                 raise
             return existing
-        schedule.last_run_id = run.id
-        self.db.commit()
         return run

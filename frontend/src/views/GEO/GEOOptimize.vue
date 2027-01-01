@@ -1,681 +1,805 @@
 <template>
   <div class="geo-optimize page-background">
-
     <div class="page-track page-track--wide">
-
-    <div class="geo-optimize-container">
-      <div class="main-content-area">
-        <PageHeader
-          title="GEO 内容优化"
-          subtitle="基于 GEO 分析的智能优化建议，支持本地分析和 AI 辅助优化"
-          :stats="headerStats"
-          :compact="true"
-        />
-      </div>
-
-      <!-- 主内容区域 -->
-      <div class="main-content">
-        <!-- 左侧：输入区域 -->
-        <div class="input-section">
-          <el-card class="input-card" shadow="never">
-            <el-form :model="form" label-position="top">
-              <el-form-item label="标题（可选）">
-                <el-input
-                  v-model="form.title"
-                  placeholder="输入内容标题"
-                  clearable
-                />
-              </el-form-item>
-              <el-form-item label="关键词">
-                <el-input v-model="form.keywords" placeholder="关键词，用逗号分隔" clearable />
-              </el-form-item>
-              <el-form-item label="内容文本">
-                <el-input
-                  v-model="form.content"
-                  type="textarea"
-                  :rows="10"
-                  placeholder="粘贴或输入要优化的内容文本..."
-                  resize="vertical"
-                />
-              </el-form-item>
-              <el-form-item label="优化建议">
-                <el-input v-model="form.suggestions" type="textarea" :rows="3" placeholder="可参考的优化建议" />
-              </el-form-item>
-              <el-form-item label="目标平台（可选）">
-                <el-select
-                  v-model="form.targetPlatform"
-                  placeholder="不指定则优化通用适配"
-                  clearable
-                  style="width: 100%"
-                >
-                  <el-option
-                    v-for="p in geoStore.platforms"
-                    :key="p.id"
-                    :label="`${p.name} (${p.provider})`"
-                    :value="p.id"
-                  />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="优化模式">
-                <el-radio-group v-model="form.mode" size="default">
-                  <el-radio-button value="local">
-                    <el-icon><Document /></el-icon>
-                    本地分析
-                  </el-radio-button>
-                  <el-radio-button value="ai">
-                    <el-icon><MagicStick /></el-icon>
-                    AI 优化
-                  </el-radio-button>
-                </el-radio-group>
-                <div class="mode-hint">
-                  <span v-if="form.mode === 'local'">无需 AI API，快速生成优化建议</span>
-                  <span v-else>使用 AI 模型生成优化后的内容（需要配置 API）</span>
-                </div>
-              </el-form-item>
-              <el-form-item>
-                <el-switch
-                  v-model="form.enableEnhancement"
-                  active-text="启用增强分析"
-                  inactive-text="精简模式"
-                  inline-prompt
-                />
-                <div class="mode-hint">
-                  <span>增强分析包含 E-E-A-T、Schema、权威性、时效性、语义关键词、多媒体适配等深度评估</span>
-                </div>
-              </el-form-item>
-              <el-form-item>
-                <el-button
-                  type="primary"
-                  :loading="loading"
-                  :disabled="!form.content.trim()"
-                  @click="handleOptimize"
-                >
-                  <el-icon><MagicStick /></el-icon>
-                  {{ form.mode === 'ai' ? 'AI 优化' : '分析优化建议' }}
-                </el-button>
-                <el-button @click="handleReset">重置</el-button>
-              </el-form-item>
-              <el-form-item>
-                <el-button
-                  type="warning"
-                  plain
-                  :loading="marketingChecking"
-                  :disabled="!form.content.trim()"
-                  @click="handleMarketingCheck"
-                >
-                  <el-icon><DataAnalysis /></el-icon>
-                  营销转化质检
-                </el-button>
-                <div class="mode-hint">
-                  <span>营销转化分 = 人读了会行动；与 GEO 分（被 AI 引用）并列展示，互不混淆</span>
-                </div>
-              </el-form-item>
-            </el-form>
-          </el-card>
+      <div class="geo-optimize-container">
+        <div class="main-content-area">
+          <PageHeader
+            title="GEO 内容优化"
+            subtitle="基于 GEO 分析的智能优化建议，支持本地分析和 AI 辅助优化"
+            :stats="headerStats"
+            :compact="true"
+          />
         </div>
 
-        <!-- 右侧：结果区域 -->
-        <div class="result-section">
-          <!-- 骨架屏 -->
-          <SkeletonGrid
-            v-if="loading && !result"
-            :count="3"
-            :columns="2"
-            :lines="3"
-            show-header
-          />
-
-          <!-- 空状态 -->
-          <el-empty
-            v-else-if="!result"
-            description="输入内容后点击优化按钮查看结果"
-          />
-
-          <!-- 优化结果 -->
-          <div v-else class="result-grid">
-            <!-- 得分对比卡片 -->
-            <GEOScoreComparisonCard :result="result" />
-
-            <!-- AI 优化内容 -->
-            <el-card
-              v-if="form.mode === 'ai' && aiResult?.optimized_content"
-              class="content-card"
-              shadow="hover"
-            >
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">AI 优化后内容</span>
-                  <div class="card-actions">
-                    <el-tag v-if="aiResult?.model" type="info" size="small">
-                      {{ aiResult.model }}
-                    </el-tag>
-                    <el-tag v-if="aiResult?.tokens_used" type="info" size="small">
-                      {{ aiResult.tokens_used }} tokens
-                    </el-tag>
-                  </div>
-                </div>
-              </template>
-              <div class="optimized-content">
-                <pre>{{ aiResult.optimized_content }}</pre>
-              </div>
-              <div class="content-actions">
-                <el-button type="primary" @click="copyContent">
-                  <el-icon><DocumentCopy /></el-icon>
-                  复制内容
-                </el-button>
-                <el-button @click="viewFullAnalysis">
-                  <el-icon><View /></el-icon>
-                  查看完整分析
-                </el-button>
-              </div>
-            </el-card>
-
-            <!-- 优化建议卡片 -->
-            <el-card class="suggestions-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">优化建议</span>
-                  <el-tag type="info" size="small">
-                    {{ result.suggestions?.length || 0 }} 条建议
-                  </el-tag>
-                </div>
-              </template>
-              <div class="suggestions-list">
-                <el-collapse v-if="result.suggestions?.length" accordion>
-                  <el-collapse-item
-                    v-for="(s, idx) in result.suggestions"
-                    :key="idx"
-                    :title="`[${s.priority.toUpperCase()}] ${s.title}`"
-                  >
-                    <template #title>
-                      <div class="suggestion-title">
-                        <el-tag
-                          :type="priorityType(s.priority)"
-                          size="small"
-                        >
-                          {{ s.priority.toUpperCase() }}
-                        </el-tag>
-                        <span class="suggestion-title-text">{{ s.title }}</span>
-                      </div>
-                    </template>
-                    <div class="suggestion-content">
-                      <p class="suggestion-desc">{{ s.description }}</p>
-                      <el-divider />
-                      <p class="suggestion-action">
-                        <el-icon><Pointer /></el-icon>
-                        <strong>操作建议：</strong>{{ s.action }}
-                      </p>
-                      <p v-if="s.example" class="suggestion-example">
-                        <el-icon><Document /></el-icon>
-                        <strong>示例：</strong>
-                        <code>{{ s.example }}</code>
-                      </p>
-                    </div>
-                  </el-collapse-item>
-                </el-collapse>
-                <el-empty v-else description="暂无优化建议" />
-              </div>
-            </el-card>
-
-            <!-- 优化前后对比卡片 -->
-            <el-card class="comparison-card" shadow="hover">
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">优化前后对比</span>
-                </div>
-              </template>
-              <div class="comparison-grid">
-                <div
-                  v-for="(item, key) in result.before_after"
-                  :key="key"
-                  class="comparison-item"
-                >
-                  <div class="comparison-header">
-                    <span class="comparison-label">{{ categoryLabel(key) }}</span>
-                    <span class="comparison-change">
-                      {{ item.before }} → {{ item.after }}
-                    </span>
-                  </div>
-                  <el-progress
-                    :percentage="item.after"
-                    :color="progressColor(item.after)"
-                    :stroke-width="8"
+        <!-- 主内容区域 -->
+        <div class="main-content">
+          <!-- 左侧：输入区域 -->
+          <div class="input-section">
+            <el-card class="input-card" shadow="never">
+              <el-form :model="form" label-position="top">
+                <el-form-item label="标题（可选）">
+                  <el-input
+                    v-model="form.title"
+                    placeholder="输入内容标题"
+                    clearable
                   />
-                  <div class="comparison-action">{{ item.key_action }}</div>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- 平台特定建议 -->
-            <el-card
-              v-if="result.platform_specific"
-              class="platform-card"
-              shadow="hover"
-            >
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">
-                    {{ result.platform_specific.platform_name }} 平台特定建议
-                  </span>
-                </div>
-              </template>
-              <div class="platform-tips">
-                <div
-                  v-for="(tip, idx) in result.platform_specific.tips"
-                  :key="idx"
-                  class="platform-tip"
-                >
-                  <el-icon><Check /></el-icon>
-                  {{ tip }}
-                </div>
-              </div>
-              <el-divider />
-              <div class="priority-fixes">
-                <div class="fixes-title">优先修复项：</div>
-                <el-tag
-                  v-for="(fix, idx) in result.platform_specific.priority_fixes"
-                  :key="idx"
-                  type="warning"
-                  size="small"
-                  class="fix-tag"
-                >
-                  {{ fix }}
-                </el-tag>
-              </div>
-            </el-card>
-
-            <!-- ===================== 增强分析区域 ===================== -->
-
-            <!-- E-E-A-T 分析卡片 -->
-            <el-card
-              v-if="enhancement?.eeat"
-              class="eeat-card"
-              shadow="hover"
-            >
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">E-E-A-T 评估</span>
-                  <el-tag
-                    :style="{ background: eeatGradeColor, borderColor: eeatGradeColor }"
-                    size="small"
+                </el-form-item>
+                <el-form-item label="关键词">
+                  <el-input
+                    v-model="form.keywords"
+                    placeholder="关键词，用逗号分隔"
+                    clearable
+                  />
+                </el-form-item>
+                <el-form-item label="内容文本">
+                  <el-input
+                    v-model="form.content"
+                    type="textarea"
+                    :rows="10"
+                    placeholder="粘贴或输入要优化的内容文本..."
+                    resize="vertical"
+                  />
+                </el-form-item>
+                <el-form-item label="优化建议">
+                  <el-input
+                    v-model="form.suggestions"
+                    type="textarea"
+                    :rows="3"
+                    placeholder="可参考的优化建议"
+                  />
+                </el-form-item>
+                <el-form-item label="目标平台（可选）">
+                  <el-select
+                    v-model="form.targetPlatform"
+                    placeholder="不指定则优化通用适配"
+                    clearable
+                    style="width: 100%"
                   >
-                    等级 {{ enhancement.eeat.grade }}
-                  </el-tag>
-                </div>
-              </template>
-              <div class="eeat-content">
-                <!-- 四维度雷达图（用列表代替） -->
-                <div class="eeat-grid">
-                  <div
-                    v-for="dim in [
-                      { key: 'experience', label: '经验性', desc: '真实实践经验' },
-                      { key: 'expertise', label: '专业性', desc: '领域专业知识' },
-                      { key: 'authoritativeness', label: '权威性', desc: '权威来源支持' },
-                      { key: 'trustworthiness', label: '可信度', desc: '内容可信程度' },
-                    ]"
-                    :key="dim.key"
-                    class="eeat-dim"
+                    <el-option
+                      v-for="p in geoStore.platforms"
+                      :key="p.id"
+                      :label="`${p.name} (${p.provider})`"
+                      :value="p.id"
+                    />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="优化模式">
+                  <el-radio-group v-model="form.mode" size="default">
+                    <el-radio-button value="local">
+                      <el-icon><Document /></el-icon>
+                      本地分析
+                    </el-radio-button>
+                    <el-radio-button value="ai">
+                      <el-icon><MagicStick /></el-icon>
+                      AI 优化
+                    </el-radio-button>
+                  </el-radio-group>
+                  <div class="mode-hint">
+                    <span v-if="form.mode === 'local'"
+                      >无需 AI API，快速生成优化建议</span
+                    >
+                    <span v-else
+                      >使用 AI 模型生成优化后的内容（需要配置 API）</span
+                    >
+                  </div>
+                </el-form-item>
+                <el-form-item>
+                  <el-switch
+                    v-model="form.enableEnhancement"
+                    active-text="启用增强分析"
+                    inactive-text="精简模式"
+                    inline-prompt
+                  />
+                  <div class="mode-hint">
+                    <span
+                      >增强分析包含
+                      E-E-A-T、Schema、权威性、时效性、语义关键词、多媒体适配等深度评估</span
+                    >
+                  </div>
+                </el-form-item>
+                <el-form-item>
+                  <el-button
+                    type="primary"
+                    :loading="loading"
+                    :disabled="!form.content.trim()"
+                    @click="handleOptimize"
                   >
-                    <div class="eeat-dim-header">
-                      <span class="eeat-dim-label">{{ dim.label }}</span>
-                      <span
-                        class="eeat-dim-score"
-                        :style="{ color: progressColor(enhancement.eeat[dim.key]?.score ?? 0) }"
+                    <el-icon><MagicStick /></el-icon>
+                    {{ form.mode === "ai" ? "AI 优化" : "分析优化建议" }}
+                  </el-button>
+                  <el-button @click="handleReset">重置</el-button>
+                </el-form-item>
+                <el-form-item>
+                  <el-button
+                    type="warning"
+                    plain
+                    :loading="marketingChecking"
+                    :disabled="!form.content.trim()"
+                    @click="handleMarketingCheck"
+                  >
+                    <el-icon><DataAnalysis /></el-icon>
+                    营销转化质检
+                  </el-button>
+                  <div class="mode-hint">
+                    <span
+                      >营销转化分 = 人读了会行动；与 GEO 分（被 AI
+                      引用）并列展示，互不混淆</span
+                    >
+                  </div>
+                </el-form-item>
+              </el-form>
+            </el-card>
+          </div>
+
+          <!-- 右侧：结果区域 -->
+          <div class="result-section">
+            <!-- 骨架屏 -->
+            <SkeletonGrid
+              v-if="loading && !result"
+              :count="3"
+              :columns="2"
+              :lines="3"
+              show-header
+            />
+
+            <!-- 空状态 -->
+            <el-empty
+              v-else-if="!result"
+              description="输入内容后点击优化按钮查看结果"
+            />
+
+            <!-- 优化结果 -->
+            <div v-else class="result-grid">
+              <!-- 得分对比卡片 -->
+              <GEOScoreComparisonCard :result="result" />
+
+              <!-- AI 优化内容 -->
+              <el-card
+                v-if="form.mode === 'ai' && aiResult?.optimized_content"
+                class="content-card"
+                shadow="hover"
+              >
+                <template #header>
+                  <div class="card-header">
+                    <span class="card-title">AI 优化后内容</span>
+                    <div class="card-actions">
+                      <el-tag v-if="aiResult?.model" type="info" size="small">
+                        {{ aiResult.model }}
+                      </el-tag>
+                      <el-tag
+                        v-if="aiResult?.tokens_used"
+                        type="info"
+                        size="small"
                       >
-                        {{ enhancement.eeat[dim.key]?.score ?? 0 }}
+                        {{ aiResult.tokens_used }} tokens
+                      </el-tag>
+                    </div>
+                  </div>
+                </template>
+                <div class="optimized-content">
+                  <pre>{{ aiResult.optimized_content }}</pre>
+                </div>
+                <div class="content-actions">
+                  <el-button type="primary" @click="copyContent">
+                    <el-icon><DocumentCopy /></el-icon>
+                    复制内容
+                  </el-button>
+                  <el-button @click="viewFullAnalysis">
+                    <el-icon><View /></el-icon>
+                    查看完整分析
+                  </el-button>
+                </div>
+              </el-card>
+
+              <!-- 优化建议卡片 -->
+              <el-card class="suggestions-card" shadow="hover">
+                <template #header>
+                  <div class="card-header">
+                    <span class="card-title">优化建议</span>
+                    <el-tag type="info" size="small">
+                      {{ result.suggestions?.length || 0 }} 条建议
+                    </el-tag>
+                  </div>
+                </template>
+                <div class="suggestions-list">
+                  <el-collapse v-if="result.suggestions?.length" accordion>
+                    <el-collapse-item
+                      v-for="(s, idx) in result.suggestions"
+                      :key="idx"
+                      :title="`[${s.priority.toUpperCase()}] ${s.title}`"
+                    >
+                      <template #title>
+                        <div class="suggestion-title">
+                          <el-tag :type="priorityType(s.priority)" size="small">
+                            {{ s.priority.toUpperCase() }}
+                          </el-tag>
+                          <span class="suggestion-title-text">{{
+                            s.title
+                          }}</span>
+                        </div>
+                      </template>
+                      <div class="suggestion-content">
+                        <p class="suggestion-desc">{{ s.description }}</p>
+                        <el-divider />
+                        <p class="suggestion-action">
+                          <el-icon><Pointer /></el-icon>
+                          <strong>操作建议：</strong>{{ s.action }}
+                        </p>
+                        <p v-if="s.example" class="suggestion-example">
+                          <el-icon><Document /></el-icon>
+                          <strong>示例：</strong>
+                          <code>{{ s.example }}</code>
+                        </p>
+                      </div>
+                    </el-collapse-item>
+                  </el-collapse>
+                  <el-empty v-else description="暂无优化建议" />
+                </div>
+              </el-card>
+
+              <!-- 优化前后对比卡片 -->
+              <el-card class="comparison-card" shadow="hover">
+                <template #header>
+                  <div class="card-header">
+                    <span class="card-title">优化前后对比</span>
+                  </div>
+                </template>
+                <div class="comparison-grid">
+                  <div
+                    v-for="(item, key) in result.before_after"
+                    :key="key"
+                    class="comparison-item"
+                  >
+                    <div class="comparison-header">
+                      <span class="comparison-label">{{
+                        categoryLabel(key)
+                      }}</span>
+                      <span class="comparison-change">
+                        {{ item.before }} → {{ item.after }}
                       </span>
                     </div>
                     <el-progress
-                      :percentage="enhancement.eeat[dim.key]?.score ?? 0"
-                      :color="progressColor(enhancement.eeat[dim.key]?.score ?? 0)"
-                      :stroke-width="6"
-                      :show-text="false"
+                      :percentage="item.after"
+                      :color="progressColor(item.after)"
+                      :stroke-width="8"
                     />
-                    <div class="eeat-dim-desc">{{ dim.desc }}</div>
+                    <div class="comparison-action">{{ item.key_action }}</div>
+                  </div>
+                </div>
+              </el-card>
+
+              <!-- 平台特定建议 -->
+              <el-card
+                v-if="result.platform_specific"
+                class="platform-card"
+                shadow="hover"
+              >
+                <template #header>
+                  <div class="card-header">
+                    <span class="card-title">
+                      {{ result.platform_specific.platform_name }} 平台特定建议
+                    </span>
+                  </div>
+                </template>
+                <div class="platform-tips">
+                  <div
+                    v-for="(tip, idx) in result.platform_specific.tips"
+                    :key="idx"
+                    class="platform-tip"
+                  >
+                    <el-icon><Check /></el-icon>
+                    {{ tip }}
                   </div>
                 </div>
                 <el-divider />
-                <div class="eeat-summary">
-                  <p class="eeat-summary-text">{{ enhancement.eeat.summary }}</p>
-                </div>
-                <div class="eeat-actions">
-                  <el-button type="primary" plain size="small" @click="convertToChecklist">
-                    <el-icon><List /></el-icon>
-                    转为清单
-                  </el-button>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- Schema 建议卡片 -->
-            <el-card
-              v-if="enhancement?.schema?.suggestions?.length"
-              class="schema-card"
-              shadow="hover"
-            >
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">Schema 结构化数据建议</span>
-                  <el-button
-                    type="primary"
-                    size="small"
-                    @click="openSchemaGenerator"
-                  >
-                    <el-icon><MagicStick /></el-icon>
-                    用生成器生成
-                  </el-button>
-                </div>
-              </template>
-              <div class="schema-list">
-                <div
-                  v-for="(s, idx) in enhancement.schema.suggestions"
-                  :key="idx"
-                  class="schema-item"
-                >
+                <div class="priority-fixes">
+                  <div class="fixes-title">优先修复项：</div>
                   <el-tag
-                    :color="schemaTypeColor(s.schema_type)"
-                    size="small"
-                    class="schema-type-tag"
-                  >
-                    {{ s.schema_type }}
-                  </el-tag>
-                  <div class="schema-action">
-                    <span class="schema-action-text">{{ s.action }}</span>
-                    <code class="schema-example">{{ s.example }}</code>
-                  </div>
-                </div>
-              </div>
-            </el-card>
-
-            <!-- 权威性 + 时效性 双栏 -->
-            <div v-if="enhancement?.authority || enhancement?.timeliness" class="enhancement-row">
-              <!-- 权威性来源 -->
-              <el-card
-                v-if="enhancement?.authority"
-                class="authority-card"
-                shadow="hover"
-              >
-                <template #header>
-                  <div class="card-header">
-                    <span class="card-title">权威性评估</span>
-                    <el-tag
-                      :style="{ background: authorityGradeColor, borderColor: authorityGradeColor }"
-                      size="small"
-                    >
-                      {{ enhancement.authority.grade }}
-                    </el-tag>
-                  </div>
-                </template>
-                <div class="authority-content">
-                  <div class="authority-score">
-                    <span
-                      class="score-num"
-                      :style="{ color: authorityGradeColor }"
-                    >
-                      {{ enhancement.authority.overall_score }}
-                    </span>
-                    <span class="score-label">分</span>
-                  </div>
-                  <div class="authority-sources">
-                    <div class="sources-title">检测到的来源：</div>
-                    <div
-                      v-for="(src, idx) in (enhancement.authority.sources || []).slice(0, 3)"
-                      :key="idx"
-                      class="source-item"
-                    >
-                      <el-tag size="small" type="info">
-                        {{ src.source_type }}
-                      </el-tag>
-                      <span class="source-text">{{ src.text?.slice(0, 40) }}...</span>
-                    </div>
-                  </div>
-                  <div v-if="enhancement.authority.recommendations?.length" class="authority-recs">
-                    <div class="recs-title">提升建议：</div>
-                    <div
-                      v-for="(r, idx) in (enhancement.authority.recommendations || []).slice(0, 2)"
-                      :key="idx"
-                      class="rec-item"
-                    >
-                      {{ r.action }}
-                    </div>
-                  </div>
-                </div>
-              </el-card>
-
-              <!-- 时效性检测 -->
-              <el-card
-                v-if="enhancement?.timeliness"
-                class="timeliness-card"
-                shadow="hover"
-              >
-                <template #header>
-                  <div class="card-header">
-                    <span class="card-title">时效性检测</span>
-                    <el-tag
-                      :color="timelinessColor"
-                      size="small"
-                    >
-                      {{ timelinessLabel }}
-                    </el-tag>
-                  </div>
-                </template>
-                <div class="timeliness-content">
-                  <div class="timeliness-score">
-                    <span
-                      class="score-num"
-                      :style="{ color: timelinessColor }"
-                    >
-                      {{ enhancement.timeliness.score }}
-                    </span>
-                    <span class="score-label">分</span>
-                  </div>
-                  <div
-                    v-for="(d, idx) in (enhancement.timeliness.dated_references || []).slice(0, 3)"
+                    v-for="(fix, idx) in result.platform_specific
+                      .priority_fixes"
                     :key="idx"
-                    class="dated-item"
+                    type="warning"
+                    size="small"
+                    class="fix-tag"
                   >
-                    <el-tag
-                      :type="d.issue_level === 'warning' ? 'warning' : 'info'"
-                      size="small"
-                    >
-                      {{ d.date }}
-                    </el-tag>
-                    <span class="dated-age">约 {{ d.age_years }} 年前</span>
-                  </div>
-                  <div v-if="enhancement.timeliness.update_suggestions?.length" class="timeliness-suggestions">
-                    <div
-                      v-for="(s, idx) in (enhancement.timeliness.update_suggestions || []).slice(0, 2)"
-                      :key="idx"
-                      class="timeliness-suggestion"
-                    >
-                      <el-icon><InfoFilled /></el-icon>
-                      {{ typeof s === 'string' ? s : (s as any).suggestion }}
-                    </div>
-                  </div>
+                    {{ fix }}
+                  </el-tag>
                 </div>
               </el-card>
-            </div>
 
-            <!-- 语义关键词 + 多媒体 双栏 -->
-            <div v-if="enhancement?.semantic_keywords || enhancement?.multimedia" class="enhancement-row">
-              <!-- 语义关键词 -->
+              <!-- ===================== 增强分析区域 ===================== -->
+
+              <!-- E-E-A-T 分析卡片 -->
               <el-card
-                v-if="enhancement?.semantic_keywords"
-                class="semantic-card"
+                v-if="enhancement?.eeat"
+                class="eeat-card"
                 shadow="hover"
               >
                 <template #header>
                   <div class="card-header">
-                    <span class="card-title">语义关键词覆盖</span>
-                    <el-tag type="info" size="small">
-                      {{ ((enhancement.semantic_keywords.semantic_coverage || 0) * 100).toFixed(0) }}% 覆盖
+                    <span class="card-title">E-E-A-T 评估</span>
+                    <el-tag
+                      :style="{
+                        background: eeatGradeColor,
+                        borderColor: eeatGradeColor,
+                      }"
+                      size="small"
+                    >
+                      等级 {{ enhancement.eeat.grade }}
                     </el-tag>
                   </div>
                 </template>
-                <div class="semantic-content">
-                  <el-progress
-                    :percentage="((enhancement.semantic_keywords.semantic_coverage || 0) * 100)"
-                    :color="progressColor((enhancement.semantic_keywords.semantic_coverage || 0) * 100)"
-                    :stroke-width="10"
-                  />
-                  <div v-if="enhancement.semantic_keywords.semantic_gaps?.length" class="semantic-gaps">
-                    <div class="gaps-title">语义空白：</div>
-                    <div class="gaps-tags">
+                <div class="eeat-content">
+                  <!-- 四维度雷达图（用列表代替） -->
+                  <div class="eeat-grid">
+                    <div
+                      v-for="dim in [
+                        {
+                          key: 'experience',
+                          label: '经验性',
+                          desc: '真实实践经验',
+                        },
+                        {
+                          key: 'expertise',
+                          label: '专业性',
+                          desc: '领域专业知识',
+                        },
+                        {
+                          key: 'authoritativeness',
+                          label: '权威性',
+                          desc: '权威来源支持',
+                        },
+                        {
+                          key: 'trustworthiness',
+                          label: '可信度',
+                          desc: '内容可信程度',
+                        },
+                      ]"
+                      :key="dim.key"
+                      class="eeat-dim"
+                    >
+                      <div class="eeat-dim-header">
+                        <span class="eeat-dim-label">{{ dim.label }}</span>
+                        <span
+                          class="eeat-dim-score"
+                          :style="{
+                            color: progressColor(
+                              enhancement.eeat[dim.key]?.score ?? 0,
+                            ),
+                          }"
+                        >
+                          {{ enhancement.eeat[dim.key]?.score ?? 0 }}
+                        </span>
+                      </div>
+                      <el-progress
+                        :percentage="enhancement.eeat[dim.key]?.score ?? 0"
+                        :color="
+                          progressColor(enhancement.eeat[dim.key]?.score ?? 0)
+                        "
+                        :stroke-width="6"
+                        :show-text="false"
+                      />
+                      <div class="eeat-dim-desc">{{ dim.desc }}</div>
+                    </div>
+                  </div>
+                  <el-divider />
+                  <div class="eeat-summary">
+                    <p class="eeat-summary-text">
+                      {{ enhancement.eeat.summary }}
+                    </p>
+                  </div>
+                  <div class="eeat-actions">
+                    <el-button
+                      type="primary"
+                      plain
+                      size="small"
+                      @click="convertToChecklist"
+                    >
+                      <el-icon><List /></el-icon>
+                      转为清单
+                    </el-button>
+                  </div>
+                </div>
+              </el-card>
+
+              <!-- Schema 建议卡片 -->
+              <el-card
+                v-if="enhancement?.schema?.suggestions?.length"
+                class="schema-card"
+                shadow="hover"
+              >
+                <template #header>
+                  <div class="card-header">
+                    <span class="card-title">Schema 结构化数据建议</span>
+                    <el-button
+                      type="primary"
+                      size="small"
+                      @click="openSchemaGenerator"
+                    >
+                      <el-icon><MagicStick /></el-icon>
+                      用生成器生成
+                    </el-button>
+                  </div>
+                </template>
+                <div class="schema-list">
+                  <div
+                    v-for="(s, idx) in enhancement.schema.suggestions"
+                    :key="idx"
+                    class="schema-item"
+                  >
+                    <el-tag
+                      :color="schemaTypeColor(s.schema_type)"
+                      size="small"
+                      class="schema-type-tag"
+                    >
+                      {{ s.schema_type }}
+                    </el-tag>
+                    <div class="schema-action">
+                      <span class="schema-action-text">{{ s.action }}</span>
+                      <code class="schema-example">{{ s.example }}</code>
+                    </div>
+                  </div>
+                </div>
+              </el-card>
+
+              <!-- 权威性 + 时效性 双栏 -->
+              <div
+                v-if="enhancement?.authority || enhancement?.timeliness"
+                class="enhancement-row"
+              >
+                <!-- 权威性来源 -->
+                <el-card
+                  v-if="enhancement?.authority"
+                  class="authority-card"
+                  shadow="hover"
+                >
+                  <template #header>
+                    <div class="card-header">
+                      <span class="card-title">权威性评估</span>
                       <el-tag
-                        v-for="(gap, idx) in (enhancement.semantic_keywords.semantic_gaps || []).slice(0, 6)"
-                        :key="idx"
+                        :style="{
+                          background: authorityGradeColor,
+                          borderColor: authorityGradeColor,
+                        }"
                         size="small"
-                        type="warning"
-                        class="gap-tag"
                       >
-                        {{ typeof gap === 'string' ? gap : (gap as any).aspect }}
+                        {{ enhancement.authority.grade }}
+                      </el-tag>
+                    </div>
+                  </template>
+                  <div class="authority-content">
+                    <div class="authority-score">
+                      <span
+                        class="score-num"
+                        :style="{ color: authorityGradeColor }"
+                      >
+                        {{ enhancement.authority.overall_score }}
+                      </span>
+                      <span class="score-label">分</span>
+                    </div>
+                    <div class="authority-sources">
+                      <div class="sources-title">检测到的来源：</div>
+                      <div
+                        v-for="(src, idx) in (
+                          enhancement.authority.sources || []
+                        ).slice(0, 3)"
+                        :key="idx"
+                        class="source-item"
+                      >
+                        <el-tag size="small" type="info">
+                          {{ src.source_type }}
+                        </el-tag>
+                        <span class="source-text"
+                          >{{ src.text?.slice(0, 40) }}...</span
+                        >
+                      </div>
+                    </div>
+                    <div
+                      v-if="enhancement.authority.recommendations?.length"
+                      class="authority-recs"
+                    >
+                      <div class="recs-title">提升建议：</div>
+                      <div
+                        v-for="(r, idx) in (
+                          enhancement.authority.recommendations || []
+                        ).slice(0, 2)"
+                        :key="idx"
+                        class="rec-item"
+                      >
+                        {{ r.action }}
+                      </div>
+                    </div>
+                  </div>
+                </el-card>
+
+                <!-- 时效性检测 -->
+                <el-card
+                  v-if="enhancement?.timeliness"
+                  class="timeliness-card"
+                  shadow="hover"
+                >
+                  <template #header>
+                    <div class="card-header">
+                      <span class="card-title">时效性检测</span>
+                      <el-tag :color="timelinessColor" size="small">
+                        {{ timelinessLabel }}
+                      </el-tag>
+                    </div>
+                  </template>
+                  <div class="timeliness-content">
+                    <div class="timeliness-score">
+                      <span
+                        class="score-num"
+                        :style="{ color: timelinessColor }"
+                      >
+                        {{ enhancement.timeliness.score }}
+                      </span>
+                      <span class="score-label">分</span>
+                    </div>
+                    <div
+                      v-for="(d, idx) in (
+                        enhancement.timeliness.dated_references || []
+                      ).slice(0, 3)"
+                      :key="idx"
+                      class="dated-item"
+                    >
+                      <el-tag
+                        :type="d.issue_level === 'warning' ? 'warning' : 'info'"
+                        size="small"
+                      >
+                        {{ d.date }}
+                      </el-tag>
+                      <span class="dated-age">约 {{ d.age_years }} 年前</span>
+                    </div>
+                    <div
+                      v-if="enhancement.timeliness.update_suggestions?.length"
+                      class="timeliness-suggestions"
+                    >
+                      <div
+                        v-for="(s, idx) in (
+                          enhancement.timeliness.update_suggestions || []
+                        ).slice(0, 2)"
+                        :key="idx"
+                        class="timeliness-suggestion"
+                      >
+                        <el-icon><InfoFilled /></el-icon>
+                        {{ typeof s === "string" ? s : (s as any).suggestion }}
+                      </div>
+                    </div>
+                  </div>
+                </el-card>
+              </div>
+
+              <!-- 语义关键词 + 多媒体 双栏 -->
+              <div
+                v-if="enhancement?.semantic_keywords || enhancement?.multimedia"
+                class="enhancement-row"
+              >
+                <!-- 语义关键词 -->
+                <el-card
+                  v-if="enhancement?.semantic_keywords"
+                  class="semantic-card"
+                  shadow="hover"
+                >
+                  <template #header>
+                    <div class="card-header">
+                      <span class="card-title">语义关键词覆盖</span>
+                      <el-tag type="info" size="small">
+                        {{
+                          (
+                            (enhancement.semantic_keywords.semantic_coverage ||
+                              0) * 100
+                          ).toFixed(0)
+                        }}% 覆盖
+                      </el-tag>
+                    </div>
+                  </template>
+                  <div class="semantic-content">
+                    <el-progress
+                      :percentage="
+                        (enhancement.semantic_keywords.semantic_coverage || 0) *
+                        100
+                      "
+                      :color="
+                        progressColor(
+                          (enhancement.semantic_keywords.semantic_coverage ||
+                            0) * 100,
+                        )
+                      "
+                      :stroke-width="10"
+                    />
+                    <div
+                      v-if="enhancement.semantic_keywords.semantic_gaps?.length"
+                      class="semantic-gaps"
+                    >
+                      <div class="gaps-title">语义空白：</div>
+                      <div class="gaps-tags">
+                        <el-tag
+                          v-for="(gap, idx) in (
+                            enhancement.semantic_keywords.semantic_gaps || []
+                          ).slice(0, 6)"
+                          :key="idx"
+                          size="small"
+                          type="warning"
+                          class="gap-tag"
+                        >
+                          {{
+                            typeof gap === "string" ? gap : (gap as any).aspect
+                          }}
+                        </el-tag>
+                      </div>
+                    </div>
+                    <div
+                      v-if="
+                        enhancement.semantic_keywords.over_optimization_risks
+                          ?.length
+                      "
+                      class="semantic-risks"
+                    >
+                      <el-tag type="danger" size="small">
+                        ⚠️ 检测到过度优化风险
                       </el-tag>
                     </div>
                   </div>
-                  <div v-if="enhancement.semantic_keywords.over_optimization_risks?.length" class="semantic-risks">
-                    <el-tag type="danger" size="small">
-                      ⚠️ 检测到过度优化风险
-                    </el-tag>
-                  </div>
-                </div>
-              </el-card>
+                </el-card>
 
-              <!-- 多媒体适配 -->
-              <el-card
-                v-if="enhancement?.multimedia"
-                class="multimedia-card"
-                shadow="hover"
-              >
-                <template #header>
-                  <div class="card-header">
-                    <span class="card-title">多媒体适配</span>
-                    <el-tag
-                      :color="progressColor(enhancement.multimedia.overall_score || 0)"
-                      size="small"
-                    >
-                      {{ enhancement.multimedia.overall_score }} 分
-                    </el-tag>
-                  </div>
-                </template>
-                <div class="multimedia-content">
-                  <div class="multimedia-scores">
-                    <div class="mm-score-item">
-                      <span class="mm-score-label">图片</span>
-                      <el-progress
-                        :percentage="enhancement.multimedia.image_score || 0"
-                        :color="progressColor(enhancement.multimedia.image_score || 0)"
-                        :stroke-width="6"
-                        :show-text="false"
-                      />
-                      <span class="mm-score-val">{{ enhancement.multimedia.image_score || 0 }}</span>
+                <!-- 多媒体适配 -->
+                <el-card
+                  v-if="enhancement?.multimedia"
+                  class="multimedia-card"
+                  shadow="hover"
+                >
+                  <template #header>
+                    <div class="card-header">
+                      <span class="card-title">多媒体适配</span>
+                      <el-tag
+                        :color="
+                          progressColor(
+                            enhancement.multimedia.overall_score || 0,
+                          )
+                        "
+                        size="small"
+                      >
+                        {{ enhancement.multimedia.overall_score }} 分
+                      </el-tag>
                     </div>
-                    <div class="mm-score-item">
-                      <span class="mm-score-label">视频</span>
-                      <el-progress
-                        :percentage="enhancement.multimedia.video_score || 0"
-                        :color="progressColor(enhancement.multimedia.video_score || 0)"
-                        :stroke-width="6"
-                        :show-text="false"
-                      />
-                      <span class="mm-score-val">{{ enhancement.multimedia.video_score || 0 }}</span>
+                  </template>
+                  <div class="multimedia-content">
+                    <div class="multimedia-scores">
+                      <div class="mm-score-item">
+                        <span class="mm-score-label">图片</span>
+                        <el-progress
+                          :percentage="enhancement.multimedia.image_score || 0"
+                          :color="
+                            progressColor(
+                              enhancement.multimedia.image_score || 0,
+                            )
+                          "
+                          :stroke-width="6"
+                          :show-text="false"
+                        />
+                        <span class="mm-score-val">{{
+                          enhancement.multimedia.image_score || 0
+                        }}</span>
+                      </div>
+                      <div class="mm-score-item">
+                        <span class="mm-score-label">视频</span>
+                        <el-progress
+                          :percentage="enhancement.multimedia.video_score || 0"
+                          :color="
+                            progressColor(
+                              enhancement.multimedia.video_score || 0,
+                            )
+                          "
+                          :stroke-width="6"
+                          :show-text="false"
+                        />
+                        <span class="mm-score-val">{{
+                          enhancement.multimedia.video_score || 0
+                        }}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </el-card>
+                </el-card>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-    <!-- 营销转化质检弹窗 -->
-    <el-dialog
-      v-model="showMarketingDialog"
-      title="营销转化质检结果"
-      width="680px"
-      top="6vh"
-    >
-      <MarketingScoreCard v-if="marketingResult" :result="marketingResult" />
-      <el-empty v-else-if="!marketingChecking" description="暂无质检结果" :image-size="60" />
-      <template #footer>
-        <el-button @click="showMarketingDialog = false">关闭</el-button>
-      </template>
-    </el-dialog>
+      <!-- 营销转化质检弹窗 -->
+      <el-dialog
+        v-model="showMarketingDialog"
+        title="营销转化质检结果"
+        width="680px"
+        top="6vh"
+      >
+        <MarketingScoreCard v-if="marketingResult" :result="marketingResult" />
+        <el-empty
+          v-else-if="!marketingChecking"
+          description="暂无质检结果"
+          :image-size="60"
+        />
+        <template #footer>
+          <el-button @click="showMarketingDialog = false">关闭</el-button>
+        </template>
+      </el-dialog>
 
-    <!-- 完整分析对话框 -->
-    <el-dialog
-      v-model="showAnalysisDialog"
-      title="完整 GEO 分析报告"
-      width="900px"
-    >
-      <div v-if="result?.analysis" class="full-analysis">
-        <div class="analysis-section">
-          <h4>实体识别分析</h4>
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="得分">
-              {{ result.analysis.entity_score?.score || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="实体数量">
-              {{ result.analysis.entity_score?.total_entities || 0 }}
-            </el-descriptions-item>
-          </el-descriptions>
+      <!-- 完整分析对话框 -->
+      <el-dialog
+        v-model="showAnalysisDialog"
+        title="完整 GEO 分析报告"
+        width="900px"
+      >
+        <div v-if="result?.analysis" class="full-analysis">
+          <div class="analysis-section">
+            <h4>实体识别分析</h4>
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="得分">
+                {{ result.analysis.entity_score?.score || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="实体数量">
+                {{ result.analysis.entity_score?.total_entities || 0 }}
+              </el-descriptions-item>
+            </el-descriptions>
+          </div>
+          <div class="analysis-section">
+            <h4>引用友好度分析</h4>
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="得分">
+                {{ result.analysis.citation_score?.score || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="FAQ 数量">
+                {{ result.analysis.citation_score?.faq_count || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="数据引用">
+                {{ result.analysis.citation_score?.data_references || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="来源标注">
+                {{ result.analysis.citation_score?.source_annotations || 0 }}
+              </el-descriptions-item>
+            </el-descriptions>
+          </div>
+          <div class="analysis-section">
+            <h4>结构化程度分析</h4>
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="得分">
+                {{ result.analysis.structure_score?.score || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="段落数量">
+                {{ result.analysis.structure_score?.paragraphs || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="H2 标题">
+                {{ result.analysis.structure_score?.headings?.h2 || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="列表">
+                {{ result.analysis.structure_score?.lists || 0 }}
+              </el-descriptions-item>
+            </el-descriptions>
+          </div>
+          <div class="analysis-section">
+            <h4>可读性分析</h4>
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="得分">
+                {{ result.analysis.readability_score?.score || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="内容字数">
+                {{ result.analysis.readability_score?.word_count || 0 }}
+              </el-descriptions-item>
+              <el-descriptions-item label="平均句子长度">
+                {{
+                  result.analysis.readability_score?.avg_sentence_length || 0
+                }}
+              </el-descriptions-item>
+            </el-descriptions>
+          </div>
         </div>
-        <div class="analysis-section">
-          <h4>引用友好度分析</h4>
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="得分">
-              {{ result.analysis.citation_score?.score || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="FAQ 数量">
-              {{ result.analysis.citation_score?.faq_count || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="数据引用">
-              {{ result.analysis.citation_score?.data_references || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="来源标注">
-              {{ result.analysis.citation_score?.source_annotations || 0 }}
-            </el-descriptions-item>
-          </el-descriptions>
-        </div>
-        <div class="analysis-section">
-          <h4>结构化程度分析</h4>
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="得分">
-              {{ result.analysis.structure_score?.score || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="段落数量">
-              {{ result.analysis.structure_score?.paragraphs || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="H2 标题">
-              {{ result.analysis.structure_score?.headings?.h2 || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="列表">
-              {{ result.analysis.structure_score?.lists || 0 }}
-            </el-descriptions-item>
-          </el-descriptions>
-        </div>
-        <div class="analysis-section">
-          <h4>可读性分析</h4>
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="得分">
-              {{ result.analysis.readability_score?.score || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="内容字数">
-              {{ result.analysis.readability_score?.word_count || 0 }}
-            </el-descriptions-item>
-            <el-descriptions-item label="平均句子长度">
-              {{ result.analysis.readability_score?.avg_sentence_length || 0 }}
-            </el-descriptions-item>
-          </el-descriptions>
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="showAnalysisDialog = false">关闭</el-button>
-        <el-button type="primary" @click="copyAnalysis">复制报告</el-button>
-      </template>
-    </el-dialog>
-  
+        <template #footer>
+          <el-button @click="showAnalysisDialog = false">关闭</el-button>
+          <el-button type="primary" @click="copyAnalysis">复制报告</el-button>
+        </template>
+      </el-dialog>
     </div>
-</div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -686,7 +810,7 @@ import { useGeoStore } from "@/stores/geo";
 import { geo, type GEOOptimizationResult } from "@/api/modules/geo";
 import { marketing, type ConversionResult } from "@/api/modules/marketing";
 import { useRouter, useRoute } from "vue-router";
-import { tryTakeHandoff, putHandoff } from '@/utils/handoff';
+import { tryTakeHandoff, putHandoff } from "@/utils/handoff";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import GEOScoreComparisonCard from "./components/GEOScoreComparisonCard.vue";
 import MarketingScoreCard from "./components/MarketingScoreCard.vue";
@@ -698,8 +822,12 @@ const router = useRouter();
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: geoStore.platforms.length, label: '支持平台', type: 'primary' },
-  { value: result.value?.optimized_score || '-', label: '预计优化后得分', type: 'success' },
+  { value: geoStore.platforms.length, label: "支持平台", type: "primary" },
+  {
+    value: result.value?.optimized_score || "-",
+    label: "预计优化后得分",
+    type: "success",
+  },
 ]);
 
 // 表单数据
@@ -718,10 +846,11 @@ onMounted(() => {
   const route = useRoute();
 
   // B5 修复：?tab=schema 时重定向到独立 Schema 生成器页
-  if (route.query.tab === 'schema') {
+  if (route.query.tab === "schema") {
     // 去掉 tab 参数后重定向
-    const { tab, ...restQuery } = route.query;
-    router.replace({ path: '/geo/schema', query: restQuery });
+    const restQuery = { ...route.query };
+    delete restQuery.tab;
+    router.replace({ path: "/geo/schema", query: restQuery });
     return;
   }
 
@@ -784,7 +913,9 @@ const handleMarketingCheck = async () => {
     }
   } catch (error: any) {
     console.error("营销质检失败:", error);
-    ElMessage.error(error.response?.data?.detail || error.message || "质检失败，请重试");
+    ElMessage.error(
+      error.response?.data?.detail || error.message || "质检失败，请重试",
+    );
   } finally {
     marketingChecking.value = false;
   }
@@ -823,7 +954,9 @@ const handleOptimize = async () => {
     }
   } catch (error: any) {
     console.error("优化失败:", error);
-    ElMessage.error(error.response?.data?.detail || error.message || "优化失败，请重试");
+    ElMessage.error(
+      error.response?.data?.detail || error.message || "优化失败，请重试",
+    );
   } finally {
     loading.value = false;
   }
@@ -880,7 +1013,7 @@ const convertToChecklist = () => {
 
 // 打开 Schema 生成器：从 GEOOptimize 优化结果跳转，预填当前分析的内容
 const openSchemaGenerator = () => {
-  const query: Record<string, string> = { source: 'optimize' };
+  const query: Record<string, string> = { source: "optimize" };
   if (form.value.title) {
     query.title = form.value.title;
   }
@@ -889,11 +1022,11 @@ const openSchemaGenerator = () => {
     const key = putHandoff({
       content: form.value.content,
       title: form.value.title,
-      source: 'geo_optimize',
+      source: "geo_optimize",
     });
     query.handoff = key;
   }
-  router.push({ path: '/geo/schema', query });
+  router.push({ path: "/geo/schema", query });
 };
 
 // 优先级类型
@@ -931,18 +1064,6 @@ const enhancement = computed(() => {
   return (result.value as GEOOptimizationResult)?.enhancement || null;
 });
 
-// E-E-A-T 雷达图数据
-const eeatChartData = computed(() => {
-  const e = enhancement.value?.eeat;
-  if (!e) return null;
-  return [
-    { label: "经验性", score: e.experience?.score ?? 0 },
-    { label: "专业性", score: e.expertise?.score ?? 0 },
-    { label: "权威性", score: e.authoritativeness?.score ?? 0 },
-    { label: "可信度", score: e.trustworthiness?.score ?? 0 },
-  ];
-});
-
 // E-E-A-T 等级颜色
 const eeatGradeColor = computed(() => {
   const grade = enhancement.value?.eeat?.grade;
@@ -954,18 +1075,6 @@ const eeatGradeColor = computed(() => {
     F: "#909399",
   };
   return colors[grade ?? "F"] ?? "#909399";
-});
-
-// 等级中文标签
-const eeatLevelLabel = computed(() => {
-  const level = enhancement.value?.eeat?.experience?.level ?? "";
-  const labels: Record<string, string> = {
-    excellent: "优秀",
-    good: "良好",
-    moderate: "中等",
-    poor: "较差",
-  };
-  return labels[level] ?? level;
 });
 
 // 时效性状态颜色

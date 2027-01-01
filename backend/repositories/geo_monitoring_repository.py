@@ -291,4 +291,5 @@ class GEOMonitoringRepository:
         self.db.commit()
         if updated != 1:
             return None
-        return self.get_schedule(candidate.user_id, candidate.id)
+        self.db.refresh(candidate)
+        return _schedule_with_utc(candidate)

@@ -259,7 +259,7 @@ describe("WebsiteAudit 响应解包", () => {
       },
     });
     apiMocks.getReport.mockResolvedValueOnce({ data: baseReport });
-    apiMocks.getPages.mockResolvedValueOnce({
+    apiMocks.getPages.mockResolvedValue({
       data: {
         pages: [
           {
@@ -283,8 +283,8 @@ describe("WebsiteAudit 响应解包", () => {
     await flushPromises();
     await wrapper.find(".history-item").trigger("click");
     await flushPromises();
-    await wrapper.find(".audit-select-trigger").trigger("click");
-    await flushPromises();
+    // 选中历史报告就应加载第一页，不需要先切换排序。
+    expect(wrapper.find(".page-row").text()).toContain("https://example.com/page");
 
     expect(apiMocks.getPages).toHaveBeenCalledWith(17, {
       page: 1,
@@ -293,8 +293,29 @@ describe("WebsiteAudit 响应解包", () => {
       order: "asc",
     });
     expect(apiMocks.getPages.mock.results).toHaveLength(1);
+    await wrapper.find(".audit-select-trigger").trigger("click");
+    await flushPromises();
+    expect(apiMocks.getPages).toHaveBeenCalledTimes(2);
     expect(wrapper.find(".page-row").text()).toContain("https://example.com/page");
     expect(wrapper.find(".fix-categories-card").exists()).toBe(true);
+  });
+
+  it("切换至失败任务后，旧请求不得覆盖当前报告或失败原因", async () => {
+    const failed = { ...historyItem, id: 19, status: "failed", error_message: "采集超时" };
+    apiMocks.getHistory.mockResolvedValueOnce({ data: { reports: [historyItem, failed] } });
+    let finish!: (result: unknown) => void;
+    apiMocks.getReport.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const wrapper = mountPage();
+    await flushPromises();
+    const rows = wrapper.findAll(".history-item");
+    await rows[0].trigger("click");
+    await rows[1].trigger("click");
+    finish({ data: baseReport });
+    await flushPromises();
+    expect(wrapper.text()).toContain("采集超时");
+    expect(wrapper.find(".report-content").exists()).toBe(false);
+    expect(apiMocks.getPages).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("启动后使用 data.report_id 作为轮询 ID", async () => {

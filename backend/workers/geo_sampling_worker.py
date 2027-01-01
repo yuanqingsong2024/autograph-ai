@@ -8,13 +8,15 @@
 from __future__ import annotations
 
 import logging
+from sqlalchemy import and_, or_
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 from backend.core.database import SessionLocal
-from backend.models.geo_trusted_models import GEOQuestion, GEOSamplingRun
+from backend.models.geo_trusted_models import GEOQuestion, GEOSamplingRun, GEOSamplingResult
 from backend.schemas.geo_trusted import EvidenceAttachmentCreate, SamplingResultCreate
+from backend.services.geo_model_errors import ERROR_MESSAGES
 from backend.services.geo_sampling_service import GEOSamplingService
 from backend.services.sampling.bootstrap import register_sampling_adapters
 from backend.services.sampling.registry import registry
@@ -53,7 +55,8 @@ def _next_queued_run(db: object) -> Optional[GEOSamplingRun]:
     return (
         db.query(GEOSamplingRun)
         .filter(
-            GEOSamplingRun.status == "queued",
+            or_(GEOSamplingRun.status == "queued",
+                and_(GEOSamplingRun.status == "running", GEOSamplingRun.lease_expires_at <= now)),
         )
         .order_by(GEOSamplingRun.created_at.asc())
         .first()
@@ -87,10 +90,18 @@ def _fail_run(
 
 def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, worker_id: str) -> None:
     """领取并处理一个采样运行。"""
-    claimed = service.claim_run(run.user_id, run.id, worker_id, LEASE_DURATION)
+    claim = service.lease_recovery if getattr(run, "status", None) == "running" else service.claim_run
+    claimed = claim(run.user_id, run.id, worker_id, LEASE_DURATION)
     if claimed is None:
         return
     logger.info("[sampling-worker] 领取 Run %s (source_type=%s)", run.id, run.source_type)
+
+    if isinstance(run, GEOSamplingRun) and "delivery_org_id" not in (run.config_snapshot or {}):
+        from backend.services.org_context import get_user_org_by_db
+
+        org = get_user_org_by_db(db, run.user_id)
+        run.config_snapshot = {**(run.config_snapshot or {}), "delivery_org_id": (org or {}).get("id")}
+        db.commit()
 
     adapter = registry.get(run.source_type)
     if adapter is None:
@@ -144,17 +155,46 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
         logger.error("[sampling-worker] Run %s 无活跃问题", run.id)
         return
 
+    from backend.services.geo_budget import LIMIT_REASON, reserve, settle
     succeeded = 0
     failed = 0
     first_error_code: str | None = None
     first_error_summary: str | None = None
     now = datetime.now(timezone.utc)
+    campaign = getattr(run, "campaign", None) if run.source_type == "model_api" else None
+    brand = campaign.brand_profile if campaign else None
+    locked = snapshot.get("monthly") or {}
+    aliases = locked.get("aliases", brand.aliases if brand else None)
+    if isinstance(aliases, dict):
+        aliases = aliases.get("aliases")
+    previous = {}
+    if getattr(run, "attempt_count", 1) > 1:
+        previous = {r.question_id: r for r in db.query(GEOSamplingResult).filter_by(
+            run_id=run.id, user_id=run.user_id).all()}
     for question in questions:
+        if question.id in previous:
+            row = previous[question.id]
+            if row.status == "succeeded" and row.evidence:
+                succeeded += 1
+            else:
+                failed += 1
+                first_error_code = first_error_code or row.error_code or "INCOMPLETE_RESULT"
+                first_error_summary = first_error_summary or row.error_summary or "恢复时发现缺失证据，请重新采样"
+            continue
+        if isinstance(run, GEOSamplingRun):
+            alive = db.query(GEOSamplingRun).filter_by(
+                id=run.id, status="running", lease_owner=worker_id,
+            ).update({"lease_expires_at": datetime.now(timezone.utc) + LEASE_DURATION}, synchronize_session=False)
+            db.commit()
+            if not alive:
+                return
         request = type(
             "Request",
             (),
             {
                 "run_id": run.id,
+                "campaign_id": getattr(run, "campaign_id", None),
+                "organization_id": snapshot.get("delivery_org_id"),
                 "user_id": run.user_id,
                 "question": type(
                     "Q", (), {
@@ -171,12 +211,22 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
                 "provider": run.provider,
                 "platform": run.platform,
                 "model": run.model,
+                "locked_model": (snapshot.get("monthly") or {}).get("model"),
+                "brand_name": locked.get("brand") or (brand.canonical_name if brand else None),
+                "brand_aliases": tuple(aliases or ()),
             },
         )()
+        reservation = None
+        if isinstance(run, GEOSamplingRun) and run.source_type == "model_api":
+            reservation = reserve(db, run, question.id)
+            if reservation is None:
+                failed = len(questions) - succeeded
+                first_error_code, first_error_summary = "BUDGET_EXHAUSTED", LIMIT_REASON
+                break
         envelope = None
         try:
             envelope = collect_first_envelope(adapter, request)
-        except Exception as exc:  # noqa: BLE001 — 适配器外部异常统一降级
+        except Exception:  # noqa: BLE001 — 适配器外部异常统一降级
             logger.exception("[sampling-worker] Run %s 采样异常", run.id)
             envelope = type(
                 "Env", (),
@@ -191,7 +241,7 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
                     "parser_version": "1.0",
                     "evidence": [],
                     "error_code": "SAMPLING_EXCEPTION",
-                    "error_summary": str(exc)[:200],
+                    "error_summary": "采样执行异常，请检查模型配置后重试",
                     "raw_metadata": {},
                 },
             )()
@@ -215,6 +265,10 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
                 },
             )()
 
+        if reservation is not None:
+            metadata = envelope.raw_metadata or {}
+            settle(db, reservation, metadata.get("delivery"), metadata.get("model"), envelope.status == "succeeded")
+        reason = (envelope.error_summary or "").strip() or ERROR_MESSAGES.get(envelope.error_code)
         result = service.add_result(
             run.user_id,
             run.id,
@@ -230,8 +284,8 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
                 parser_version=envelope.parser_version,
                 raw_metadata=envelope.raw_metadata,
                 error_code=envelope.error_code,
-                error_summary=envelope.error_summary,
-                sampled_at=now,
+                error_summary=reason,
+                sampled_at=datetime.now(timezone.utc),
             ),
         )
         for evidence in envelope.evidence:
@@ -242,7 +296,7 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
                     result_id=result.id,
                     evidence_type=evidence.evidence_type,
                     storage_key=evidence.storage_key,
-                    content=evidence.storage_key.encode("utf-8"),
+                    content=getattr(evidence, "content", None) or evidence.storage_key.encode("utf-8"),
                     mime_type=evidence.mime_type,
                     retention_until=now + timedelta(days=90),
                 ),
@@ -255,8 +309,7 @@ def _process_run(db: object, service: GEOSamplingService, run: GEOSamplingRun, w
             if first_error_summary is None:
                 first_error_code = getattr(envelope, "error_code", None) or "SAMPLING_FAILED"
                 first_error_summary = (
-                    getattr(envelope, "error_summary", None)
-                    or f"第 {failed} 个问题采样失败，适配器未返回可读原因"
+                    reason or f"第 {failed} 个问题采样失败，适配器未返回可读原因"
                 )
 
     final_status = "succeeded" if failed == 0 else "partial_failed"

@@ -1,13 +1,15 @@
-/**
- * CORE-EEAT 审计结论展示组件
- *
- * 对应后端 quality_report.core_eeat（契约：architecture-core-eeat-接入方案.md §6.1 /
- * backend-core-eeat-实现报告.md §B）。展示门禁 verdict 徽标，不替代原四门
- * overall_passed 徽标；NOT_SCORED 一律不渲染任何数字分数。
- */
+/** * CORE-EEAT 审计结论展示组件 * * 对应后端
+quality_report.core_eeat（契约：architecture-core-eeat-接入方案.md §6.1 / *
+backend-core-eeat-实现报告.md §B）。展示门禁 verdict 徽标，不替代原四门 *
+overall_passed 徽标；NOT_SCORED 一律不渲染任何数字分数。 */
 <template>
   <span class="core-eeat-badge">
-    <el-tooltip v-if="display" :content="tooltip" placement="top" :show-after="300">
+    <el-tooltip
+      v-if="display"
+      :content="tooltip"
+      placement="top"
+      :show-after="300"
+    >
       <el-tag :type="tagType" :effect="effect" size="small" class="badge-tag">
         {{ display }}
       </el-tag>

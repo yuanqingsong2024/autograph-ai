@@ -100,7 +100,11 @@ function computeMobileScore(result: TechnicalSEOResult): number {
 function computeSpeedScore(result: TechnicalSEOResult): number {
   const hints: any = result.page_speed_hints ?? {};
   let score = 100;
-  for (const key of ["image_optimization", "css_optimization", "js_optimization"]) {
+  for (const key of [
+    "image_optimization",
+    "css_optimization",
+    "js_optimization",
+  ]) {
     const sub = Number(hints?.[key]?.score ?? 100);
     if (!Number.isFinite(sub)) continue;
     score -= 100 - sub;
@@ -131,14 +135,36 @@ export function speedLabel(score: number): string {
 }
 
 /** 复算六项分量（顺序与后端 _calculate_score 一致） */
-export function computeScoreBreakdown(result: TechnicalSEOResult | null): ScoreItem[] {
+export function computeScoreBreakdown(
+  result: TechnicalSEOResult | null,
+): ScoreItem[] {
   if (!result) return [];
   const speedScore = computeSpeedScore(result);
   return [
-    { key: "meta", label: "Meta 标签", score: computeMetaScore(result), weight: SCORE_WEIGHTS.meta },
-    { key: "og", label: "Open Graph", score: computeOgScore(result), weight: SCORE_WEIGHTS.og },
-    { key: "schema", label: "结构化数据", score: computeSchemaScore(result), weight: SCORE_WEIGHTS.schema },
-    { key: "mobile", label: "移动端适配", score: computeMobileScore(result), weight: SCORE_WEIGHTS.mobile },
+    {
+      key: "meta",
+      label: "Meta 标签",
+      score: computeMetaScore(result),
+      weight: SCORE_WEIGHTS.meta,
+    },
+    {
+      key: "og",
+      label: "Open Graph",
+      score: computeOgScore(result),
+      weight: SCORE_WEIGHTS.og,
+    },
+    {
+      key: "schema",
+      label: "结构化数据",
+      score: computeSchemaScore(result),
+      weight: SCORE_WEIGHTS.schema,
+    },
+    {
+      key: "mobile",
+      label: "移动端适配",
+      score: computeMobileScore(result),
+      weight: SCORE_WEIGHTS.mobile,
+    },
     {
       key: "speed",
       label: "页面加载速度",
@@ -147,7 +173,12 @@ export function computeScoreBreakdown(result: TechnicalSEOResult | null): ScoreI
       // 数字与文案同源：文案是这个分数的函数，不可能互相矛盾
       hint: speedLabel(speedScore),
     },
-    { key: "canonical", label: "Canonical", score: computeCanonicalScore(result), weight: SCORE_WEIGHTS.canonical },
+    {
+      key: "canonical",
+      label: "Canonical",
+      score: computeCanonicalScore(result),
+      weight: SCORE_WEIGHTS.canonical,
+    },
   ];
 }
 

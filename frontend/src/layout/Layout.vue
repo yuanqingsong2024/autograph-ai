@@ -14,7 +14,9 @@
     <!-- 主内容区域 -->
     <div
       class="main-container"
-      :class="{ 'sidebar-collapsed': !appStore.sidebar.opened && !appStore.isMobile }"
+      :class="{
+        'sidebar-collapsed': !appStore.sidebar.opened && !appStore.isMobile,
+      }"
     >
       <!-- 顶部导航 -->
       <div class="navbar-container">
@@ -63,7 +65,12 @@
     />
 
     <!-- 全局加载 -->
-    <div v-if="appStore.globalLoading" class="global-loading" role="status" aria-live="polite">
+    <div
+      v-if="appStore.globalLoading"
+      class="global-loading"
+      role="status"
+      aria-live="polite"
+    >
       <div class="global-loading-spinner" aria-hidden="true"></div>
       <span class="global-loading-text">加载中...</span>
     </div>
@@ -76,6 +83,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue";
+import { useExperience } from "@/composables/useExperience";
 import { useRouter } from "vue-router";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
@@ -92,6 +100,7 @@ const appStore = useAppStore();
 const userStore = useUserStore();
 const agentStore = useAgentStore();
 const router = useRouter();
+useExperience();
 
 /**
  * N5：缓存名单**只**由路由表显式声明派生（meta.keepAlive）。
@@ -136,21 +145,6 @@ onUnmounted(() => {
   if (introTimer) clearTimeout(introTimer);
 });
 
-// 处理窗口大小变化
-const handleResize = () => {
-  const rect = document.body.getBoundingClientRect();
-  const width = rect.width;
-
-  if (width < 768) {
-    appStore.toggleDevice("mobile");
-    appStore.closeSidebar(true);
-  } else if (width < 1024) {
-    appStore.toggleDevice("tablet");
-  } else {
-    appStore.toggleDevice("desktop");
-  }
-};
-
 // 检查用户状态
 const checkUserStatus = async () => {
   if (userStore.isLoggedIn) {
@@ -162,21 +156,21 @@ const checkUserStatus = async () => {
 function updateAgentRouteContext() {
   const route = router.currentRoute.value;
   const path = route.path;
-  const name = String(route.name || '');
+  const name = String(route.name || "");
   const meta = route.meta;
 
   // 根据路由确定模块
-  let module = 'other';
-  if (path.startsWith('/dashboard') || path === '/') {
-    module = 'dashboard';
-  } else if (path.includes('/creation') || path.includes('/workspace')) {
-    module = 'creation';
-  } else if (path.includes('/seo')) {
-    module = 'seo';
-  } else if (path.includes('/geo')) {
-    module = 'geo';
-  } else if (path.includes('/settings')) {
-    module = 'settings';
+  let module = "other";
+  if (path.startsWith("/dashboard") || path === "/") {
+    module = "dashboard";
+  } else if (path.includes("/creation") || path.includes("/workspace")) {
+    module = "creation";
+  } else if (path.includes("/seo")) {
+    module = "seo";
+  } else if (path.includes("/geo")) {
+    module = "geo";
+  } else if (path.includes("/settings")) {
+    module = "settings";
   }
 
   agentStore.updateRouteContext({
@@ -188,14 +182,8 @@ function updateAgentRouteContext() {
 }
 
 onMounted(() => {
-  // 初始化应用
-  appStore.initApp();
-
   // 检查用户状态
   checkUserStatus();
-
-  // 监听窗口大小变化
-  window.addEventListener("resize", handleResize);
 
   // 定期检查用户状态（每5分钟）
   const statusCheckInterval = setInterval(checkUserStatus, 5 * 60 * 1000);
@@ -212,10 +200,6 @@ onMounted(() => {
   onUnmounted(() => {
     clearInterval(statusCheckInterval);
   });
-});
-
-onUnmounted(() => {
-  window.removeEventListener("resize", handleResize);
 });
 </script>
 
@@ -256,7 +240,9 @@ onUnmounted(() => {
   left: 0;
   z-index: 1001;
   overflow: hidden;
-  transition: width 0.28s, transform 0.28s;
+  transition:
+    width 0.28s,
+    transform 0.28s;
 
   &.hide-sidebar {
     width: 64px;
@@ -389,7 +375,9 @@ onUnmounted(() => {
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -450,7 +438,9 @@ onUnmounted(() => {
 }
 
 @keyframes global-loading-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 页面切换动画 —— A-G1：整页淡入只在首次加载时生效。
@@ -514,7 +504,8 @@ html:not(.page-intro-played) .fade-transform-leave-to {
 
     &:hover {
       background: color-mix(in srgb, var(--action-primary) 45%, transparent);
-      box-shadow: inset 0 0 10px color-mix(in srgb, var(--action-primary) 60%, transparent);
+      box-shadow: inset 0 0 10px
+        color-mix(in srgb, var(--action-primary) 60%, transparent);
     }
   }
 
@@ -528,5 +519,32 @@ html:not(.page-intro-played) .fade-transform-leave-to {
     background: #000;
     opacity: 0.5;
   }
+}
+</style>
+
+<style>
+html[data-density="compact"] .app-main {
+  --workspace-padding: 10px;
+  --row-padding: 4px;
+}
+html[data-density="comfortable"] .app-main {
+  --workspace-padding: 26px;
+  --row-padding: 16px;
+}
+html:is([data-density="compact"], [data-density="comfortable"])
+  .app-main
+  .el-card__body {
+  padding: var(--workspace-padding);
+}
+html:is([data-density="compact"], [data-density="comfortable"])
+  .app-main
+  .el-table
+  .el-table__cell {
+  padding-block: var(--row-padding);
+}
+html:is([data-density="compact"], [data-density="comfortable"])
+  .app-main
+  .el-form-item {
+  margin-bottom: var(--workspace-padding);
 }
 </style>

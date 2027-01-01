@@ -192,3 +192,65 @@ def test_source_provider_platform_model_and_window_layering(db: Session) -> None
     # 结果（Then）：只有目标来源层进入指标。
     assert response.metrics["mention_rate"].value == 1.0
     assert response.metrics["mention_rate"].denominator == 1
+
+
+def test_filter_runs_before_pagination_and_validate_pair(db: Session) -> None:
+    from backend.repositories.geo_sampling_repository import GEOSamplingRepository
+    from backend.services.geo_metrics_service import GEOComparisonIncompatible
+
+    baseline = create_run(db)
+    retest = create_run(db, "retest")
+    retest.purpose = "retest"
+    retest.window_start = baseline.window_end
+    retest.window_end = baseline.window_end + timedelta(hours=1)
+    retest.config_snapshot = {"baseline_run_id": baseline.id}
+    other = create_run(db, "other")
+    other.campaign_id = 11
+    db.commit()
+
+    page, total = GEOSamplingRepository(db).list_runs(1, campaign_id=10, purpose="retest", limit=1)
+    assert total == 1 and [r.id for r in page] == [retest.id]
+    metrics = GEOMetricsService(db)
+    assert metrics.calculate_metrics(1, baseline.id, retest.id).retest_run_id == retest.id
+    retest.config_snapshot = {"baseline_run_id": other.id}
+    with pytest.raises(GEOComparisonIncompatible, match="不属于"):
+        metrics.calculate_metrics(1, baseline.id, retest.id)
+    retest.config_snapshot = {"ai_visibility": {"method": "ai-visibility-v2-neutral"}}
+    baseline.config_snapshot = {"ai_visibility": {"tracker_id": 1}}
+    with pytest.raises(GEOComparisonIncompatible, match="采样方式"):
+        metrics.calculate_metrics(1, baseline.id, retest.id)
+
+
+def test_reject_different_observed_models(db: Session) -> None:
+    from backend.services.geo_metrics_service import GEOComparisonIncompatible
+
+    baseline = create_run(db)
+    retest = create_run(db, "second")
+    retest.purpose = "retest"
+    retest.window_start = baseline.window_end
+    retest.window_end = baseline.window_end + timedelta(hours=1)
+    for run, model in [(baseline, "old"), (retest, "new")]:
+        db.add(GEOSamplingResult(
+            user_id=1, run_id=run.id, question_id=1, source_type="model_api", status="succeeded",
+            answer_text="答复", brand_mentioned=True, parser_version="v2", sampled_at=run.window_start,
+            raw_metadata={"model": model, "evidence_complete": True},
+        ))
+    db.commit()
+    with pytest.raises(GEOComparisonIncompatible, match="实际模型"):
+        GEOMetricsService(db).calculate_metrics(1, baseline.id, retest.id)
+
+
+@pytest.mark.parametrize("case", ["wrong_purpose", "failed", "before", "overlap"])
+def test_refuse_invalid_pairs(db, case):
+    from backend.services.geo_metrics_service import GEOComparisonIncompatible
+
+    base = create_run(db)
+    after = create_run(db, "new")
+    after.purpose = "baseline" if case == "wrong_purpose" else "retest"
+    after.status = "failed" if case == "failed" else "succeeded"
+    offset = {"before": -1, "overlap": 0}.get(case, 1)
+    after.window_start = base.window_start + timedelta(days=offset)
+    after.window_end = after.window_start + timedelta(days=1)
+    db.commit()
+    with pytest.raises(GEOComparisonIncompatible):
+        GEOMetricsService(db).calculate_metrics(1, base.id, after.id)

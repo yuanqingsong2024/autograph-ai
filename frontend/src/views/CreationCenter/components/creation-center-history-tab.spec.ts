@@ -37,21 +37,40 @@ vi.mock("element-plus", async (importOriginal) => {
 vi.mock("@/api", () => ({
   default: {
     aiGeneration: { getList: getListMock, generateContent: vi.fn() },
-    publishing: { getList: publishListMock, publish: vi.fn(), getPlatforms: vi.fn() },
-    dataCollection: { getList: vi.fn().mockResolvedValue({ items: [], total: 0 }) },
-    aiModels: { getModels: vi.fn().mockResolvedValue({ success: true, data: {} }) },
+    publishing: {
+      getList: publishListMock,
+      publish: vi.fn(),
+      getPlatforms: vi.fn(),
+    },
+    dataCollection: {
+      getList: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    },
+    aiModels: {
+      getModels: vi.fn().mockResolvedValue({ success: true, data: {} }),
+    },
     config: { get: vi.fn().mockResolvedValue({ success: true, data: {} }) },
   },
 }));
 
 // 与列表无关的重型子组件 / 动效 composable 全部 stub 掉
-vi.mock("@/composables/useRipple", () => ({ useRipple: () => ({ addRipple: vi.fn() }) }));
-vi.mock("@/composables/useStaggerAnimation", () => ({ applyStaggerAnimation: vi.fn() }));
-vi.mock("@/components/RichTextEditor.vue", () => ({ default: { template: "<div />" } }));
-vi.mock("@/components/PostGenerateChecklist.vue", () => ({ default: { template: "<div />" } }));
-vi.mock("@/views/CreationCenter/components/MarketingGenerationPanel.vue", () => ({
+vi.mock("@/composables/useRipple", () => ({
+  useRipple: () => ({ addRipple: vi.fn() }),
+}));
+vi.mock("@/composables/useStaggerAnimation", () => ({
+  applyStaggerAnimation: vi.fn(),
+}));
+vi.mock("@/components/RichTextEditor.vue", () => ({
   default: { template: "<div />" },
 }));
+vi.mock("@/components/PostGenerateChecklist.vue", () => ({
+  default: { template: "<div />" },
+}));
+vi.mock(
+  "@/views/CreationCenter/components/MarketingGenerationPanel.vue",
+  () => ({
+    default: { template: "<div />" },
+  }),
+);
 
 import AIGenerationTab from "@/views/CreationCenter/components/AIGenerationTab.vue";
 import PublishingTab from "@/views/CreationCenter/components/PublishingTab.vue";

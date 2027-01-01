@@ -17,13 +17,16 @@ import hashlib
 import json
 import logging
 import re
-import unicodedata
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from backend.services.geo_delivery_usage import provider_usage
+
 from sqlalchemy.orm import Session
 
+from backend.services.geo_model_errors import ERROR_MESSAGES as _OBS_ERROR_CN, model_error
+from backend.services.geo_mentions import _URL_RE, _normalize_text, find_mention_spans
 from backend.models.db_models import CompetitorProfile
 from backend.models.geo_trusted_models import (
     AI_VISIBILITY_ENGINE_OWN_MODEL_API,
@@ -46,66 +49,15 @@ MIN_COVERAGE = 0.9  # 趋势门禁（§6.2）
 TREND_DAYS_CHOICES = (7, 28, 90)
 RECENT_RUNS_LIMIT = 5
 
-# 稳定错误码（采集异常映射复用 model_api.ERROR_MAP 语义）
-_ADAPTER_ERROR_MAP = {
-    "RateLimitError": "RATE_LIMITED",
-    "rate_limit": "RATE_LIMITED",
-    "429": "RATE_LIMITED",
-    "TimeoutError": "TIMEOUT",
-    "timeout": "TIMEOUT",
-    "APIKeyError": "CREDENTIAL_INVALID",
-    "invalid_api_key": "CREDENTIAL_INVALID",
-    "QuotaExceededError": "QUOTA_EXCEEDED",
-    "quota": "QUOTA_EXCEEDED",
-    "ModelNotFoundError": "MODEL_NOT_FOUND",
-    "model_not_found": "MODEL_NOT_FOUND",
-    "ContentFilterError": "CONTENT_REJECTED",
-    "content_filter": "CONTENT_REJECTED",
-    "provider_error": "PROVIDER_ERROR",
-}
-
-
-# 观测/结果错误码 → 可读中文解释（用于把库里的码翻成用户能看懂的原因）
-_OBS_ERROR_CN = {
-    "PROVIDER_ERROR": "AI 模型调用失败（未配置可用的 AI 模型或供应商返回错误）：请到 设置 → AI 模型 添加供应商与模型并设为默认",
-    "CREDENTIAL_INVALID": "AI 模型凭据无效：请到 设置 → AI 模型 检查 API Key 是否有效",
-    "MODEL_NOT_FOUND": "默认模型不存在：请到 设置 → AI 模型 重新选择可用模型",
-    "RATE_LIMITED": "AI 模型调用被限流：请稍后重试",
-    "QUOTA_EXCEEDED": "AI 模型额度已用尽：请检查供应商账户额度后重试",
-    "TIMEOUT": "AI 模型调用超时：请稍后重试",
-    "CONTENT_REJECTED": "问题内容被模型安全策略拒绝：请调整问题表述后重试",
-    "NO_ANSWER": "模型未返回可解析答案：请稍后重试或调整问题表述",
-    "QUESTION_MISSING": "观测对应的问题已被删除：请检查问题集后重新发起运行",
-    "SAMPLING_EXCEPTION": "采样执行异常：请检查后端服务日志",
-}
-
-
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
 
 
-def _map_adapter_error(exc: Exception) -> str:
-    name = type(exc).__name__
-    return _ADAPTER_ERROR_MAP.get(name) or _ADAPTER_ERROR_MAP.get(str(exc).lower()) or "PROVIDER_ERROR"
-
-
 # =============================================================================
 # 文本工具（§4.6 span / §6.5 branded 判定共用归一化）
 # =============================================================================
-
-_URL_RE = re.compile(r"https?://[^\s\)\"'<>]+", re.IGNORECASE)
-_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-
-
-def _normalize_text(value: str) -> str:
-    """NFD 归一 + 小写（§4.6 / §6.5：匹配前把 URL/email 视为非正文）。"""
-    text = unicodedata.normalize("NFD", value).lower()
-    text = _URL_RE.sub(" ", text)
-    text = _EMAIL_RE.sub(" ", text)
-    return text
-
 
 def _brand_domain(website_url: Optional[str]) -> Optional[str]:
     """品牌官网域名（小写、去 www.）；空/非法返回 None。"""
@@ -146,41 +98,6 @@ def prompt_is_branded(
         if re.search(rf"(?<![a-z0-9]){re.escape(norm)}(?![a-z0-9])", text):
             return True
     return False
-
-
-def find_mention_spans(
-    answer_text: str,
-    canonical_name: str,
-    aliases: Optional[list] = None,
-) -> list[dict[str, int]]:
-    """轻量展示层 span 匹配器（§4.6）— 仅计算 first_mention_offset，不参与判定。
-
-    对 answer_text 做 NFD 归一 + 词边界匹配 canonical_name + aliases，
-    排除 URL/email；输出 [{start, end}]（原文本偏移）。
-    """
-    if not answer_text:
-        return []
-    norm_text = _normalize_text(answer_text)
-    spans: list[dict[str, int]] = []
-    candidates: list[str] = []
-    name = (canonical_name or "").strip()
-    if name:
-        candidates.append(name)
-    for alias in aliases or []:
-        if isinstance(alias, str) and alias.strip():
-            candidates.append(alias)
-    seen_spans: set[tuple[int, int]] = set()
-    for candidate in candidates:
-        norm = _normalize_text(candidate).strip()
-        if not norm:
-            continue
-        for match in re.finditer(rf"(?<![a-z0-9]){re.escape(norm)}(?![a-z0-9])", norm_text):
-            start, end = match.span()
-            key = (start, end)
-            if key not in seen_spans:
-                seen_spans.add(key)
-                spans.append({"start": start, "end": end})
-    return sorted(spans, key=lambda s: s["start"])
 
 
 def _classify_parse_quality(content: str, brand_name: str) -> str:
@@ -521,6 +438,7 @@ class GeoAIVisibilityService:
             "tracker_id": tracker_id,
             "engines": engines,
             "max_cost": max_cost,
+            "method": AI_VISIBILITY_PARSER_VERSION,
         }
         snapshot["schema_version"] = 1
         run.config_snapshot = snapshot
@@ -1089,6 +1007,8 @@ class GeoAIVisibilityService:
         tracker_id: int,
         window_start: datetime,
         window_end: datetime,
+        *,
+        current_method_only: bool = True,
     ) -> list[int]:
         """窗口内**属于本 tracker** 的 run_id（按观测行的 tracker_id 反查）。
 
@@ -1099,16 +1019,14 @@ class GeoAIVisibilityService:
 
         这里把 tracker 归属判定前置到 run 层面，保证两处口径同源。
         """
-        candidate_ids = [
-            row[0]
-            for row in self.db.query(GEOAIObservation.run_id)
-            .filter(
-                GEOAIObservation.user_id == user_id,
-                GEOAIObservation.tracker_id == tracker_id,
-            )
-            .distinct()
-            .all()
-        ]
+        query = self.db.query(GEOAIObservation.run_id).filter(
+            GEOAIObservation.user_id == user_id,
+            GEOAIObservation.tracker_id == tracker_id,
+        )
+        if current_method_only:
+            # v1 在原题后附带目标品牌，明细可查，不参与新趋势。
+            query = query.filter(GEOAIObservation.parser_version == AI_VISIBILITY_PARSER_VERSION)
+        candidate_ids = [row[0] for row in query.distinct().all()]
         if not candidate_ids:
             return []
         rows = (
@@ -1141,6 +1059,7 @@ class GeoAIVisibilityService:
                     GEOAIObservation.user_id == user_id,
                     GEOAIObservation.tracker_id == tracker_id,
                     GEOAIObservation.run_id.in_(run_ids),
+                    GEOAIObservation.parser_version == AI_VISIBILITY_PARSER_VERSION,
                 )
                 .all()
             )
@@ -1266,7 +1185,9 @@ class GeoAIVisibilityService:
         window_end: datetime,
     ) -> list[dict[str, Any]]:
         """V-10 runs[]：当前窗口每个 run 的提及/引用比例与 coverage（内部数值字段）。"""
-        run_ids = self._tracker_run_ids_in_window(user_id, tracker_id, window_start, window_end)
+        run_ids = self._tracker_run_ids_in_window(
+            user_id, tracker_id, window_start, window_end, current_method_only=False,
+        )
         runs = (
             self.db.query(GEOSamplingRun)
             .filter(GEOSamplingRun.id.in_(run_ids))
@@ -1286,6 +1207,8 @@ class GeoAIVisibilityService:
                 )
                 .all()
             )
+            # 历史运行仍列在明细中，但不能在图上与新口径连成增长曲线。
+            observations = [o for o in observations if o.parser_version == AI_VISIBILITY_PARSER_VERSION]
             expected = len(observations)
             answered = sum(1 for o in observations if o.status == "completed" and o.answer_status == "answered")
             no_answer = sum(1 for o in observations if o.status == "completed" and o.answer_status == "no_answer")
@@ -1496,8 +1419,8 @@ class GeoAIVisibilityService:
                 self.repository.save_observation(obs)
                 if first_failure_summary is None:
                     first_failure_code = "SAMPLING_EXCEPTION"
-                    # 异常原文是唯一可得原因；截断后即为可读中文/英文技术原因
-                    first_failure_summary = f"采样执行异常：{str(exc)[:200] or type(exc).__name__}"
+                    kind, message = model_error(exc)
+                    first_failure_summary = message if kind != "PROVIDER_ERROR" else _OBS_ERROR_CN["SAMPLING_EXCEPTION"]
 
         # 实际采样执行之后回填 run 级 provider/model（验收要求：非创建时凭空填）。
         # 取值：首个 answered 观测 > 首个有值观测；两者都无则如实留空（不编造）。
@@ -1550,29 +1473,40 @@ class GeoAIVisibilityService:
             self.repository.save_observation(obs)
             return "failed"
 
-        context = {
-            "competitors": [c for c in competitor_domains if c],
-            "products": None,
-            "industry": brand.industry,
-        }
         import asyncio
 
-        result = asyncio.run(
-            search_adapter.search(
-                query=question.question_text,
-                brand_name=brand.canonical_name,
-                context={k: v for k, v in context.items() if v},
+        from backend.services.geo_budget import LIMIT_REASON, reserve, settle
+
+        reservation = reserve(self.db, run, question.id)
+        if reservation is None:
+            self._write_failed(sampling_service, run, obs, question.id, "BUDGET_EXHAUSTED",
+                               LIMIT_REASON, now, {"requests": 0, "provider_retries": 0})
+            return "failed"
+        try:
+            result = asyncio.run(
+                search_adapter.search(
+                    query=question.question_text,
+                    brand_name=brand.canonical_name,
+                    context={"aliases": aliases or []},  # 仅用于本地正文匹配
+                )
             )
-        )
+        except Exception:
+            settle(self.db, reservation, None, None, False)
+            raise
 
         # 采集异常（adapter 已吞异常 → raw_response.error）
         raw_error = None
         if isinstance(result.raw_response, dict):
             raw_error = result.raw_response.get("error")
+        settle(self.db, reservation, provider_usage(result.raw_response), result.model,
+               not raw_error and bool((result.answer or "").strip()))
         if raw_error:
-            code = _map_adapter_error(Exception(str(raw_error)[:200]))
+            code = result.raw_response.get("error_code")
+            if code not in _OBS_ERROR_CN:
+                code, _ = model_error(Exception(raw_error))
             self._write_failed(
-                sampling_service, run, obs, question.id, code, str(raw_error)[:200], now
+                sampling_service, run, obs, question.id, code, _OBS_ERROR_CN[code], now,
+                provider_usage(result.raw_response),
             )
             return "failed"
 
@@ -1591,7 +1525,8 @@ class GeoAIVisibilityService:
 
         answer_text = (result.answer or "").strip()
         if not answer_text or answer_text.startswith("搜索失败:"):
-            self._write_no_answer(sampling_service, run, obs, question.id, answer_text, now)
+            self._write_no_answer(sampling_service, run, obs, question.id, answer_text, now,
+                                  provider_usage(result.raw_response), cap_model)
             return "no_answer"
 
         content = ""
@@ -1651,6 +1586,7 @@ class GeoAIVisibilityService:
                     "schema_version": 1,
                     "ai_visibility": True,
                     "parse_quality": parse_quality,
+                    "delivery": provider_usage(result.raw_response),
                     "model": result.model,
                 },
                 sampled_at=now,
@@ -1723,6 +1659,7 @@ class GeoAIVisibilityService:
         error_code: str,
         error_summary: str,
         now: datetime,
+        usage: dict,
     ) -> None:
         from backend.schemas.geo_trusted import SamplingResultCreate
 
@@ -1740,6 +1677,7 @@ class GeoAIVisibilityService:
                 parser_version=AI_VISIBILITY_PARSER_VERSION,
                 error_code=error_code[:64],
                 error_summary=error_summary[:200],
+                raw_metadata={"delivery": usage},
                 sampled_at=now,
             ),
         )
@@ -1756,6 +1694,8 @@ class GeoAIVisibilityService:
         question_id: int,
         answer_text: str,
         now: datetime,
+        usage: dict,
+        model: str | None,
     ) -> None:
         from backend.schemas.geo_trusted import SamplingResultCreate
 
@@ -1774,6 +1714,7 @@ class GeoAIVisibilityService:
                 parser_version=AI_VISIBILITY_PARSER_VERSION,
                 error_code="EMPTY_RESPONSE",
                 error_summary="适配器未返回有效答案",
+                raw_metadata={"delivery": usage, "model": model},
                 sampled_at=now,
             ),
         )

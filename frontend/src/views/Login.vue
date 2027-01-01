@@ -189,6 +189,8 @@
             >
               注册新账户
             </button>
+            <br />
+            <a class="link" href="/diagnosis">看样报 · 预约诊断</a>
           </p>
         </div>
       </main>
@@ -435,12 +437,21 @@
 <script setup>
 import { createLogger } from "@/utils/logger";
 const log = createLogger("Login");
-import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
+import {
+  ref,
+  reactive,
+  computed,
+  watch,
+  onMounted,
+  onUnmounted,
+  nextTick,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import axios from "axios";
 import { apiConfig } from "@/config/api";
 import { useUserStore } from "@/stores/user";
+import { loadPreferences } from "@/composables/useExperience";
 import { resolveRedirectTarget } from "@/utils/navigation";
 import {
   PASSWORD_MIN_LENGTH,
@@ -451,7 +462,10 @@ import {
   VALIDATE_TRIGGER,
   createConfirmPasswordValidator,
 } from "@/utils/auth-feedback";
-import { consumeSessionExpired, subscribeSessionExpired } from "@/utils/auth-expiry";
+import {
+  consumeSessionExpired,
+  subscribeSessionExpired,
+} from "@/utils/auth-expiry";
 import LOGO_SRC from "@/assets/login-logo-ag-stacked.svg";
 
 const route = useRoute();
@@ -631,9 +645,16 @@ const handleLogin = async () => {
         // 登录成功后回跳 redirect（守卫/拦截器在未登录时已把目标路径放入 query）；
         // resolveRedirectTarget 仅接受站内绝对路径（防开放重定向），无 redirect 回首页
         const redirectTarget = route.query.redirect;
-        setTimeout(() => {
-          router.push(resolveRedirectTarget(redirectTarget));
-        }, 500);
+        const target = resolveRedirectTarget(redirectTarget, "");
+        const home =
+          target ||
+          (await Promise.race([
+            loadPreferences(),
+            new Promise((resolve) =>
+              setTimeout(() => resolve("/dashboard"), 1800),
+            ),
+          ]));
+        setTimeout(() => router.push(home), 500);
       } catch (e) {
         log.error("Login Error:", e);
         // A3：**常驻横幅**，不是 toast。
@@ -663,7 +684,9 @@ const handleForgotPassword = async () => {
   try {
     const resp = await axios.post(apiConfig.auth.forgotPassword, { email });
     forgotPasswordVisible.value = false;
-    notifyOnce(resp?.data?.message || "如果该邮箱已注册，重置链接已发送，请查收邮件");
+    notifyOnce(
+      resp?.data?.message || "如果该邮箱已注册，重置链接已发送，请查收邮件",
+    );
   } catch (e) {
     // 失败如实反映：网络异常 / 服务不可用 / 参数错误
     const detail =

@@ -186,3 +186,12 @@ def test_trigger_retest_non_owner_schedule_404(db: Session) -> None:
             2, schedule.id, MonitoringRunCreate()
         )
     assert exc.value.error_code == "GEO_NOT_FOUND"
+
+def test_default_retests_advance_and_keep_baseline(db: Session) -> None:
+    seed = _seed_published_closed_loop(db)
+    service = GEOMonitoringService(db)
+    schedule = service.create_schedule(1, _schedule_create(seed["version"], seed["baseline"]))
+    first = service.trigger_retest(1, schedule.id, MonitoringRunCreate())
+    second = service.trigger_retest(1, schedule.id, MonitoringRunCreate())
+    assert second.window_start == first.window_end
+    assert second.config_snapshot["baseline_run_id"] == seed["baseline"]

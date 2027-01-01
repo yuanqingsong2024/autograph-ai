@@ -46,6 +46,9 @@ class SamplingRequest:
     provider: Optional[str] = None
     platform: Optional[str] = None
     model: Optional[str] = None
+    # 仅供本地解析，不插入提示词。
+    brand_name: Optional[str] = None
+    brand_aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -57,6 +60,7 @@ class SamplingEvidence:
     size_bytes: int
     mime_type: str
     metadata: Dict[str, Any] = field(default_factory=dict)
+    content: bytes | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)

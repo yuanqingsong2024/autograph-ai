@@ -2,333 +2,374 @@
   <div class="settings page-background">
     <!-- Standard shell track (1180). Nested settings-container padding neutralized by page-container.css -->
     <div class="page-track">
-    <!-- 统一容器包装 - Requirements 6.3, 3.3 -->
-    <div class="settings-container">
-      <div class="main-content-area">
-        <!-- 使用 PageHeader 组件 - Requirements 3.3 -->
-        <PageHeader
-          title="系统设置"
-          subtitle="配置大模型供应商、平台连接和系统参数"
-          :icon="Setting"
-          :stats="headerStats"
-          :compact="true"
-        />
+      <!-- 统一容器包装 - Requirements 6.3, 3.3 -->
+      <div class="settings-container">
+        <div class="main-content-area">
+          <!-- 使用 PageHeader 组件 - Requirements 3.3 -->
+          <PageHeader
+            title="系统设置"
+            subtitle="配置大模型供应商、平台连接和系统参数"
+            :icon="Setting"
+            :stats="headerStats"
+            :compact="true"
+          />
 
-        <!-- 需求 8.3: 响应式布局 -->
-        <el-row :gutter="20" class="settings-layout-row">
-          <!-- P2: 移动端抽屉菜单 -->
-          <el-drawer
-            v-model="menuDrawerVisible"
-            direction="ltr"
-            size="280px"
-            :show-close="true"
-            title="配置菜单"
-            class="menu-drawer"
-          >
-            <div class="drawer-menu-content">
-              <el-menu
-                v-model:default-active="activeMenu"
-                class="settings-menu"
-                @select="handleDrawerMenuSelect"
-              >
-                <!-- 开始使用 -->
-                <div class="menu-group-label">开始使用</div>
-                <el-menu-item index="ai" class="menu-item-enhanced">
-                  <el-icon><Cpu /></el-icon>
-                  <span>模型供应商</span>
-                </el-menu-item>
-                <el-menu-item index="brand" class="menu-item-enhanced">
-                  <el-icon><Shop /></el-icon>
-                  <span>品牌配置</span>
-                </el-menu-item>
-                <el-menu-item index="platforms" class="menu-item-enhanced">
-                  <el-icon><Connection /></el-icon>
-                  <span>平台配置</span>
-                </el-menu-item>
-
-                <!-- 数据与连接 -->
-                <div class="menu-group-label">数据与连接</div>
-                <el-menu-item index="data-collection-api" class="menu-item-enhanced">
-                  <el-icon><Key /></el-icon>
-                  <span>数据采集API</span>
-                </el-menu-item>
-                <el-menu-item index="gsc" class="menu-item-enhanced">
-                  <el-icon><Monitor /></el-icon>
-                  <span>GSC 集成</span>
-                </el-menu-item>
-
-                <!-- 系统 -->
-                <div class="menu-group-label">系统</div>
-                <el-menu-item index="storage" class="menu-item-enhanced">
-                  <el-icon><Folder /></el-icon>
-                  <span>存储管理</span>
-                </el-menu-item>
-                <el-menu-item index="system" class="menu-item-enhanced">
-                  <el-icon><InfoFilled /></el-icon>
-                  <span>系统信息</span>
-                </el-menu-item>
-
-                <!-- 管理员 -->
-                <div class="menu-group-label" v-if="userStore.isAdmin">管理员</div>
-                <el-menu-item
-                  v-if="userStore.isAdmin"
-                  index="seo-quota"
-                  class="menu-item-enhanced"
+          <!-- 需求 8.3: 响应式布局 -->
+          <el-row :gutter="20" class="settings-layout-row">
+            <!-- P2: 移动端抽屉菜单 -->
+            <el-drawer
+              v-model="menuDrawerVisible"
+              direction="ltr"
+              size="280px"
+              :show-close="true"
+              title="配置菜单"
+              class="menu-drawer"
+            >
+              <div class="drawer-menu-content">
+                <el-menu
+                  v-model:default-active="activeMenu"
+                  class="settings-menu"
+                  @select="handleDrawerMenuSelect"
                 >
-                  <el-icon><Lock /></el-icon>
-                  <span>SEO 套餐管理</span>
-                </el-menu-item>
-              </el-menu>
+                  <!-- 开始使用 -->
+                  <div class="menu-group-label">开始使用</div>
+                  <el-menu-item index="ai" class="menu-item-enhanced">
+                    <el-icon><Cpu /></el-icon>
+                    <span>模型供应商</span>
+                  </el-menu-item>
+                  <el-menu-item index="brand" class="menu-item-enhanced">
+                    <el-icon><Shop /></el-icon>
+                    <span>品牌配置</span>
+                  </el-menu-item>
+                  <el-menu-item index="platforms" class="menu-item-enhanced">
+                    <el-icon><Connection /></el-icon>
+                    <span>平台配置</span>
+                  </el-menu-item>
+
+                  <!-- 数据与连接 -->
+                  <div class="menu-group-label">数据与连接</div>
+                  <el-menu-item
+                    index="data-collection-api"
+                    class="menu-item-enhanced"
+                  >
+                    <el-icon><Key /></el-icon>
+                    <span>数据采集API</span>
+                  </el-menu-item>
+                  <el-menu-item index="gsc" class="menu-item-enhanced">
+                    <el-icon><Monitor /></el-icon>
+                    <span>GSC 集成</span>
+                  </el-menu-item>
+
+                  <!-- 系统 -->
+                  <div class="menu-group-label">系统</div>
+                  <el-menu-item index="storage" class="menu-item-enhanced">
+                    <el-icon><Folder /></el-icon>
+                    <span>存储管理</span>
+                  </el-menu-item>
+                  <el-menu-item index="system" class="menu-item-enhanced">
+                    <el-icon><InfoFilled /></el-icon>
+                    <span>系统信息</span>
+                  </el-menu-item>
+
+                  <!-- 管理员 -->
+                  <div v-if="userStore.isAdmin" class="menu-group-label">
+                    管理员
+                  </div>
+                  <el-menu-item
+                    v-if="userStore.isAdmin"
+                    index="seo-quota"
+                    class="menu-item-enhanced"
+                  >
+                    <el-icon><Lock /></el-icon>
+                    <span>SEO 套餐管理</span>
+                  </el-menu-item>
+                </el-menu>
+              </div>
+            </el-drawer>
+
+            <!-- P2: 移动端菜单切换按钮 -->
+            <div v-if="isMobile" class="mobile-menu-toggle">
+              <el-button @click="menuDrawerVisible = true">
+                <el-icon><Menu /></el-icon>
+                配置菜单
+              </el-button>
             </div>
-          </el-drawer>
 
-          <!-- P2: 移动端菜单切换按钮 -->
-          <div class="mobile-menu-toggle" v-if="isMobile">
-            <el-button @click="menuDrawerVisible = true">
-              <el-icon><Menu /></el-icon>
-              配置菜单
-            </el-button>
-          </div>
+            <!-- 桌面端左侧菜单（>=768px） -->
+            <el-col
+              :span="6"
+              class="desktop-menu-col"
+              :class="{ 'is-mobile-hidden': isMobile }"
+            >
+              <el-card class="menu-card modern-card" shadow="hover">
+                <template #header>
+                  <div class="menu-header">
+                    <el-icon class="menu-icon"><Menu /></el-icon>
+                    <span class="menu-title">配置菜单</span>
+                  </div>
+                </template>
 
-          <!-- 桌面端左侧菜单（>=768px） -->
-          <el-col :span="6" class="desktop-menu-col" :class="{ 'is-mobile-hidden': isMobile }">
-            <el-card class="menu-card modern-card" shadow="hover">
-              <template #header>
-                <div class="menu-header">
-                  <el-icon class="menu-icon"><Menu /></el-icon>
-                  <span class="menu-title">配置菜单</span>
-                </div>
-              </template>
-
-              <el-menu
-                v-model:default-active="activeMenu"
-                class="settings-menu"
-                @select="handleMenuSelect"
-              >
-                <!-- P1: 开始使用 -->
-                <div class="menu-group-label">开始使用</div>
-                <el-menu-item index="ai" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon ai-icon"><el-icon><Cpu /></el-icon></div>
-                      <div v-if="overviewData.ai_models.enabled > 0" class="menu-badge-corner">
-                        {{ overviewData.ai_models.enabled }}
+                <el-menu
+                  v-model:default-active="activeMenu"
+                  class="settings-menu"
+                  @select="handleMenuSelect"
+                >
+                  <!-- P1: 开始使用 -->
+                  <div class="menu-group-label">开始使用</div>
+                  <el-menu-item index="ai" class="menu-item-enhanced">
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon ai-icon">
+                          <el-icon><Cpu /></el-icon>
+                        </div>
+                        <div
+                          v-if="overviewData.ai_models.enabled > 0"
+                          class="menu-badge-corner"
+                        >
+                          {{ overviewData.ai_models.enabled }}
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">模型供应商</span>
                       </div>
                     </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">模型供应商</span>
-                    </div>
-                  </div>
-                </el-menu-item>
+                  </el-menu-item>
 
-                <el-menu-item index="brand" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon brand-icon"><el-icon><Shop /></el-icon></div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">品牌配置</span>
-                    </div>
-                  </div>
-                </el-menu-item>
-
-                <el-menu-item index="platforms" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon platform-icon"><el-icon><Connection /></el-icon></div>
-                      <div v-if="overviewData.platforms.enabled > 0" class="menu-badge-corner">
-                        {{ overviewData.platforms.enabled }}
+                  <el-menu-item index="brand" class="menu-item-enhanced">
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon brand-icon">
+                          <el-icon><Shop /></el-icon>
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">品牌配置</span>
                       </div>
                     </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">平台配置</span>
+                  </el-menu-item>
+
+                  <el-menu-item index="platforms" class="menu-item-enhanced">
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon platform-icon">
+                          <el-icon><Connection /></el-icon>
+                        </div>
+                        <div
+                          v-if="overviewData.platforms.enabled > 0"
+                          class="menu-badge-corner"
+                        >
+                          {{ overviewData.platforms.enabled }}
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">平台配置</span>
+                      </div>
                     </div>
+                  </el-menu-item>
+
+                  <!-- P1: 数据与连接 -->
+                  <div class="menu-group-label">数据与连接</div>
+                  <el-menu-item
+                    index="data-collection-api"
+                    class="menu-item-enhanced"
+                  >
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon data-collection-icon">
+                          <el-icon><Key /></el-icon>
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">数据采集API</span>
+                      </div>
+                    </div>
+                  </el-menu-item>
+
+                  <el-menu-item index="gsc" class="menu-item-enhanced">
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon gsc-icon">
+                          <el-icon><Monitor /></el-icon>
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">GSC 集成</span>
+                      </div>
+                    </div>
+                  </el-menu-item>
+
+                  <!-- P1: 系统 -->
+                  <div class="menu-group-label">系统</div>
+                  <el-menu-item index="storage" class="menu-item-enhanced">
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon storage-icon">
+                          <el-icon><Folder /></el-icon>
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">存储管理</span>
+                      </div>
+                    </div>
+                  </el-menu-item>
+
+                  <el-menu-item index="system" class="menu-item-enhanced">
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon system-icon">
+                          <el-icon><InfoFilled /></el-icon>
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">系统信息</span>
+                      </div>
+                    </div>
+                  </el-menu-item>
+
+                  <!-- P1: 管理员 -->
+                  <div v-if="userStore.isAdmin" class="menu-group-label">
+                    管理员
                   </div>
-                </el-menu-item>
-
-                <!-- P1: 数据与连接 -->
-                <div class="menu-group-label">数据与连接</div>
-                <el-menu-item index="data-collection-api" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon data-collection-icon"><el-icon><Key /></el-icon></div>
+                  <el-menu-item
+                    v-if="userStore.isAdmin"
+                    index="seo-quota"
+                    class="menu-item-enhanced"
+                  >
+                    <div class="menu-item-content">
+                      <div class="menu-item-icon-wrapper">
+                        <div class="menu-item-icon admin-icon">
+                          <el-icon><Lock /></el-icon>
+                        </div>
+                      </div>
+                      <div class="menu-item-text">
+                        <span class="menu-item-title">SEO 套餐管理</span>
+                      </div>
                     </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">数据采集API</span>
-                    </div>
-                  </div>
-                </el-menu-item>
+                  </el-menu-item>
+                </el-menu>
+              </el-card>
+            </el-col>
 
-                <el-menu-item index="gsc" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon gsc-icon"><el-icon><Monitor /></el-icon></div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">GSC 集成</span>
-                    </div>
-                  </div>
-                </el-menu-item>
+            <!-- 右侧内容 -->
+            <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
+              <!-- 无权限提示 -->
+              <el-alert
+                v-if="showNoPermission"
+                title="无权限访问"
+                type="warning"
+                description="您没有权限访问此设置项，已为您切换到可用配置。"
+                show-icon
+                :closable="false"
+                class="no-permission-alert"
+              />
 
-                <!-- P1: 系统 -->
-                <div class="menu-group-label">系统</div>
-                <el-menu-item index="storage" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon storage-icon"><el-icon><Folder /></el-icon></div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">存储管理</span>
-                    </div>
-                  </div>
-                </el-menu-item>
+              <!-- P1: 品牌配置 -->
+              <div v-show="activeMenu === 'brand'" class="brand-config-section">
+                <Suspense>
+                  <template #default>
+                    <BrandConfig />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
 
-                <el-menu-item index="system" class="menu-item-enhanced">
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon system-icon"><el-icon><InfoFilled /></el-icon></div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">系统信息</span>
-                    </div>
-                  </div>
-                </el-menu-item>
+              <!-- 模型供应商配置 -->
+              <div v-show="activeMenu === 'ai'" class="ai-config-section">
+                <Suspense>
+                  <template #default>
+                    <AIProviderConfig />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
 
-                <!-- P1: 管理员 -->
-                <div class="menu-group-label" v-if="userStore.isAdmin">管理员</div>
-                <el-menu-item
-                  v-if="userStore.isAdmin"
-                  index="seo-quota"
-                  class="menu-item-enhanced"
-                >
-                  <div class="menu-item-content">
-                    <div class="menu-item-icon-wrapper">
-                      <div class="menu-item-icon admin-icon"><el-icon><Lock /></el-icon></div>
-                    </div>
-                    <div class="menu-item-text">
-                      <span class="menu-item-title">SEO 套餐管理</span>
-                    </div>
-                  </div>
-                </el-menu-item>
-              </el-menu>
-            </el-card>
-          </el-col>
+              <!-- 平台配置 -->
+              <div
+                v-show="activeMenu === 'platforms'"
+                class="platform-config-section"
+              >
+                <Suspense>
+                  <template #default>
+                    <PlatformConfig />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
 
-          <!-- 右侧内容 -->
-          <el-col :span="18" :xs="24" :sm="24" :md="18" :lg="18">
+              <!-- 数据采集API配置 -->
+              <div
+                v-show="activeMenu === 'data-collection-api'"
+                class="data-collection-api-section"
+              >
+                <DataCollectionAPIConfig ref="apiConfigRef" />
+              </div>
 
-            <!-- 无权限提示 -->
-            <el-alert
-              v-if="showNoPermission"
-              title="无权限访问"
-              type="warning"
-              description="您没有权限访问此设置项，已为您切换到可用配置。"
-              show-icon
-              :closable="false"
-              class="no-permission-alert"
-            />
+              <!-- SEO 套餐管理（管理员） -->
+              <div
+                v-if="userStore.isAdmin && activeMenu === 'seo-quota'"
+                class="seo-quota-config-section"
+              >
+                <Suspense>
+                  <template #default>
+                    <SEOQuotaAdmin />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
 
-            <!-- P1: 品牌配置 -->
-            <div v-show="activeMenu === 'brand'" class="brand-config-section">
-              <Suspense>
-                <template #default>
-                  <BrandConfig />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
+              <!-- 系统信息 -->
+              <div
+                v-show="activeMenu === 'system'"
+                class="system-config-section"
+              >
+                <Suspense>
+                  <template #default>
+                    <SystemConfig />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
 
-            <!-- 模型供应商配置 -->
-            <div v-show="activeMenu === 'ai'" class="ai-config-section">
-              <Suspense>
-                <template #default>
-                  <AIProviderConfig />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
+              <!-- 存储管理 -->
+              <div
+                v-show="activeMenu === 'storage'"
+                class="storage-config-section"
+              >
+                <Suspense>
+                  <template #default>
+                    <StorageConfig />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
 
-            <!-- 平台配置 -->
-            <div
-              v-show="activeMenu === 'platforms'"
-              class="platform-config-section"
-            >
-              <Suspense>
-                <template #default>
-                  <PlatformConfig />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
-
-            <!-- 数据采集API配置 -->
-            <div
-              v-show="activeMenu === 'data-collection-api'"
-              class="data-collection-api-section"
-            >
-              <DataCollectionAPIConfig ref="apiConfigRef" />
-            </div>
-
-            <!-- SEO 套餐管理（管理员） -->
-            <div
-              v-if="userStore.isAdmin && activeMenu === 'seo-quota'"
-              class="seo-quota-config-section"
-            >
-              <Suspense>
-                <template #default>
-                  <SEOQuotaAdmin />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
-
-            <!-- 系统信息 -->
-            <div v-show="activeMenu === 'system'" class="system-config-section">
-              <Suspense>
-                <template #default>
-                  <SystemConfig />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
-
-            <!-- 存储管理 -->
-            <div v-show="activeMenu === 'storage'" class="storage-config-section">
-              <Suspense>
-                <template #default>
-                  <StorageConfig />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
-
-            <!-- GSC 集成 -->
-            <div v-show="activeMenu === 'gsc'" class="gsc-config-section">
-              <Suspense>
-                <template #default>
-                  <GSCConfig />
-                </template>
-                <template #fallback>
-                  <el-skeleton :rows="8" animated />
-                </template>
-              </Suspense>
-            </div>
-          </el-col>
-        </el-row>
+              <!-- GSC 集成 -->
+              <div v-show="activeMenu === 'gsc'" class="gsc-config-section">
+                <Suspense>
+                  <template #default>
+                    <GSCConfig />
+                  </template>
+                  <template #fallback>
+                    <el-skeleton :rows="8" animated />
+                  </template>
+                </Suspense>
+              </div>
+            </el-col>
+          </el-row>
+        </div>
       </div>
-    </div>
     </div>
   </div>
 </template>
@@ -444,38 +485,46 @@ function checkMobile() {
 const handleDrawerMenuSelect = async (key) => {
   // P1: 权限检查
   if (!hasPermission(key)) {
-    showNoPermission.value = true
-    activeMenu.value = getFirstAccessibleMenu()
-    ElMessage.warning('您没有权限访问该设置项')
-    menuDrawerVisible.value = false
-    return
+    showNoPermission.value = true;
+    activeMenu.value = getFirstAccessibleMenu();
+    ElMessage.warning("您没有权限访问该设置项");
+    menuDrawerVisible.value = false;
+    return;
   }
-  showNoPermission.value = false
-  activeMenu.value = key
-  menuDrawerVisible.value = false
-  if (key === 'data-collection-api') {
-    await nextTick()
+  showNoPermission.value = false;
+  activeMenu.value = key;
+  menuDrawerVisible.value = false;
+  if (key === "data-collection-api") {
+    await nextTick();
     if (apiConfigRef.value && apiConfigRef.value.loadConfigs) {
-      apiConfigRef.value.loadConfigs()
+      apiConfigRef.value.loadConfigs();
     }
   }
-}
+};
 
 // P1: 权限检查（管理员菜单不能通过URL直接访问）
 function hasPermission(menuKey) {
-  if (menuKey === 'seo-quota' && !userStore.isAdmin) {
-    return false
+  if (menuKey === "seo-quota" && !userStore.isAdmin) {
+    return false;
   }
-  return true
+  return true;
 }
 
 // P1: 获取第一个有权限的菜单
 function getFirstAccessibleMenu() {
-  const menus = ['ai', 'brand', 'platforms', 'data-collection-api', 'gsc', 'storage', 'system']
+  const menus = [
+    "ai",
+    "brand",
+    "platforms",
+    "data-collection-api",
+    "gsc",
+    "storage",
+    "system",
+  ];
   for (const m of menus) {
-    if (hasPermission(m)) return m
+    if (hasPermission(m)) return m;
   }
-  return 'ai'
+  return "ai";
 }
 
 // PageHeader 统计数据 - Requirements 3.3
@@ -519,61 +568,64 @@ const handleMenuSelect = async (key) => {
   }
 };
 
-// P2: 未保存离开确认
-function handleBeforeLeave() {
-  // 子组件可通过 provide/inject 注入 hasUnsavedChanges
-  return true
-}
-
 // 处理路由查询参数（带 P1 权限检查）
 const handleRouteQuery = async () => {
-  const { tab, section } = route.query
+  const { tab, section } = route.query;
 
   // P1: 权限检查 - 普通用户不能通过 URL 访问管理员菜单
-  const adminMenus = ['seo-quota']
+  const adminMenus = ["seo-quota"];
   if (tab && adminMenus.includes(tab) && !userStore.isAdmin) {
-    showNoPermission.value = true
-    activeMenu.value = getFirstAccessibleMenu()
-    router.replace({ query: { tab: getFirstAccessibleMenu() } })
-    ElMessage.warning('您没有权限访问该设置项')
-    return
+    showNoPermission.value = true;
+    activeMenu.value = getFirstAccessibleMenu();
+    router.replace({ query: { tab: getFirstAccessibleMenu() } });
+    ElMessage.warning("您没有权限访问该设置项");
+    return;
   }
 
-  showNoPermission.value = false
+  showNoPermission.value = false;
 
   // 处理 tab 参数
   if (tab) {
     const tabMenuMap = {
-      ai: 'ai',
-      'ai-config': 'ai',
-      platforms: 'platforms',
-      'platform-config': 'platforms',
-      'api-config': 'data-collection-api',
-      'data-collection-api': 'data-collection-api',
-      system: 'system',
-      'seo-quota': 'seo-quota',
-      storage: 'storage',
-      gsc: 'gsc',
-      brand: 'brand',
-    }
-    const menuKey = tabMenuMap[tab] || tab
+      ai: "ai",
+      "ai-config": "ai",
+      platforms: "platforms",
+      "platform-config": "platforms",
+      "api-config": "data-collection-api",
+      "data-collection-api": "data-collection-api",
+      system: "system",
+      "seo-quota": "seo-quota",
+      storage: "storage",
+      gsc: "gsc",
+      brand: "brand",
+    };
+    const menuKey = tabMenuMap[tab] || tab;
     if (
-      ['ai', 'brand', 'platforms', 'data-collection-api', 'system', 'seo-quota', 'storage', 'gsc'].includes(menuKey)
+      [
+        "ai",
+        "brand",
+        "platforms",
+        "data-collection-api",
+        "system",
+        "seo-quota",
+        "storage",
+        "gsc",
+      ].includes(menuKey)
     ) {
-      activeMenu.value = menuKey
+      activeMenu.value = menuKey;
     }
   }
 
   // 处理 section 参数
-  if (section && activeMenu.value === 'data-collection-api') {
-    await nextTick()
+  if (section && activeMenu.value === "data-collection-api") {
+    await nextTick();
     setTimeout(() => {
       if (apiConfigRef.value && apiConfigRef.value.scrollToSection) {
-        apiConfigRef.value.scrollToSection(section)
+        apiConfigRef.value.scrollToSection(section);
       }
-    }, 300)
+    }, 300);
   }
-}
+};
 
 // 监听路由变化
 watch(
@@ -586,23 +638,23 @@ watch(
 
 // 生命周期
 onMounted(() => {
-  loadOverviewData()
-  handleRouteQuery()
-  checkMobile()
-  window.addEventListener('resize', checkMobile)
+  loadOverviewData();
+  handleRouteQuery();
+  checkMobile();
+  window.addEventListener("resize", checkMobile);
 
   // 应用涟漪效果到所有按钮
-  const { addRipple } = useRipple()
+  const { addRipple } = useRipple();
   nextTick(() => {
-    const buttons = document.querySelectorAll('.settings .el-button')
-    buttons.forEach(button => {
-      if (!button.classList.contains('ripple-container')) {
-        button.classList.add('ripple-container')
-        button.addEventListener('click', addRipple)
+    const buttons = document.querySelectorAll(".settings .el-button");
+    buttons.forEach((button) => {
+      if (!button.classList.contains("ripple-container")) {
+        button.classList.add("ripple-container");
+        button.addEventListener("click", addRipple);
       }
-    })
-  })
-})
+    });
+  });
+});
 </script>
 
 <style scoped lang="scss">
@@ -773,7 +825,8 @@ onMounted(() => {
 }
 
 @keyframes badge-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(1);
     box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
   }

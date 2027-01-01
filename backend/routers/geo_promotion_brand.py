@@ -39,6 +39,7 @@ def brand_detail(brand: GEOBrandProfile, campaign: GEOCampaign) -> BrandDetail:
     aliases = brand.aliases.get("aliases", []) if brand.aliases else []
     return BrandDetail(
         campaign=CampaignBrief(
+            client_name=(campaign.settings or {}).get("client_name"),
             id=campaign.id,
             name=campaign.name,
             status=campaign.status,

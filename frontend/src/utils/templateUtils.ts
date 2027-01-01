@@ -31,7 +31,10 @@ type FormData = Record<string, unknown>;
 /** 模板变量 */
 type TemplateVariables = Record<string, string>;
 
-export const filterTemplatesByCategory = (templates: Template[], category: string): Template[] => {
+export const filterTemplatesByCategory = (
+  templates: Template[],
+  category: string,
+): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }
@@ -51,7 +54,10 @@ export const filterTemplatesByCategory = (templates: Template[], category: strin
  * @param {string} keyword - 搜索关键词
  * @returns {Array<Template>} 匹配的模板列表
  */
-export const searchTemplates = (templates: Template[], keyword: string): Template[] => {
+export const searchTemplates = (
+  templates: Template[],
+  keyword: string,
+): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }
@@ -83,7 +89,9 @@ export const searchTemplates = (templates: Template[], keyword: string): Templat
     // 搜索标签
     if (template.tags && Array.isArray(template.tags)) {
       if (
-        template.tags.some((tag: string) => tag.toLowerCase().includes(lowerKeyword))
+        template.tags.some((tag: string) =>
+          tag.toLowerCase().includes(lowerKeyword),
+        )
       ) {
         return true;
       }
@@ -100,7 +108,9 @@ export const searchTemplates = (templates: Template[], keyword: string): Templat
     // 搜索适用场景
     if (template.scenarios && Array.isArray(template.scenarios)) {
       if (
-        template.scenarios.some((s: string) => s.toLowerCase().includes(lowerKeyword))
+        template.scenarios.some((s: string) =>
+          s.toLowerCase().includes(lowerKeyword),
+        )
       ) {
         return true;
       }
@@ -261,7 +271,9 @@ export const isSystemTemplate = (template: Template): boolean => {
  * @param {Template} template - 模板对象
  * @returns {Object} { valid: boolean, missingFields: string[] }
  */
-export const validateTemplateCompleteness = (template: Template): { valid: boolean; missingFields: string[] } => {
+export const validateTemplateCompleteness = (
+  template: Template,
+): { valid: boolean; missingFields: string[] } => {
   const requiredFields = ["id", "name", "description", "category"];
   const missingFields: string[] = [];
 
@@ -288,7 +300,10 @@ export const validateTemplateCompleteness = (template: Template): { valid: boole
  * @param {string} order - 排序方向 'asc' | 'desc'
  * @returns {Array<Template>} 排序后的模板列表
  */
-export const sortTemplatesByUsage = (templates: Template[], order: "asc" | "desc" = "desc"): Template[] => {
+export const sortTemplatesByUsage = (
+  templates: Template[],
+  order: "asc" | "desc" = "desc",
+): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }
@@ -307,7 +322,10 @@ export const sortTemplatesByUsage = (templates: Template[], order: "asc" | "desc
  * @param {string} order - 排序方向 'asc' | 'desc'
  * @returns {Array<Template>} 排序后的模板列表
  */
-export const sortTemplatesByRating = (templates: Template[], order: "asc" | "desc" = "desc"): Template[] => {
+export const sortTemplatesByRating = (
+  templates: Template[],
+  order: "asc" | "desc" = "desc",
+): Template[] => {
   if (!templates || !Array.isArray(templates)) {
     return [];
   }

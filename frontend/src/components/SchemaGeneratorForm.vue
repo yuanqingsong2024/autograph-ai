@@ -2,12 +2,12 @@
   <div class="schema-generator-form">
     <!-- Schema 类型选择 -->
     <div class="type-selection">
-      <el-radio-group v-model="formData.type" size="large" @change="onTypeChange">
-        <el-radio-button
-          v-for="t in schemaTypes"
-          :key="t.type"
-          :value="t.type"
-        >
+      <el-radio-group
+        v-model="formData.type"
+        size="large"
+        @change="onTypeChange"
+      >
+        <el-radio-button v-for="t in schemaTypes" :key="t.type" :value="t.type">
           {{ t.name }}
         </el-radio-button>
       </el-radio-group>
@@ -18,7 +18,7 @@
 
     <!-- 通用字段 -->
     <el-form :model="formData" label-position="top" class="schema-form">
-      <el-form-item label="文章标题" v-if="showTitle">
+      <el-form-item v-if="showTitle" label="文章标题">
         <el-input
           v-model="formData.title"
           placeholder="输入文章标题"
@@ -26,7 +26,7 @@
         />
       </el-form-item>
 
-      <el-form-item label="文章 URL" v-if="showUrl">
+      <el-form-item v-if="showUrl" label="文章 URL">
         <el-input
           v-model="formData.url"
           placeholder="https://example.com/article"
@@ -34,7 +34,7 @@
         />
       </el-form-item>
 
-      <el-form-item label="发布日期" v-if="showDate">
+      <el-form-item v-if="showDate" label="发布日期">
         <el-date-picker
           v-model="formData.date_published"
           type="date"
@@ -45,7 +45,7 @@
         />
       </el-form-item>
 
-      <el-form-item label="修改日期" v-if="showDate">
+      <el-form-item v-if="showDate" label="修改日期">
         <el-date-picker
           v-model="formData.date_modified"
           type="date"
@@ -56,7 +56,7 @@
         />
       </el-form-item>
 
-      <el-form-item label="作者名" v-if="showAuthor">
+      <el-form-item v-if="showAuthor" label="作者名">
         <el-input
           v-model="formData.author_name"
           placeholder="输入作者名（可选，不填不生成虚假作者）"
@@ -68,7 +68,7 @@
       <div v-if="formData.type === 'FAQPage'" class="faq-section">
         <div class="section-header">
           <span class="section-title">常见问题（Q&A）</span>
-          <el-button type="primary" link @click="addFaq" :icon="Plus">
+          <el-button type="primary" link :icon="Plus" @click="addFaq">
             添加问题
           </el-button>
         </div>
@@ -124,7 +124,7 @@
       <div v-if="formData.type === 'HowTo'" class="howto-section">
         <div class="section-header">
           <span class="section-title">操作步骤</span>
-          <el-button type="primary" link @click="addStep" :icon="Plus">
+          <el-button type="primary" link :icon="Plus" @click="addStep">
             添加步骤
           </el-button>
         </div>
@@ -189,7 +189,7 @@
         <el-icon><MagicStick /></el-icon>
         生成 Schema
       </el-button>
-      <el-button size="large" @click="handleReset" :disabled="generating">
+      <el-button size="large" :disabled="generating" @click="handleReset">
         重置
       </el-button>
     </div>
@@ -208,9 +208,16 @@
         show-icon
       >
         <template #title>
-          {{ result.validation.valid ? '✓ Schema 校验通过' : `✗ ${result.validation.errors.length} 个错误` }}
+          {{
+            result.validation.valid
+              ? "✓ Schema 校验通过"
+              : `✗ ${result.validation.errors.length} 个错误`
+          }}
         </template>
-        <div v-if="result.validation.warnings?.length" class="validation-warnings">
+        <div
+          v-if="result.validation.warnings?.length"
+          class="validation-warnings"
+        >
           <span
             v-for="(w, i) in result.validation.warnings"
             :key="i"
@@ -235,18 +242,18 @@
         <div class="code-header">
           <span>JSON-LD</span>
           <el-button-group>
-            <el-button size="small" @click="copyJsonLd" :icon="CopyDocument">
+            <el-button size="small" :icon="CopyDocument" @click="copyJsonLd">
               复制 JSON
             </el-button>
-            <el-button size="small" @click="copyScriptTag" :icon="Document">
+            <el-button size="small" :icon="Document" @click="copyScriptTag">
               复制 script 标签
             </el-button>
-            <el-button size="small" @click="downloadJson" :icon="Download">
+            <el-button size="small" :icon="Download" @click="downloadJson">
               下载 .json
             </el-button>
             <!-- C-M3：结果区默认完整展示，可折叠避免长代码占屏 -->
             <el-button size="small" @click="jsonExpanded = !jsonExpanded">
-              {{ jsonExpanded ? '收起' : '展开全部' }}
+              {{ jsonExpanded ? "收起" : "展开全部" }}
             </el-button>
           </el-button-group>
         </div>
@@ -257,16 +264,14 @@
         ><code>{{ result.jsonld_string }}</code></pre>
         <!-- C-M3：告诉用户当前看到的是全文还是被折叠，避免「只露开头的小滚动框」的错觉 -->
         <div class="code-footer" data-testid="jsonld-result-footer">
-          共 {{ jsonldLineCount }} 行<span v-if="!jsonExpanded">，当前仅显示前部内容，点「展开全部」查看完整 JSON-LD</span>
+          共 {{ jsonldLineCount }} 行<span v-if="!jsonExpanded"
+            >，当前仅显示前部内容，点「展开全部」查看完整 JSON-LD</span
+          >
         </div>
       </div>
 
       <!-- 成功提示 -->
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-      >
+      <el-alert type="info" :closable="false" show-icon>
         <template #title>
           请把代码放入页面 <code>&lt;head&gt;</code> 并重新发布
         </template>
@@ -286,93 +291,119 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus, Delete, CopyDocument, Document, Download, MagicStick } from '@element-plus/icons-vue'
-import { geoSchema, type SchemaResult, type FAQItem, type HowToStep, type SchemaPrefill } from '@/api/modules/geoSchema'
+import { ref, computed, watch, onMounted } from "vue";
+import { ElMessage } from "element-plus";
+import {
+  Plus,
+  Delete,
+  CopyDocument,
+  Document,
+  Download,
+  MagicStick,
+} from "@element-plus/icons-vue";
+import {
+  geoSchema,
+  type SchemaResult,
+  type FAQItem,
+  type HowToStep,
+  type SchemaPrefill,
+} from "@/api/modules/geoSchema";
 
 // Props
 interface Props {
-  prefill?: SchemaPrefill
-  generating?: boolean
+  prefill?: SchemaPrefill;
+  generating?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   prefill: () => ({}),
   generating: false,
-})
+});
 
 // Emits
 const emit = defineEmits<{
-  generate: [payload: any]
-  'update:generating': [value: boolean]
-}>()
+  generate: [payload: any];
+  "update:generating": [value: boolean];
+}>();
 
 // Schema 类型列表
-const schemaTypes = ref<{ type: string; name: string; description: string; required_fields: string[] }[]>([])
+const schemaTypes = ref<
+  {
+    type: string;
+    name: string;
+    description: string;
+    required_fields: string[];
+  }[]
+>([]);
 
 // 表单数据
 const formData = ref({
-  type: 'FAQPage' as 'FAQPage' | 'Article' | 'HowTo' | 'BlogPosting',
-  title: '',
-  url: '',
-  date_published: '',
-  date_modified: '',
-  author_name: '',
+  type: "FAQPage" as "FAQPage" | "Article" | "HowTo" | "BlogPosting",
+  title: "",
+  url: "",
+  date_published: "",
+  date_modified: "",
+  author_name: "",
   faqs: [] as FAQItem[],
   steps: [] as HowToStep[],
-})
+});
 
 // 结果
-const result = ref<SchemaResult | null>(null)
+const result = ref<SchemaResult | null>(null);
 // C-M3：JSON-LD 结果区默认完整展示（可折叠）
-const jsonExpanded = ref(true)
+const jsonExpanded = ref(true);
 
 /** C-M3：结果行数，用于告诉用户是否看到了完整 JSON-LD */
-const jsonldLineCount = computed(() =>
-  (result.value?.jsonld_string || "").split("\n").length,
-)
-const generateError = ref('')
+const jsonldLineCount = computed(
+  () => (result.value?.jsonld_string || "").split("\n").length,
+);
+const generateError = ref("");
 
 // 计算属性
 const currentTypeInfo = computed(() =>
-  schemaTypes.value.find(t => t.type === formData.value.type)
-)
+  schemaTypes.value.find((t) => t.type === formData.value.type),
+);
 
 const showTitle = computed(() =>
-  ['Article', 'HowTo', 'BlogPosting'].includes(formData.value.type)
-)
+  ["Article", "HowTo", "BlogPosting"].includes(formData.value.type),
+);
 
 const showUrl = computed(() =>
-  ['Article', 'BlogPosting'].includes(formData.value.type)
-)
+  ["Article", "BlogPosting"].includes(formData.value.type),
+);
 
 const showDate = computed(() =>
-  ['Article', 'BlogPosting'].includes(formData.value.type)
-)
+  ["Article", "BlogPosting"].includes(formData.value.type),
+);
 
 const showAuthor = computed(() =>
-  ['Article', 'HowTo', 'BlogPosting'].includes(formData.value.type)
-)
+  ["Article", "HowTo", "BlogPosting"].includes(formData.value.type),
+);
 
 const canGenerate = computed(() => {
   // FAQPage 需要至少一条完整的 FAQ
-  if (formData.value.type === 'FAQPage') {
-    return formData.value.faqs?.some(
-      f => f.question.trim() && f.answer.trim()
-    ) ?? false
+  if (formData.value.type === "FAQPage") {
+    return (
+      formData.value.faqs?.some((f) => f.question.trim() && f.answer.trim()) ??
+      false
+    );
   }
   // HowTo 需要标题 + 至少一个步骤
-  if (formData.value.type === 'HowTo') {
-    return formData.value.title.trim() &&
-      formData.value.steps?.some(s => s.name.trim() && s.text.trim())
+  if (formData.value.type === "HowTo") {
+    return (
+      formData.value.title.trim() &&
+      formData.value.steps?.some((s) => s.name.trim() && s.text.trim())
+    );
   }
   // Article / BlogPosting 需要标题
-  if (formData.value.type === 'Article' || formData.value.type === 'BlogPosting') {
-    return !!formData.value.title.trim()
+  if (
+    formData.value.type === "Article" ||
+    formData.value.type === "BlogPosting"
+  ) {
+    return !!formData.value.title.trim();
   }
-  return false
-})
+  return false;
+});
 
 // 方法
 function onTypeChange() {
@@ -381,192 +412,198 @@ function onTypeChange() {
 
 function addFaq() {
   if (!formData.value.faqs) {
-    formData.value.faqs = []
+    formData.value.faqs = [];
   }
-  formData.value.faqs.push({ question: '', answer: '' })
+  formData.value.faqs.push({ question: "", answer: "" });
 }
 
 function removeFaq(idx: number) {
-  formData.value.faqs?.splice(idx, 1)
+  formData.value.faqs?.splice(idx, 1);
 }
 
 function addStep() {
   if (!formData.value.steps) {
-    formData.value.steps = []
+    formData.value.steps = [];
   }
-  formData.value.steps.push({ name: '', text: '' })
+  formData.value.steps.push({ name: "", text: "" });
 }
 
 function removeStep(idx: number) {
-  formData.value.steps?.splice(idx, 1)
+  formData.value.steps?.splice(idx, 1);
 }
 
 async function handleGenerate() {
-  if (!canGenerate.value) return
+  if (!canGenerate.value) return;
 
-  emit('update:generating', true)
-  generateError.value = ''
-  result.value = null
+  emit("update:generating", true);
+  generateError.value = "";
+  result.value = null;
 
   try {
     const payload: any = {
       type: formData.value.type,
-    }
+    };
 
     if (formData.value.title) {
-      payload.title = formData.value.title
+      payload.title = formData.value.title;
     }
     if (formData.value.url) {
-      payload.url = formData.value.url
+      payload.url = formData.value.url;
     }
     if (formData.value.date_published) {
-      payload.date_published = formData.value.date_published
+      payload.date_published = formData.value.date_published;
     }
     if (formData.value.date_modified) {
-      payload.date_modified = formData.value.date_modified
+      payload.date_modified = formData.value.date_modified;
     }
     if (formData.value.author_name) {
-      payload.author_name = formData.value.author_name
+      payload.author_name = formData.value.author_name;
     }
 
-    if (formData.value.type === 'FAQPage' && formData.value.faqs?.length) {
+    if (formData.value.type === "FAQPage" && formData.value.faqs?.length) {
       payload.faqs = formData.value.faqs
-        .filter(f => f.question.trim() && f.answer.trim())
-        .map(f => ({
+        .filter((f) => f.question.trim() && f.answer.trim())
+        .map((f) => ({
           question: f.question.trim(),
-          answer: f.answer.trim()
-        }))
+          answer: f.answer.trim(),
+        }));
     }
 
-    if (formData.value.type === 'HowTo' && formData.value.steps?.length) {
+    if (formData.value.type === "HowTo" && formData.value.steps?.length) {
       payload.steps = formData.value.steps
-        .filter(s => s.name.trim() && s.text.trim())
-        .map(s => ({
+        .filter((s) => s.name.trim() && s.text.trim())
+        .map((s) => ({
           name: s.name.trim(),
-          text: s.text.trim()
-        }))
+          text: s.text.trim(),
+        }));
     }
 
-    emit('generate', payload)
+    emit("generate", payload);
   } catch (error: any) {
-    generateError.value = error.message || '生成失败'
+    generateError.value = error.message || "生成失败";
   }
 }
 
 function handleReset() {
   formData.value = {
-    type: 'FAQPage',
-    title: '',
-    url: '',
-    date_published: '',
-    date_modified: '',
-    author_name: '',
+    type: "FAQPage",
+    title: "",
+    url: "",
+    date_published: "",
+    date_modified: "",
+    author_name: "",
     faqs: [],
     steps: [],
-  }
-  result.value = null
-  generateError.value = ''
+  };
+  result.value = null;
+  generateError.value = "";
 }
 
 // 暴露方法给父组件
 defineExpose({
   setResult: (r: SchemaResult | null) => {
-    result.value = r
+    result.value = r;
   },
   setError: (e: string) => {
-    generateError.value = e
+    generateError.value = e;
   },
   getFormData: () => formData.value,
-})
+});
 
 // 复制 JSON
 async function copyJsonLd() {
-  if (!result.value?.jsonld_string) return
+  if (!result.value?.jsonld_string) return;
   try {
-    await navigator.clipboard.writeText(result.value.jsonld_string)
-    ElMessage.success('JSON 已复制到剪贴板')
+    await navigator.clipboard.writeText(result.value.jsonld_string);
+    ElMessage.success("JSON 已复制到剪贴板");
   } catch {
-    ElMessage.error('复制失败，请手动选择复制')
+    ElMessage.error("复制失败，请手动选择复制");
   }
 }
 
 // 复制 script 标签
 async function copyScriptTag() {
-  if (!result.value?.html_script_tag) return
+  if (!result.value?.html_script_tag) return;
   try {
-    await navigator.clipboard.writeText(result.value.html_script_tag)
-    ElMessage.success('<script> 标签已复制到剪贴板')
+    await navigator.clipboard.writeText(result.value.html_script_tag);
+    ElMessage.success("<script> 标签已复制到剪贴板");
   } catch {
-    ElMessage.error('复制失败，请手动选择复制')
+    ElMessage.error("复制失败，请手动选择复制");
   }
 }
 
 // 下载 JSON 文件
 function downloadJson() {
-  if (!result.value?.jsonld_string) return
-  const blob = new Blob([result.value.jsonld_string], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `schema-${formData.value.type.toLowerCase()}-${Date.now()}.json`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-  ElMessage.success('JSON 文件已下载')
+  if (!result.value?.jsonld_string) return;
+  const blob = new Blob([result.value.jsonld_string], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `schema-${formData.value.type.toLowerCase()}-${Date.now()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  ElMessage.success("JSON 文件已下载");
 }
 
 // 加载 Schema 类型
 async function loadTypes() {
   try {
-    const res = await geoSchema.getTypes()
+    const res = await geoSchema.getTypes();
     if (res.success && res.data?.types) {
-      schemaTypes.value = res.data.types
+      schemaTypes.value = res.data.types;
     }
   } catch (error) {
-    console.error('加载 Schema 类型失败:', error)
+    console.error("加载 Schema 类型失败:", error);
   }
 }
 
 // 应用预填数据
 function applyPrefill(prefill: SchemaPrefill) {
   if (prefill.type) {
-    formData.value.type = prefill.type
+    formData.value.type = prefill.type;
   }
   if (prefill.title) {
-    formData.value.title = prefill.title
+    formData.value.title = prefill.title;
   }
   if (prefill.url) {
-    formData.value.url = prefill.url
+    formData.value.url = prefill.url;
   }
   if (prefill.date_published) {
-    formData.value.date_published = prefill.date_published
+    formData.value.date_published = prefill.date_published;
   }
   if (prefill.date_modified) {
-    formData.value.date_modified = prefill.date_modified
+    formData.value.date_modified = prefill.date_modified;
   }
   if (prefill.author_name) {
-    formData.value.author_name = prefill.author_name
+    formData.value.author_name = prefill.author_name;
   }
   if (prefill.faqs?.length) {
-    formData.value.faqs = prefill.faqs
+    formData.value.faqs = prefill.faqs;
   }
   if (prefill.steps?.length) {
-    formData.value.steps = prefill.steps
+    formData.value.steps = prefill.steps;
   }
 }
 
 // 监听 prefill 变化
-watch(() => props.prefill, (newPrefill) => {
-  if (newPrefill && Object.keys(newPrefill).length > 0) {
-    applyPrefill(newPrefill)
-  }
-}, { immediate: true })
+watch(
+  () => props.prefill,
+  (newPrefill) => {
+    if (newPrefill && Object.keys(newPrefill).length > 0) {
+      applyPrefill(newPrefill);
+    }
+  },
+  { immediate: true },
+);
 
 // 初始化
 onMounted(() => {
-  loadTypes()
-})
+  loadTypes();
+});
 </script>
 
 <style scoped lang="scss">
@@ -698,7 +735,7 @@ onMounted(() => {
   /* C-M3：从 400px 抬到 70vh —— 400px 下常见 FAQPage JSON-LD 只露出开头，
      用户以为「结果只有一小段」。默认仍是展开态（无上限），此值只在用户手动收起后生效。 */
   max-height: 70vh;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", monospace;
   font-size: 13px;
   line-height: 1.5;
 

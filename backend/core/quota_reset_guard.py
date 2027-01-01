@@ -111,6 +111,18 @@ def check_reset_safety(
         "obs1_password_reset_v1",
         "p1_9_publish_url_v1",
         "be_r2b_v1",
+        "geo_delivery_b_v1",
+        "geo_retention_c_v1",
+        "geo_pilot_d_v1",
+        "geo_rights_d_v2",
+        "product_experience_e_v1",
+        "geo_operations_f_v1",
+        "geo_workspace_g_v1",
+        "geo_handoff_h_v1",
+        "geo_studio_i_v1",
+        "geo_production_k_v1",
+        "geo_editor_n_v1",
+        "geo_review_o_v1",
     )
     if "p1b_" not in (alembic_version or "") and alembic_version not in _KNOWN_CHAIN_HEADS:
         raise RuntimeError(

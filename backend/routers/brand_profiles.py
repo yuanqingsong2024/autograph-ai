@@ -204,7 +204,7 @@ async def auto_draft_brand_profile(
     无 site_url 或抓取/AI 失败时降级为仅保存基础摘要草稿。
     """
     try:
-        result = brand_profile_service.auto_draft_profile(
+        result = await brand_profile_service.auto_draft_profile(
             profile_id,
             int(current_user["id"]),
             site_url=request.site_url or "",

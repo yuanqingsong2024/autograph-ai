@@ -41,10 +41,10 @@ export const aiGeneration = {
   getList: (params: ListParams) => service.get("/ai-generation/list", { params }),
 
   getDetail: (id: string) =>
-    service.get(`/ai-generation/${parseInt(id, 10)}`),
+    service.get(`/ai-generation/content/${parseInt(id, 10)}`),
 
   delete: (id: string) =>
-    service.delete(`/ai-generation/${parseInt(id, 10)}`),
+    service.delete(`/ai-generation/content/${parseInt(id, 10)}`),
 
   getStyles: () => service.get("/ai-generation/config/styles"),
   getTypes: () => service.get("/ai-generation/config/types"),

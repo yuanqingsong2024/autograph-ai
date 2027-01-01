@@ -31,11 +31,14 @@ def _advance_next_run(schedule: object, interval_rule: str, timezone_name: str) 
     except ZoneInfoNotFoundError:
         return None
     rule = interval_rule.strip().lower()
+    if rule == "monthly":
+        from backend.services.geo_monitoring_service import next_month
+        scope = getattr(schedule, "monthly_scope", None) or {}
+        return next_month(local_now, scope.get("day", local_now.day)).astimezone(timezone.utc)
     intervals = {
         "hourly": timedelta(hours=1),
         "daily": timedelta(days=1),
         "weekly": timedelta(weeks=1),
-        "monthly": timedelta(days=30),
     }
     interval = intervals.get(rule)
     if interval is None and rule.startswith("every:"):
@@ -50,7 +53,6 @@ def _advance_next_run(schedule: object, interval_rule: str, timezone_name: str) 
 
 def _trigger_retest_from_api(schedule_id: int, schedule: object) -> None:
     """调用监测服务触发复测（复用已有 trigger_retest 状态机）。"""
-    from datetime import datetime as _dt
     from backend.schemas.geo_trusted import MonitoringRunCreate
 
     try:
@@ -58,28 +60,11 @@ def _trigger_retest_from_api(schedule_id: int, schedule: object) -> None:
 
         with SessionLocal() as db:
             service = GEOMonitoringService(db)
-            window_end = _dt.now(timezone.utc)
-            window_start = window_end - timedelta(hours=1)
+            next_run = _advance_next_run(schedule, schedule.interval_rule, schedule.timezone)
             service.trigger_retest(
-                getattr(schedule, "user_id"),
-                schedule_id,
-                MonitoringRunCreate(window_start=window_start, window_end=window_end),
+                schedule.user_id, schedule_id, MonitoringRunCreate(),
+                claimed_until=schedule.next_run_at, next_due=next_run,
             )
-            # advance next_run_at（避免同一窗口重复触发）
-            next_run = _advance_next_run(
-                schedule,
-                getattr(schedule, "interval_rule", "daily"),
-                getattr(schedule, "timezone", "Asia/Shanghai"),
-            )
-            if next_run is not None:
-                from backend.repositories.geo_monitoring_repository import GEOMonitoringRepository
-
-                repo = GEOMonitoringRepository(db)
-                repo.update_schedule(
-                    getattr(schedule, "user_id"),
-                    schedule_id,
-                    next_run_at=next_run,
-                )
             logger.info("[monitoring-worker] 计划 %s 复测已触发", schedule_id)
     except Exception as exc:  # noqa: BLE001 — 单体复测失败记录并继续
         logger.exception("[monitoring-worker] 计划 %s 触发复测失败: %s", schedule_id, exc)

@@ -189,3 +189,85 @@ def test_postgres_non_owner_404(api_client: TestClient) -> None:
     r = client.get(f"/api/v1/geo-promotion/brands/{brand_id}")
     assert r.status_code == 404
     assert r.json()["error_code"] == "GEO_NOT_FOUND"
+
+def test_concurrent_budget_last_slot(api_client: TestClient):
+    """四个独立连接同时尝试占用最后一个预算名额，只放行一个。"""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from types import SimpleNamespace
+    from backend.models.geo_trusted_models import GEOCampaign
+    from backend.services.geo_budget import reserve, settle, breakdown, period
+
+    _, cid = _create_brand(api_client)
+    db = api_client.app.state.test_session
+    db.get(GEOCampaign, cid).sampling_budget = {"cap": 10000000, "unit": 10000000}
+    db.commit()
+    factory = sessionmaker(bind=db.get_bind())
+    start = Barrier(4)
+
+    def acquire(index):
+        with factory() as worker:
+            start.wait(timeout=10)
+            return reserve(worker, SimpleNamespace(id=index, campaign_id=cid, user_id=1), index)
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        keys = list(executor.map(acquire, (1, 2, 3, 4)))
+    assert keys.count(None) == 3
+    settle(db, next(key for key in keys if key), {"cost_usd": "0.008"}, "local-test", False)
+    saved = breakdown(db, db.get(GEOCampaign, cid), period())
+    assert saved["budget"]["committed_usd"] == "0.008"
+    assert saved["total"]["blocked_calls"] == 3
+    assert saved["total"]["failed"] == 1
+
+
+def test_concurrent_batch_idempotency_and_quota(api_client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from fastapi import HTTPException
+    from backend.core.month_window import utc_month_key
+    from backend.models.db_models import QuotaUsage
+    from backend.models.geo_trusted_models import GEOCampaign, GEODraftBatch, GEOGenerationJob
+    from backend.models.organization_models import Organization, OrganizationMember
+    from backend.services.geo_batches import BatchInput, create
+    from backend.tests.services.test_geo_workers import _generation_context
+
+    db = api_client.app.state.test_session
+    ctx = _generation_context(db, db.get(User, 1))
+    org = Organization(name="PG test delivery", plan="agency")
+    db.add(org)
+    db.flush()
+    db.add(OrganizationMember(user_id=1, organization_id=org.id, role="owner"))
+    quota = QuotaUsage(subject_type="org", subject_id=org.id, feature="ai_generation",
+                       month=utc_month_key(), usage_count=4996)
+    db.add(quota)
+    db.commit()
+    factory = sessionmaker(bind=db.get_bind())
+    start = Barrier(4)
+
+    def submit(key):
+        with factory() as worker:
+            campaign = worker.get(GEOCampaign, ctx["campaign_id"])
+            body = BatchInput(request_id=key, question_ids=[ctx["question_id"]],
+                              knowledge_snapshot_id=ctx["snapshot_id"], types=["article", "faq"])
+            start.wait(timeout=10)
+            try:
+                return create(worker, campaign, body).id
+            except HTTPException as exc:
+                assert exc.status_code == 429
+                return None
+
+    try:
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            first = list(executor.map(submit, ["same-request"] * 4))
+            assert len(set(first)) == 1 and first[0] is not None
+            second = list(executor.map(submit, [f"different-{i}" for i in range(4)]))
+            assert second.count(None) == 3
+        db.refresh(quota)
+        assert quota.usage_count == 5000
+        assert db.query(GEOGenerationJob).filter_by(campaign_id=ctx["campaign_id"]).count() == 4
+    finally:
+        db.rollback()
+        db.query(GEODraftBatch).filter_by(org_id=org.id).delete()
+        db.delete(quota)
+        db.delete(org)
+        db.commit()

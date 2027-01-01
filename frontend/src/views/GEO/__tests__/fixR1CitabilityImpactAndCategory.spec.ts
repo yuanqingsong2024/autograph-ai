@@ -95,8 +95,12 @@ describe("N-B · 建议分类码映射中文", () => {
 
   it("未知码回落「其它建议」（⛔ 绝不把机器码丢给用户看）", () => {
     // ⛔ 变异鉴别：回落改成原样返回 ⇒ 本条打红
-    expect(citabilitySuggestionCategoryLabel("some_new_machine_code")).toBe("其它建议");
-    expect(citabilitySuggestionCategoryLabel("some_new_machine_code")).not.toContain("machine_code");
+    expect(citabilitySuggestionCategoryLabel("some_new_machine_code")).toBe(
+      "其它建议",
+    );
+    expect(
+      citabilitySuggestionCategoryLabel("some_new_machine_code"),
+    ).not.toContain("machine_code");
   });
 
   it("空值回落「其它建议」", () => {

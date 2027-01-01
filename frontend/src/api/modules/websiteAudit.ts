@@ -20,8 +20,8 @@ export interface AuditStatus {
   status: "pending" | "running" | "completed" | "partial" | "failed";
   total_pages: number;
   analyzed_pages: number;
-  seo_score_avg: number;
-  geo_score_avg: number;
+  seo_score_avg: number | null;
+  geo_score_avg: number | null;
   issues: {
     critical: number;
     warning: number;
@@ -38,7 +38,7 @@ export interface AuditFixCategory {
   icon: string;
   path: string;
   issue_count: number;
-  severity_max: 'critical' | 'warning' | 'suggestion';
+  severity_max: "critical" | "warning" | "suggestion";
   affected_pages_count: number;
   deep_link: string;
 }
@@ -139,6 +139,7 @@ interface GEOAnalysisResult {
 }
 
 export interface AuditHistoryItem {
+  error_message?: string | null;
   id: number;
   url: string;
   domain: string;
@@ -193,9 +194,14 @@ export const websiteAudit = {
     params: PaginationParams & {
       sort_by?: "seo_score" | "geo_score" | "word_count";
       order?: "asc" | "desc";
-    } = {}
+    } = {},
   ) => {
-    const { page = 1, page_size = 20, sort_by = "seo_score", order = "asc" } = params;
+    const {
+      page = 1,
+      page_size = 20,
+      sort_by = "seo_score",
+      order = "asc",
+    } = params;
     return service.get(`/website-audit/${reportId}/pages`, {
       params: { page, page_size, sort_by, order },
     });
@@ -216,9 +222,7 @@ export const websiteAudit = {
   /**
    * 获取审计历史列表
    */
-  getHistory: (
-    params: PaginationParams & { status?: string } = {}
-  ) => {
+  getHistory: (params: PaginationParams & { status?: string } = {}) => {
     const { page = 1, page_size = 10, status } = params;
     return service.get("/website-audit/history", {
       params: { page, page_size, status },

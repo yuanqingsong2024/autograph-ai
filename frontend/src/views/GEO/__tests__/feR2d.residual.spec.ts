@@ -13,7 +13,7 @@
  *
  * 每条用例末尾标注「变异防线」：把对应修复点改坏，用例必须转红；还原后转绿。
  */
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -25,7 +25,9 @@ describe("FE-R2d · C-M1 推广页标题与侧栏一致", () => {
   const sidebarSrc = readSrc("../../../layout/components/Sidebar.vue");
 
   it("推广页标题是「GEO 推广工作台」，与侧栏同名", () => {
-    expect(promotionSrc).toContain('<h2 class="geo-promotion__title">GEO 推广工作台</h2>');
+    expect(promotionSrc).toContain(
+      '<h2 class="geo-promotion__title">GEO 推广工作台</h2>',
+    );
     expect(sidebarSrc).toContain("GEO 推广工作台");
   });
 
@@ -36,7 +38,9 @@ describe("FE-R2d · C-M1 推广页标题与侧栏一致", () => {
     );
     expect(mutated).not.toBe(promotionSrc);
     // 变异后上一条断言必然失败（页面标题与侧栏不一致）
-    expect(mutated).not.toContain('<h2 class="geo-promotion__title">GEO 推广工作台</h2>');
+    expect(mutated).not.toContain(
+      '<h2 class="geo-promotion__title">GEO 推广工作台</h2>',
+    );
   });
 });
 
@@ -70,7 +74,9 @@ describe("FE-R2d · C-M2 技术字段走文案映射为中文", () => {
     const citabilitySrc = readSrc("../GeoCitability.vue");
     expect(citabilitySrc).toContain("（可引用性评分）");
     expect(citabilitySrc).not.toContain("Citability Score</p>");
-    expect(citabilitySrc).toContain('<div class="score-label">可引用性评分</div>');
+    expect(citabilitySrc).toContain(
+      '<div class="score-label">可引用性评分</div>',
+    );
   });
 
   it("问题集意图列与占位符不出现 brand_fact 代码", () => {
@@ -116,11 +122,15 @@ describe("FE-R2d · C-M3 问题地图 / JSON-LD / 首屏", () => {
 
   it("Schema 页给出「问题地图」常驻解释，不只靠 tooltip", () => {
     expect(schemaSrc).toContain('data-testid="question-map-explain"');
-    expect(schemaSrc).toContain("「GEO 问题地图」= 按问题意图聚合 AI 用户常见提问的清单");
+    expect(schemaSrc.replace(/\s+/g, " ")).toContain(
+      "「GEO 问题地图」= 按问题意图聚合 AI 用户常见提问的清单",
+    );
   });
 
   it("关键词页「GEO 问题地图」页签下也有常驻解释", () => {
-    expect(keywordsSrc).toContain("「GEO 问题地图」= 从种子关键词扩展的信息型问题清单");
+    expect(keywordsSrc).toContain(
+      "「GEO 问题地图」= 从种子关键词扩展的信息型问题清单",
+    );
   });
 
   it("JSON-LD 结果区默认展开 + 高度上限抬到 70vh", () => {
@@ -148,7 +158,10 @@ describe("FE-R2d · C-M3 问题地图 / JSON-LD / 首屏", () => {
 
   it("变异防线：把 loading 初值改回 false 应打红", () => {
     const src = readSrc("../AIVisibilityTracker.vue");
-    const mutated = src.replace("const loading = ref(true);", "const loading = ref(false);");
+    const mutated = src.replace(
+      "const loading = ref(true);",
+      "const loading = ref(false);",
+    );
     expect(mutated).not.toBe(src);
     expect(mutated).toMatch(/const loading = ref\(false\)/);
   });
@@ -161,7 +174,9 @@ describe("FE-R2d · D-G1 开关提示不输出平台代码", () => {
   );
 
   it("toggleCrawler 用 localizePlatformCode 处理后端 message", () => {
-    expect(crawlerSrc).toContain("localizePlatformCode(response.message, platformId");
+    expect(crawlerSrc).toContain(
+      "localizePlatformCode(response.message, platformId",
+    );
     expect(crawlerSrc).toContain("PLATFORM_CODE_LABELS");
   });
 
@@ -177,7 +192,9 @@ describe("FE-R2d · D-G1 开关提示不输出平台代码", () => {
       "response.message || fallback",
     );
     expect(mutated).not.toBe(crawlerSrc);
-    expect(mutated).toContain("ElMessage.success(\n          response.message || fallback,");
+    expect(mutated).toContain(
+      "ElMessage.success(\n          response.message || fallback,",
+    );
   });
 });
 
@@ -191,7 +208,11 @@ describe("FE-R2d · D-G8 计数器点击跳转", () => {
   const navbarSrc = readSrc("../../../layout/components/Navbar.vue");
 
   it("三个计数器都是可点入口（role=button + 键盘可达）", () => {
-    for (const key of ["nav-stat-ai-generation", "nav-stat-published", "nav-stat-drafts"]) {
+    for (const key of [
+      "nav-stat-ai-generation",
+      "nav-stat-published",
+      "nav-stat-drafts",
+    ]) {
       expect(navbarSrc).toContain(`data-testid="${key}"`);
     }
     expect(navbarSrc).toContain('@keydown.enter.prevent="goCounter(');
@@ -211,14 +232,13 @@ describe("FE-R2d · D-G8 计数器点击跳转", () => {
     });
     // 草稿在内容库里（草稿是 generated 内容的状态），落内容库不塞死参数
     expect(NAVBAR_COUNTER_TARGETS.drafts.path).toBeTruthy();
-    expect(navbarSrc).toContain("router.push({ path: target.path, query: target.query })");
+    expect(navbarSrc).toContain(
+      "router.push({ path: target.path, query: target.query })",
+    );
   });
 
   it("变异防线：去掉 @click 应打红", () => {
-    const mutated = navbarSrc.replace(
-      `@click="goCounter('aiGeneration')"`,
-      "",
-    );
+    const mutated = navbarSrc.replace(`@click="goCounter('aiGeneration')"`, "");
     expect(mutated).not.toBe(navbarSrc);
     expect(mutated).not.toContain(`@click="goCounter('aiGeneration')"`);
   });
@@ -232,26 +252,46 @@ describe("FE-R2d · D-G9 供应商空态说明 + 展开后不留空白", () => {
   it("供应商空态有说明文案（不只一张「添加供应商」卡片）", () => {
     expect(providerSrc).toContain('data-testid="provider-empty-hint"');
     expect(providerSrc).toContain("还没有配置 AI 供应商");
-    expect(providerSrc).toContain("内容生成、SEO 优化、GEO 采样等功能都需要先接入一个可用的大模型");
+    expect(providerSrc).toContain(
+      "内容生成、SEO 优化、GEO 采样等功能都需要先接入一个可用的大模型",
+    );
   });
 
   it("平台卡片网格顶部对齐，展开一张不会把同行其它卡片拉高", () => {
-    expect(platformSrc).toMatch(/\.platforms-grid\s*\{[^}]*align-items:\s*start/);
+    expect(platformSrc).toMatch(
+      /\.platforms-grid\s*\{[^}]*align-items:\s*start/,
+    );
   });
 
   it("变异防线：把 align-items 去掉应打红", () => {
     const mutated = platformSrc.replace("align-items: start;", "");
     expect(mutated).not.toBe(platformSrc);
-    expect(mutated).not.toMatch(/\.platforms-grid\s*\{[^}]*align-items:\s*start/);
+    expect(mutated).not.toMatch(
+      /\.platforms-grid\s*\{[^}]*align-items:\s*start/,
+    );
   });
 });
 
 // ── C-S2 / N12 ────────────────────────────────────────────────────────────
 describe("FE-R2d · C-S2 / N12 GEO 智能助手", () => {
-  const chatSrc = readSrc("../GEOChat.vue");
+  const chatSrc = readSrc("../GEOChat.vue").replace(
+    /<script[\s\S]*?<\/script>/,
+    (code) =>
+      code
+        .replaceAll('"', "'")
+        .replace(/\(\s*\n\s*/g, "(")
+        .replace(/,\s*\n\s*\)/g, ")")
+        .replace(/,\s*\n\s*/g, ", "),
+  );
+  it("用户输入只渲染为文本", () => {
+    expect(chatSrc).toContain("{{ formatMessage(msg.content) }}");
+    expect(chatSrc).not.toContain("v-html");
+  });
 
   it("发送体 message 是字符串（seoChat.send 第一个参数直接是 message）", () => {
-    expect(chatSrc).toContain("seoChat.send(message, props.orgId || '', conversationId.value)");
+    expect(chatSrc).toContain(
+      "seoChat.send(message, props.orgId || '', conversationId.value)",
+    );
     expect(chatSrc).toContain("typeof payload.content === 'string'");
   });
 
@@ -269,13 +309,19 @@ describe("FE-R2d · C-S2 / N12 GEO 智能助手", () => {
   // FIX-R1 · C-S2：函数内对非字符串入参做防御（第二道防线）。
   it("sendMessage 对非字符串入参做防御（未来再漏括号也不会把事件对象发给后端）", () => {
     expect(chatSrc).toContain("typeof text === 'string' ? text : ''");
-    expect(chatSrc).not.toContain("const message = text || inputMessage.value.trim()");
+    expect(chatSrc).not.toContain(
+      "const message = text || inputMessage.value.trim()",
+    );
   });
 
   it("失败时保留用户输入并给出可读原因", () => {
     expect(chatSrc).toContain("const pendingInput = inputMessage.value");
-    expect(chatSrc).toContain("if (pendingInput) inputMessage.value = pendingInput");
-    expect(chatSrc).toContain("extractApiErrorMessage(error, '聊天服务暂时不可用，请稍后重试。')");
+    expect(chatSrc).toContain(
+      "if (pendingInput) inputMessage.value = pendingInput",
+    );
+    expect(chatSrc).toContain(
+      "extractApiErrorMessage(error, '聊天服务暂时不可用，请稍后重试。')",
+    );
     expect(chatSrc).toContain("抱歉，无法获取回复：${errText}");
   });
 
@@ -295,7 +341,9 @@ describe("FE-R2d · C-S2 / N12 GEO 智能助手", () => {
   });
 
   it("formatMessage 对脏内容有 try/catch 兜底，不因一条消息炸掉整页", () => {
-    expect(chatSrc).toMatch(/function formatMessage\(content: string\): string \{\s*\/\/ N12[\s\S]*?try \{[\s\S]*?\} catch/);
+    expect(chatSrc).toMatch(
+      /function formatMessage\(content: string\): string \{\s*\/\/ N12[\s\S]*?try \{[\s\S]*?\} catch/,
+    );
   });
 
   it("变异防线：去掉 pendingInput 还回输入框应打红", () => {
@@ -304,15 +352,23 @@ describe("FE-R2d · C-S2 / N12 GEO 智能助手", () => {
       "",
     );
     expect(mutated).not.toBe(chatSrc);
-    expect(mutated).not.toContain("if (pendingInput) inputMessage.value = pendingInput");
+    expect(mutated).not.toContain(
+      "if (pendingInput) inputMessage.value = pendingInput",
+    );
   });
 });
 
 // ── D-G10 ─────────────────────────────────────────────────────────────────
 describe("FE-R2d · D-G10 步骤文案 / 系统信息 / 平台计数措辞", () => {
-  const guideSrc = readSrc("../../../components/APIConfigNew/components/GuidePanel.vue");
-  const serviceCardSrc = readSrc("../../../components/APIConfigNew/components/ServiceCard.vue");
-  const configFormSrc = readSrc("../../../components/APIConfigNew/components/ConfigForm.vue");
+  const guideSrc = readSrc(
+    "../../../components/APIConfigNew/components/GuidePanel.vue",
+  );
+  const serviceCardSrc = readSrc(
+    "../../../components/APIConfigNew/components/ServiceCard.vue",
+  );
+  const configFormSrc = readSrc(
+    "../../../components/APIConfigNew/components/ConfigForm.vue",
+  );
   const systemSrc = readSrc("../../Settings/components/SystemConfig.vue");
   const settingsSrc = readSrc("../../Settings/index.vue");
 
@@ -320,7 +376,9 @@ describe("FE-R2d · D-G10 步骤文案 / 系统信息 / 平台计数措辞", () 
     // 卡片上的按钮文案（收起态用户第一眼看到的）
     expect(serviceCardSrc).toContain("\n          测试\n        </el-button>");
     // 展开后表单里的按钮文案
-    expect(configFormSrc).toContain("\n          测试连接\n        </el-button>");
+    expect(configFormSrc).toContain(
+      "\n          测试连接\n        </el-button>",
+    );
     // 步骤文案只能引用这两个真实存在的按钮名，且「测试」必须在前（对应收起态先点）
     const stepTexts = guideSrc.match(/点击[^']*验证[^']*/g) ?? [];
     expect(stepTexts.length).toBeGreaterThan(0);
@@ -350,12 +408,18 @@ describe("FE-R2d · D-G10 步骤文案 / 系统信息 / 平台计数措辞", () 
       "`${overviewData.platforms.configured}/${overviewData.platforms.total}`",
     );
     // 三张卡全部带分母，消除「0 是总数还是已配置数」的歧义
-    const statValues = settingsSrc.match(/value: `\$\{overviewData\.[a-z_]+\.[a-z_]+\}\/\$\{overviewData\.[a-z_]+\.[a-z_]+\}`/g) ?? [];
+    const statValues =
+      settingsSrc.match(
+        /value: `\$\{overviewData\.[a-z_]+\.[a-z_]+\}\/\$\{overviewData\.[a-z_]+\.[a-z_]+\}`/g,
+      ) ?? [];
     expect(statValues.length).toBe(3);
   });
 
   it("变异防线：把环境映射改回直出原始值应打红", () => {
-    const mutated = systemSrc.replace('v-model="environmentText"', 'v-model="systemInfo.environment"');
+    const mutated = systemSrc.replace(
+      'v-model="environmentText"',
+      'v-model="systemInfo.environment"',
+    );
     expect(mutated).not.toBe(systemSrc);
     expect(mutated).toContain('v-model="systemInfo.environment"');
   });

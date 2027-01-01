@@ -11,13 +11,24 @@
 
 /** 判断是否为「可读」的原始标量（字符串/数字/布尔） */
 function isScalar(v: unknown): v is string | number | boolean {
-  return typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+  return (
+    typeof v === "string" || typeof v === "number" || typeof v === "boolean"
+  );
 }
 
 /** 提取单个错误对象里的可读字段（跳过 null/空串/嵌套对象的无意义字段） */
 function extractFromErrorObject(obj: Record<string, unknown>): string {
   // 常见后端字段优先
-  const preferred = ["detail", "message", "msg", "error", "reason", "description", "field", "loc"];
+  const preferred = [
+    "detail",
+    "message",
+    "msg",
+    "error",
+    "reason",
+    "description",
+    "field",
+    "loc",
+  ];
   const parts: string[] = [];
 
   for (const key of preferred) {
@@ -27,7 +38,12 @@ function extractFromErrorObject(obj: Record<string, unknown>): string {
       parts.push(String(v));
     } else if (Array.isArray(v)) {
       // loc: ["body", "brand_name"] → body.brand_name
-      parts.push(v.map((x) => (isScalar(x) ? String(x) : "")).filter(Boolean).join("."));
+      parts.push(
+        v
+          .map((x) => (isScalar(x) ? String(x) : ""))
+          .filter(Boolean)
+          .join("."),
+      );
     } else if (typeof v === "object") {
       parts.push(extractFromErrorObject(v as Record<string, unknown>));
     }
@@ -50,7 +66,10 @@ function extractFromErrorObject(obj: Record<string, unknown>): string {
  * @param err 任意抛出的错误
  * @param fallback 全部字段为空时的兜底文案
  */
-export function serializeErrorText(err: unknown, fallback = "未知错误"): string {
+export function serializeErrorText(
+  err: unknown,
+  fallback = "未知错误",
+): string {
   if (err === undefined || err === null) return fallback;
 
   // 原始标量
@@ -69,8 +88,7 @@ export function serializeErrorText(err: unknown, fallback = "未知错误"): str
     };
     const backendData = anyErr.response?.data;
     if (backendData && typeof backendData === "object") {
-      const detail =
-        backendData.detail ?? backendData.message;
+      const detail = backendData.detail ?? backendData.message;
       if (detail !== undefined && detail !== null) {
         const s = serializeErrorText(detail, "");
         if (s) return s;
@@ -83,7 +101,8 @@ export function serializeErrorText(err: unknown, fallback = "未知错误"): str
     const anyErr = err as unknown as {
       response?: { data?: { detail?: unknown; message?: unknown } };
     };
-    const detail = anyErr.response?.data?.detail ?? anyErr.response?.data?.message;
+    const detail =
+      anyErr.response?.data?.detail ?? anyErr.response?.data?.message;
     if (detail !== undefined && detail !== null) {
       const s = serializeErrorText(detail, "");
       if (s) return s;

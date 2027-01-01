@@ -16,11 +16,21 @@ vi.mock("@/api/modules/seoGrowth", () => ({
 }));
 
 vi.mock("@/components/MarkdownRenderer.vue", () => ({
-  default: { name: "MarkdownRenderer", props: ["content"], template: "<div class='md'>{{ content }}</div>" },
+  default: {
+    name: "MarkdownRenderer",
+    props: ["content"],
+    template: "<div class='md'>{{ content }}</div>",
+  },
 }));
-vi.mock("@/components/charts/BarChart.vue", () => ({ default: { name: "BarChart", template: "<div />" } }));
-vi.mock("@/components/charts/LineChart.vue", () => ({ default: { name: "LineChart", template: "<div />" } }));
-vi.mock("@/components/charts/RadarChart.vue", () => ({ default: { name: "RadarChart", template: "<div />" } }));
+vi.mock("@/components/charts/BarChart.vue", () => ({
+  default: { name: "BarChart", template: "<div />" },
+}));
+vi.mock("@/components/charts/LineChart.vue", () => ({
+  default: { name: "LineChart", template: "<div />" },
+}));
+vi.mock("@/components/charts/RadarChart.vue", () => ({
+  default: { name: "RadarChart", template: "<div />" },
+}));
 
 import GEOChat from "@/views/GEO/GEOChat.vue";
 
@@ -53,11 +63,6 @@ describe("GEOChat real API wiring", () => {
       },
     });
 
-    // drive send via exposed internals: set input and click is hard with stubs;
-    // call setup logic by finding textarea and triggering — instead invoke via DOM quick action
-    const vm = wrapper.vm as any;
-    // sendMessage is not exported; trigger by setting input and emitting
-    // Use quick action button click which calls sendMessage(action.prompt)
     await wrapper.findAll(".quick-btn")[0].trigger("click");
     await flushPromises();
     await nextTick();

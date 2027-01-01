@@ -6,10 +6,15 @@ GEO AI 搜索引擎采样适配器
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, Optional
+
+from backend.services.geo_model_errors import MODEL_TIMEOUT_SECONDS, model_error
+from backend.services.geo_mentions import find_mention_spans
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +27,7 @@ class AISearchResult:
     brand_mentioned: bool
     brand_rank: Optional[int]
     has_citation: bool
-    sources: list[str]
+    sources: list[str | dict[str, Any]]
     model: str
     raw_response: dict
 
@@ -68,25 +73,24 @@ class GEOAISearchAdapter:
         Returns:
             搜索结果
         """
-        # 构建提示词
-        prompt = self._build_search_prompt(query, brand_name, context)
+        # 品牌与竞品只用于本地分析；即使原题含品牌也不二次提示。
         
         try:
-            result = await self.ai_adapter.chat(
+            result = await asyncio.wait_for(self.ai_adapter.chat(
                 messages=[
                     {"role": "system", "content": self._get_system_prompt()},
-                    {"role": "user", "content": prompt}
+                    {"role": "user", "content": query}
                 ],
                 max_tokens=2000,
                 temperature=self._temperature,
                 model=self._model_name
-            )
+            ), timeout=MODEL_TIMEOUT_SECONDS)
             
             content = result.get("content", "")
             model_used = result.get("model", self._model_name or "unknown")
             
             # 解析响应
-            parsed = self._parse_response(content, brand_name)
+            parsed = self._parse_response(content, brand_name, (context or {}).get("aliases"))
             
             return AISearchResult(
                 query=query,
@@ -100,111 +104,51 @@ class GEOAISearchAdapter:
             )
             
         except Exception as e:
-            logger.error(f"AI 搜索失败: {e}")
+            code, message = model_error(e)
+            logger.error("AI 搜索失败: %s", code)
             # 降级处理
             return AISearchResult(
                 query=query,
-                answer=f"搜索失败: {str(e)}",
+                answer="",
                 brand_mentioned=False,
                 brand_rank=None,
                 has_citation=False,
                 sources=[],
                 model=self._model_name or "error",
-                raw_response={"error": str(e)}
+                raw_response={"error": message, "error_code": code}
             )
     
     def _get_system_prompt(self) -> str:
-        return """你是一个专业的 AI 搜索引擎。
-用户会询问关于某个主题的问题，你需要：
-1. 提供准确、全面的回答
-2. 如果提到特定品牌，明确说明是否提及
-3. 列出你参考的信息来源（URL 或来源名称）
-4. 回答要客观中立
+        return """请客观回答原问题。只返回 JSON，answer 为回答正文，sources 为实际参考的来源 URL 数组。
+没有可核实的来源时返回空数组，不编造网址。"""
 
-请以 JSON 格式返回结果，包含以下字段：
-- answer: 你的完整回答
-- brand_mentioned: 是否提到了指定品牌（true/false）
-- brand_rank: 品牌在回答中的位置（1=第一个提到的品牌，2=第二个，以此类推），如果不涉及品牌则 null
-- has_citation: 回答中是否有具体的来源引用（true/false）
-- sources: 你参考的信息来源列表（URL 或来源名称）
-
-请直接返回 JSON，不要有其他内容。"""
-    
-    def _build_search_prompt(
-        self,
-        query: str,
-        brand_name: str,
-        context: dict[str, Any] | None
-    ) -> str:
-        prompt = f"""请搜索并回答以下问题：
-
-问题：{query}
-
-品牌名称：{brand_name}"""
-        
-        if context:
-            if context.get("competitors"):
-                competitors = ", ".join(context.get("competitors", []))
-                prompt += f"\n\n相关竞争品牌：{competitors}"
-            
-            if context.get("products"):
-                products = ", ".join(context.get("products", []))
-                prompt += f"\n\n品牌产品：{products}"
-            
-            if context.get("industry"):
-                prompt += f"\n\n行业：{context.get('industry')}"
-        
-        return prompt
-    
-    def _parse_response(self, content: str, brand_name: str) -> dict:
-        """解析 AI 响应"""
-        # 尝试提取 JSON
+    def _parse_response(self, content: str, brand_name: str, aliases: list | None = None) -> dict:
         text = content.strip()
-        
-        # 去除可能的 markdown 代码块
-        if text.startswith("```json"):
-            text = text[7:]
-        elif text.startswith("```"):
-            text = text[3:]
-        if text.endswith("```"):
-            text = text[:-3]
-        text = text.strip()
-        
-        # 尝试解析 JSON
+        if text.startswith("```"):
+            text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
         try:
             data = json.loads(text)
-            return {
-                "answer": data.get("answer", content),
-                "brand_mentioned": data.get("brand_mentioned", False),
-                "brand_rank": data.get("brand_rank"),
-                "has_citation": data.get("has_citation", False),
-                "sources": data.get("sources", [])
-            }
         except json.JSONDecodeError:
-            pass
-        
-        # 降级：简单文本解析
-        brand_mentioned = brand_name.lower() in content.lower()
-        has_citation = any(
-            marker in content.lower()
-            for marker in ["source:", "来源：", "参考：", "according to", "via"]
-        )
-        
-        # 尝试提取来源
-        sources = []
-        import re
-        url_pattern = r'https?://[^\s\)"\']+'
-        urls = re.findall(url_pattern, content)
-        sources.extend(urls[:5])  # 最多5个
-        
+            data = None
+        if isinstance(data, dict):
+            answer = data.get("answer")
+            answer = answer.strip() if isinstance(answer, str) else ""
+            sources = data.get("sources")
+            sources = [s for s in sources if isinstance(s, (str, dict))] if isinstance(sources, list) else []
+        else:
+            answer = text
+            sources = []
+        if not sources:
+            sources = re.findall(r"https?://[^\s)\x22'<>]+", answer)[:5]
         return {
-            "answer": content[:2000],  # 截断
-            "brand_mentioned": brand_mentioned,
+            "answer": answer,
+            "brand_mentioned": bool(find_mention_spans(answer, brand_name, aliases)),
+            # 是否出现不等于推荐顺序，未独立核实不可推定排名。
             "brand_rank": None,
-            "has_citation": has_citation,
-            "sources": sources
+            "has_citation": bool(sources),
+            "sources": sources,
         }
-    
+
     async def batch_search(
         self,
         queries: list[str],

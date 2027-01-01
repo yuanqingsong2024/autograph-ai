@@ -14,9 +14,9 @@
     <div v-else-if="items.length > 0" class="grid-container">
       <ContentCard
         v-for="(item, index) in items"
-        :key="item.id"
+        :key="item.selectionKey"
         :item="item"
-        :selected="selectedIds.includes(item.id)"
+        :selected="selectedIds.includes(item.selectionKey)"
         :class="getStaggerClass(index)"
         :style="getStaggerStyle(index)"
         @select="handleSelect"
@@ -32,17 +32,17 @@
 /**
  * ContentGrid - 内容网格视图组件
  * 以卡片网格形式展示内容列表
- * 
+ *
  * 优化内容：
  * - 使用骨架屏替代简单的 skeleton
  * - 添加列表 Stagger 动画
  *
  * @component
  */
-import { toRef } from 'vue'
-import ContentCard from "./ContentCard.vue"
-import SkeletonGrid from '@/components/SkeletonGrid.vue'
-import { useStaggerAnimation } from '@/composables/useStaggerAnimation'
+import { toRef } from "vue";
+import ContentCard from "./ContentCard.vue";
+import SkeletonGrid from "@/components/SkeletonGrid.vue";
+import { useStaggerAnimation } from "@/composables/useStaggerAnimation";
 
 const props = defineProps({
   items: {
@@ -57,52 +57,52 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-})
+});
 
 const emit = defineEmits([
   "select",
   "item-click",
   "item-action",
   "contextmenu",
-])
+]);
 
 // 使用 Stagger 动画
 const { getStaggerClass, getStaggerStyle } = useStaggerAnimation(
-  toRef(props, 'items'),
+  toRef(props, "items"),
   {
-    type: 'scale', // 使用缩放动画，适合卡片
+    type: "scale", // 使用缩放动画，适合卡片
     delay: 0.05,
     maxItems: 20,
-  }
-)
+  },
+);
 
 /**
  * 处理选择
  */
 const handleSelect = (id, selected) => {
-  emit("select", { id, selected })
-}
+  emit("select", { id, selected });
+};
 
 /**
  * 处理内容项点击
  */
 const handleItemClick = (item) => {
-  emit("item-click", item)
-}
+  emit("item-click", item);
+};
 
 /**
  * 处理内容项操作
  */
 const handleItemAction = (action, item) => {
-  emit("item-action", action, item)
-}
+  emit("item-action", action, item);
+};
 
 /**
  * 处理右键菜单 (需求 4.3)
  */
 const handleContextMenu = (event, item) => {
-  emit("contextmenu", event, item)
-}
+  emit("contextmenu", event, item);
+};
 </script>
 
 <style lang="scss" scoped>

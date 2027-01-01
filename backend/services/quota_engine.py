@@ -684,14 +684,7 @@ class QuotaEngine:
             """,
             [subject_type, subject_id, feature, month, amount],
         )
-        # DB 写成功后再刷 Redis 缓存（失败仅 ERROR；缓存可由 DB 幂等重建）
-        if self.redis_enabled:
-            try:
-                r = self._get_redis()
-                # 同步执行需 await 版本由调用方（check_and_decrement）处理；
-                # 此处仅在 memory 后端标记缓存由 check_and_decrement 统一刷新。
-            except Exception as exc:
-                logger.error("Redis 缓存刷新失败（DB 已写，可重建）: %s", exc)
+        # 缓存由异步调用方在提交成功后统一刷新。
 
     async def consume_or_raise(
         self, subject: str, plan: str, feature: str, amount: int = 1

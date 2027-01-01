@@ -33,11 +33,21 @@ vi.mock("@/api/modules/seoGrowth", () => ({
 }));
 
 vi.mock("@/components/MarkdownRenderer.vue", () => ({
-  default: { name: "MarkdownRenderer", props: ["content"], template: "<div class='md'>{{ content }}</div>" },
+  default: {
+    name: "MarkdownRenderer",
+    props: ["content"],
+    template: "<div class='md'>{{ content }}</div>",
+  },
 }));
-vi.mock("@/components/charts/BarChart.vue", () => ({ default: { name: "BarChart", template: "<div />" } }));
-vi.mock("@/components/charts/LineChart.vue", () => ({ default: { name: "LineChart", template: "<div />" } }));
-vi.mock("@/components/charts/RadarChart.vue", () => ({ default: { name: "RadarChart", template: "<div />" } }));
+vi.mock("@/components/charts/BarChart.vue", () => ({
+  default: { name: "BarChart", template: "<div />" },
+}));
+vi.mock("@/components/charts/LineChart.vue", () => ({
+  default: { name: "LineChart", template: "<div />" },
+}));
+vi.mock("@/components/charts/RadarChart.vue", () => ({
+  default: { name: "RadarChart", template: "<div />" },
+}));
 
 import GEOChat from "@/views/GEO/GEOChat.vue";
 

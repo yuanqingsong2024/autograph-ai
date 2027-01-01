@@ -1,19 +1,15 @@
 <template>
   <div class="radar-chart">
-    <div v-if="!data || data.length === 0" class="empty">
-      暂无数据
-    </div>
+    <div v-if="!data || data.length === 0" class="empty">暂无数据</div>
     <div v-else class="chart-container">
       <div class="chart-title">{{ title }}</div>
       <div class="radar-items">
-        <div
-          v-for="(item, index) in data"
-          :key="index"
-          class="radar-item"
-        >
+        <div v-for="(item, index) in data" :key="index" class="radar-item">
           <div class="radar-label">{{ item.label || item.name }}</div>
           <div class="radar-value">
-            <span class="value-number">{{ item.value || item.score || 0 }}</span>
+            <span class="value-number">{{
+              item.value || item.score || 0
+            }}</span>
             <span class="value-max">/ {{ maxValue }}</span>
           </div>
           <div class="radar-bar">
@@ -29,26 +25,31 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from "vue";
 
 interface RadarChartProps {
-  data?: Array<{ label?: string; name?: string; value?: number; score?: number }>
-  title?: string
+  data?: Array<{
+    label?: string;
+    name?: string;
+    value?: number;
+    score?: number;
+  }>;
+  title?: string;
 }
 
 const props = withDefaults(defineProps<RadarChartProps>(), {
   data: () => [],
-  title: ''
-})
+  title: "",
+});
 
 const maxValue = computed(() => {
-  if (props.data.length === 0) return 100
-  return Math.max(...props.data.map(d => d.value || d.score || 0), 1)
-})
+  if (props.data.length === 0) return 100;
+  return Math.max(...props.data.map((d) => d.value || d.score || 0), 1);
+});
 
 function getPercentage(item: { value?: number; score?: number }): number {
-  const value = item.value || item.score || 0
-  return (value / maxValue.value) * 100
+  const value = item.value || item.score || 0;
+  return (value / maxValue.value) * 100;
 }
 </script>
 

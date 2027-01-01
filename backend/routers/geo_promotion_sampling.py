@@ -65,6 +65,7 @@ def run_response(run: Any) -> SamplingRunResponse:
 
 def run_detail(run: Any) -> SamplingRunDetail:
     return SamplingRunDetail(
+        baseline_run_id=(run.config_snapshot or {}).get("baseline_run_id"),
         id=run.id,
         campaign_id=run.campaign_id,
         question_set_id=run.question_set_id,
@@ -156,16 +157,10 @@ async def list_sampling_runs(
 ) -> BaseResponse | Any:
     """分页列出当前用户的采样运行。"""
     owner_id = user_id(current_user)
-    runs, total = service.repository.list_runs(owner_id, status=status, limit=limit, offset=offset)
-    if campaign_id is not None:
-        runs = [r for r in runs if r.campaign_id == campaign_id]
-        total = len(runs)
-    if source_type is not None:
-        runs = [r for r in runs if r.source_type == source_type]
-        total = len(runs)
-    if purpose is not None:
-        runs = [r for r in runs if r.purpose == purpose]
-        total = len(runs)
+    runs, total = service.repository.list_runs(
+        owner_id, status=status, campaign_id=campaign_id, source_type=source_type,
+        purpose=purpose, limit=limit, offset=offset,
+    )
     items = [run_detail(r).model_dump(mode="json") for r in runs]
     return response(
         "采样运行列表获取成功",
@@ -185,6 +180,20 @@ async def get_sampling_run(
     if run is None:
         return not_found("采样运行不存在")
     return response("采样运行详情获取成功", run_detail(run).model_dump(mode="json"))
+
+
+@router.get("/sampling/runs/{run_id}/delivery", response_model=BaseResponse)
+def sampling_delivery(
+    run_id: int,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    service: GEOSamplingService = Depends(get_geo_sampling_service),
+):
+    from backend.services.geo_delivery_usage import delivery_summary
+
+    run = service.repository.get_run(user_id(current_user), run_id)
+    if run is None:
+        return not_found("采样运行不存在")
+    return response("采样交付计量", delivery_summary(service.db, run))
 
 
 @router.post("/sampling/runs/{run_id}/cancel", response_model=BaseResponse)

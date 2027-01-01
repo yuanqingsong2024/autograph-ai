@@ -81,7 +81,11 @@ const BACKEND_PLATFORMS = [
   "metaso",
   "hailuoai",
   "yuanbao",
-].map((id) => ({ id, name: id.toUpperCase(), search_url: `https://${id}.example.com/` }));
+].map((id) => ({
+  id,
+  name: id.toUpperCase(),
+  search_url: `https://${id}.example.com/`,
+}));
 
 /** 单平台响应（契约 §4.2 单平台分支） */
 function singlePlatformResponse() {
@@ -132,7 +136,11 @@ function allPlatformsResponse() {
         platform: p.id,
         platform_name: p.name,
         was_cited: false,
-        methodology: { method: "jina_web_search", source: "s.jina.ai", confidence: "low" },
+        methodology: {
+          method: "jina_web_search",
+          source: "s.jina.ai",
+          confidence: "low",
+        },
         scanned_at: "2026-11-04T12:00:00Z",
         error_message: undefined,
       })),
@@ -216,7 +224,12 @@ function mountTracker() {
 }
 
 type TrackerVm = {
-  checkForm: { content: string; platform: string; platforms: string[]; keywords: string[] };
+  checkForm: {
+    content: string;
+    platform: string;
+    platforms: string[];
+    keywords: string[];
+  };
 };
 
 function vmOf(wrapper: VueWrapper) {
@@ -243,7 +256,10 @@ describe("CitationTracker 免费档单平台 / 付费档全平台", () => {
       success: true,
       data: { platforms: BACKEND_PLATFORMS },
     });
-    citationApi.getCitationStats.mockResolvedValue({ success: true, data: null });
+    citationApi.getCitationStats.mockResolvedValue({
+      success: true,
+      data: null,
+    });
     citationApi.getCitationTracks.mockResolvedValue({
       success: true,
       data: { tracks: [], total: 0 },
@@ -272,7 +288,9 @@ describe("CitationTracker 免费档单平台 / 付费档全平台", () => {
     expect(radioGroup.attributes("data-selected")).toBe("perplexity");
 
     // 免费档不得出现平台多选控件（关键词多选不算：用 data-testid 区分）
-    expect(wrapper.find('[data-testid="paid-platform-select"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="paid-platform-select"]').exists()).toBe(
+      false,
+    );
   });
 
   it("免费档：页面出现「升级可全平台」提示", async () => {
@@ -311,7 +329,9 @@ describe("CitationTracker 免费档单平台 / 付费档全平台", () => {
     vmOf(wrapper).checkForm.platform = "kimi";
     await clickCheck(wrapper);
 
-    const payload = citationApi.checkCitation.mock.calls[0][0] as { platforms: string[] };
+    const payload = citationApi.checkCitation.mock.calls[0][0] as {
+      platforms: string[];
+    };
     expect(payload.platforms).toEqual(["kimi"]);
   });
 
@@ -334,7 +354,9 @@ describe("CitationTracker 免费档单平台 / 付费档全平台", () => {
     const select = wrapper.find('[data-testid="paid-platform-select"]');
     expect(select.exists()).toBe(true);
     expect(select.attributes("data-multiple")).toBe("true");
-    expect(wrapper.find('[data-testid="free-platform-radio"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="free-platform-radio"]').exists()).toBe(
+      false,
+    );
     expect(wrapper.find('[data-testid="upgrade-hint"]').exists()).toBe(false);
   });
 
@@ -367,7 +389,9 @@ describe("CitationTracker 免费档单平台 / 付费档全平台", () => {
     vmOf(wrapper).checkForm.platforms = ["kimi", "metaso"];
     await clickCheck(wrapper);
 
-    const payload = citationApi.checkCitation.mock.calls[0][0] as { platforms: string[] };
+    const payload = citationApi.checkCitation.mock.calls[0][0] as {
+      platforms: string[];
+    };
     expect(payload.platforms).toEqual(["kimi", "metaso"]);
   });
 });

@@ -4,6 +4,7 @@
       <div class="error-code">404</div>
       <h2 class="error-title">页面不存在</h2>
       <p class="error-desc">您访问的页面可能已被移除、更名或暂时不可用</p>
+      <ProductFeedback source="not_found" />
       <div class="error-actions">
         <el-button type="primary" size="large" @click="goHome">
           <el-icon><HomeFilled /></el-icon>
@@ -19,6 +20,7 @@
 </template>
 
 <script setup>
+import ProductFeedback from "@/components/ProductFeedback.vue";
 import { useRouter } from "vue-router";
 import { HomeFilled, Back } from "@element-plus/icons-vue";
 

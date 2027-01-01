@@ -15,7 +15,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
-import { computed, defineComponent, h, inject, provide, type ComputedRef, type PropType } from "vue";
+import { tableStub } from "./scopedRows";
+import { scopedColumn } from "./scopedColumn";
 
 const { apiMock, trustedMock } = vi.hoisted(() => ({
   apiMock: {
@@ -46,9 +47,9 @@ vi.mock("@/stores/app", () => ({
 }));
 
 vi.mock("@/api/modules/aiVisibility", async () => {
-  const actual = await vi.importActual<typeof import("@/api/modules/aiVisibility")>(
-    "@/api/modules/aiVisibility",
-  );
+  const actual = await vi.importActual<
+    typeof import("@/api/modules/aiVisibility")
+  >("@/api/modules/aiVisibility");
   return {
     ...actual,
     listTrackers: apiMock.listTrackers,
@@ -71,40 +72,7 @@ import AIVisibilityTracker from "../AIVisibilityTracker.vue";
  * 会渲染 el-table-column 作用域插槽的表格 stub —— 行级内容才可能被文本断言命中。
  * （共享 `pageStubs` 里的 tableColumnStub 不渲染 scoped slot，行内标签断言会漏测）
  */
-const TABLE_ROWS = Symbol("tableRows");
-
-const tableStub = defineComponent({
-  name: "ElTable",
-  props: { data: { type: Array as PropType<Record<string, unknown>[]>, default: () => [] } },
-  setup(props, { slots }) {
-    provide(TABLE_ROWS, computed(() => props.data));
-    return () => h("div", { class: "el-table" }, slots.default?.());
-  },
-});
-
-const columnStub = defineComponent({
-  name: "ElTableColumn",
-  props: {
-    label: { type: String, default: "" },
-    prop: { type: String, default: "" },
-    width: { type: [String, Number], default: "" },
-  },
-  setup(props, { slots }) {
-    const rows = inject<ComputedRef<Record<string, unknown>[]>>(
-      TABLE_ROWS,
-      computed(() => []),
-    );
-    return () =>
-      h(
-        "div",
-        { class: "el-table-column", "data-label": props.label },
-        rows.value.map((row, i) =>
-          h("div", { class: "el-table-row", key: i }, slots.default?.({ row })),
-        ),
-      );
-  },
-});
-
+const columnStub = scopedColumn();
 const stubs = {
   "el-table": tableStub,
   "el-table-column": columnStub,
@@ -125,8 +93,14 @@ const stubs = {
     props: { description: { type: String, default: "" } },
     template: `<div class="el-empty">{{ description }}</div>`,
   },
-  "el-icon": { name: "ElIcon", template: `<span class="el-icon"><slot /></span>` },
-  "el-pagination": { name: "ElPagination", template: `<div class="el-pagination" />` },
+  "el-icon": {
+    name: "ElIcon",
+    template: `<span class="el-icon"><slot /></span>`,
+  },
+  "el-pagination": {
+    name: "ElPagination",
+    template: `<div class="el-pagination" />`,
+  },
   "el-card": {
     name: "ElCard",
     template: `<section class="el-card"><slot name="header" /><slot /></section>`,
@@ -136,7 +110,10 @@ const stubs = {
     props: { modelValue: { type: Boolean, default: false } },
     template: `<div class="el-drawer" v-if="modelValue"><slot /></div>`,
   },
-  "el-form": { name: "ElForm", template: `<form class="el-form"><slot /></form>` },
+  "el-form": {
+    name: "ElForm",
+    template: `<form class="el-form"><slot /></form>`,
+  },
   "el-form-item": {
     name: "ElFormItem",
     props: { label: { type: String, default: "" } },
@@ -189,9 +166,24 @@ const makeTracker = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  trustedMock.listBrands.mockResolvedValue({ items: [], total: 0, limit: 100, offset: 0 });
-  trustedMock.listQuestionSets.mockResolvedValue({ items: [], total: 0, limit: 100, offset: 0 });
-  apiMock.listRuns.mockResolvedValue({ runs: [], total: 0, limit: 20, offset: 0 });
+  trustedMock.listBrands.mockResolvedValue({
+    items: [],
+    total: 0,
+    limit: 100,
+    offset: 0,
+  });
+  trustedMock.listQuestionSets.mockResolvedValue({
+    items: [],
+    total: 0,
+    limit: 100,
+    offset: 0,
+  });
+  apiMock.listRuns.mockResolvedValue({
+    runs: [],
+    total: 0,
+    limit: 20,
+    offset: 0,
+  });
 });
 
 describe("C-G7 · 操作列开关标签", () => {
@@ -241,7 +233,9 @@ describe("C-G7 · 操作列开关标签", () => {
     expect(actions.length).toBeGreaterThan(0);
     const row = actions[0];
     expect(row.find('[data-testid="toggle-enabled"]').exists()).toBe(true);
-    expect(row.find('[data-testid="toggle-enabled-label"]').exists()).toBe(true);
+    expect(row.find('[data-testid="toggle-enabled-label"]').exists()).toBe(
+      true,
+    );
     // 变异：把 label 挪出 __actions 容器 ⇒ 用例转红
   });
 
@@ -251,7 +245,9 @@ describe("C-G7 · 操作列开关标签", () => {
       resolve(process.cwd(), "src/views/GEO/AIVisibilityTracker.vue"),
       "utf8",
     );
-    const block = source.slice(source.indexOf(".ai-visibility-tracker__switch-label"));
+    const block = source.slice(
+      source.indexOf(".ai-visibility-tracker__switch-label"),
+    );
     const rule = block.slice(0, block.indexOf("}"));
     expect(rule).toContain("white-space: nowrap");
     expect(rule).toContain("flex-shrink: 0");

@@ -11,7 +11,11 @@
         @change="handleMarketingModeChange"
       />
       <span class="mode-switch-hint">
-        {{ marketingMode ? '已开启：标题矩阵 / Hook 矩阵 / 营销文章' : '默认 AI 生成（文章 / 短视频 / 社交媒体）' }}
+        {{
+          marketingMode
+            ? "已开启：标题矩阵 / Hook 矩阵 / 营销文章"
+            : "默认 AI 生成（文章 / 短视频 / 社交媒体）"
+        }}
       </span>
     </div>
 
@@ -20,283 +24,322 @@
 
     <!-- 既有 AI 生成流程（marketingMode 关闭时显示） -->
     <template v-if="!marketingMode">
-    <!-- 紧凑型生成表单 - 需求 7.1, 7.2 -->
-    <div class="generation-form compact-form">
-      <div class="form-row">
-        <el-button
-          type="primary"
-          size="small"
-          class="full-page-btn entry-button advanced-entry"
-          @click="handleGoToFullPage"
-        >
-          <el-icon><FullScreen /></el-icon>
-          <span>AI生成</span>
-          <span class="pro-badge">高级</span>
-          <el-icon class="entry-arrow"><ArrowRight /></el-icon>
-        </el-button>
-        <el-divider direction="vertical" class="form-divider" />
-        <el-select
-          v-model="form.dataSource"
-          placeholder="选择数据源"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          size="default"
-          class="source-select"
-          :disabled="isGenerating"
-          :loading="dataSourceLoading"
-          data-testid="data-source-select"
-        >
-          <el-option
-            v-for="source in dataSources"
-            :key="source.id"
-            :label="source.title"
-            :value="source.id"
-          >
-            <span class="source-option">
-              <el-tag size="small" :type="getPlatformTagType(source.platform)">
-                {{ getPlatformLabel(source.platform) }}
-              </el-tag>
-              <span class="source-title">{{ source.title }}</span>
-            </span>
-          </el-option>
-          <!-- A-S3：无数据源时给明确引导，而不是只留一个空下拉 -->
-          <template #empty>
-            <div class="source-select-empty" data-testid="data-source-empty">
-              <el-icon><Warning /></el-icon>
-              <span>暂无可用数据源，请先在「数据采集」步骤采集内容</span>
-            </div>
-          </template>
-        </el-select>
-        <el-input v-model="form.title" placeholder="标题" class="title-input" :disabled="isGenerating" />
-        <el-input v-model="form.summary" placeholder="摘要" class="summary-input" :disabled="isGenerating" />
-        <el-input v-model="form.keywords" placeholder="关键词（逗号分隔）" class="keywords-input" :disabled="isGenerating" />
-        <el-select
-          v-model="form.platform"
-          placeholder="平台"
-          class="platform-select"
-          :disabled="isGenerating"
-        >
-          <el-option v-for="platform in platformOptions" :key="platform" :label="getPlatformLabel(platform)" :value="platform" />
-        </el-select>
-        <el-select
-          v-model="form.contentType"
-          placeholder="内容类型"
-          size="default"
-          class="type-select"
-          :disabled="isGenerating"
-        >
-          <el-option label="文章" value="article">
-            <span class="type-option">
-              <el-icon><Document /></el-icon>
-              <span>文章</span>
-            </span>
-          </el-option>
-          <el-option label="短视频脚本" value="video">
-            <span class="type-option">
-              <el-icon><VideoCamera /></el-icon>
-              <span>短视频脚本</span>
-            </span>
-          </el-option>
-          <el-option label="社交媒体" value="social">
-            <span class="type-option">
-              <el-icon><ChatDotRound /></el-icon>
-              <span>社交媒体</span>
-            </span>
-          </el-option>
-          <el-option label="营销文案" value="marketing">
-            <span class="type-option">
-              <el-icon><Promotion /></el-icon>
-              <span>营销文案</span>
-            </span>
-          </el-option>
-        </el-select>
-        <div class="generate-action">
+      <!-- 紧凑型生成表单 - 需求 7.1, 7.2 -->
+      <div class="generation-form compact-form">
+        <div class="form-row">
           <el-button
             type="primary"
-            size="default"
-            :loading="isGenerating"
-            :disabled="!canGenerate"
-            @click="handleGenerate"
+            size="small"
+            class="full-page-btn entry-button advanced-entry"
+            @click="handleGoToFullPage"
           >
-            <el-icon v-if="!isGenerating"><MagicStick /></el-icon>
-            {{ isGenerating ? "生成中..." : "开始生成" }}
+            <el-icon><FullScreen /></el-icon>
+            <span>AI生成</span>
+            <span class="pro-badge">高级</span>
+            <el-icon class="entry-arrow"><ArrowRight /></el-icon>
           </el-button>
-          <!-- A-S3：置灰时在按钮「旁」写明缺失条件 + 给引导入口，不再让按钮永久哑置灰 -->
-          <div v-if="!canGenerate" class="generate-blocked-reason" data-testid="generate-blocked-reason">
-            <el-icon><Warning /></el-icon>
-            <span>{{ generateBlockedText }}</span>
-            <el-button
-              v-if="!form.dataSource.length"
-              link
-              type="primary"
-              size="small"
-              class="generate-blocked-guide"
-              @click="goToCollectionStep"
-            >
-              先去采集
-            </el-button>
-            <el-button
-              v-if="!hasDefaultModel"
-              link
-              type="primary"
-              size="small"
-              class="generate-blocked-guide"
-              @click="goToModelSettings"
-            >
-              先配置模型
-            </el-button>
-          </div>
-        </div>
-      </div>
-      <div v-if="sourceTopic" class="source-topic">
-        <span>来源热点：{{ sourceTopic.title || sourceTopic.name || "未命名热点" }}</span>
-        <a v-if="safeSourceUrl" :href="safeSourceUrl" target="_blank" rel="noopener noreferrer">查看来源</a>
-      </div>
-      <!-- 自动填充提示 -->
-      <transition name="fade">
-        <div v-if="autoFilledFromCollection" class="auto-fill-hint">
-          <el-icon><InfoFilled /></el-icon>
-          <span
-            >已自动填充来自数据采集的
-            {{ form.dataSource.length }} 个数据源</span
+          <el-divider direction="vertical" class="form-divider" />
+          <el-select
+            v-model="form.dataSource"
+            placeholder="选择数据源"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            size="default"
+            class="source-select"
+            :disabled="isGenerating"
+            :loading="dataSourceLoading"
+            data-testid="data-source-select"
           >
-          <el-button text size="small" @click="clearAutoFill">清除</el-button>
-        </div>
-      </transition>
-    </div>
-
-    <!-- 流式结果预览 - 需求 7.3, 7.4 -->
-    <transition name="slide-fade">
-      <div v-if="currentResult || isGenerating" class="generation-result">
-        <div class="result-header">
-          <span class="result-title">
-            <el-icon><Document /></el-icon>
-            生成结果
-          </span>
-          <div v-if="!isGenerating && currentResult" class="result-actions">
-            <el-button size="small" @click="handleEdit">
-              <el-icon><Edit /></el-icon>
-              编辑
-            </el-button>
-            <el-button size="small" @click="handleCopy">
-              <el-icon><CopyDocument /></el-icon>
-              复制
-            </el-button>
-            <el-button
-              size="small"
-              type="primary"
-              @click="handleSendToPublishing"
+            <el-option
+              v-for="source in dataSources"
+              :key="source.id"
+              :label="source.title"
+              :value="source.id"
             >
-              <el-icon><Promotion /></el-icon>
-              发布
-            </el-button>
-          </div>
-        </div>
-        <div class="result-content">
-          <div v-if="isGenerating" class="streaming-indicator">
-            <div class="streaming-animation">
-              <el-icon class="is-loading"><Loading /></el-icon>
-              <span>AI正在生成内容...</span>
-            </div>
-            <el-progress
-              :percentage="generateProgress"
-              :stroke-width="6"
-              :show-text="false"
+              <span class="source-option">
+                <el-tag
+                  size="small"
+                  :type="getPlatformTagType(source.platform)"
+                >
+                  {{ getPlatformLabel(source.platform) }}
+                </el-tag>
+                <span class="source-title">{{ source.title }}</span>
+              </span>
+            </el-option>
+            <!-- A-S3：无数据源时给明确引导，而不是只留一个空下拉 -->
+            <template #empty>
+              <div class="source-select-empty" data-testid="data-source-empty">
+                <el-icon><Warning /></el-icon>
+                <span>暂无可用数据源，请先在「数据采集」步骤采集内容</span>
+              </div>
+            </template>
+          </el-select>
+          <el-input
+            v-model="form.title"
+            placeholder="标题"
+            class="title-input"
+            :disabled="isGenerating"
+          />
+          <el-input
+            v-model="form.summary"
+            placeholder="摘要"
+            class="summary-input"
+            :disabled="isGenerating"
+          />
+          <el-input
+            v-model="form.keywords"
+            placeholder="关键词（逗号分隔）"
+            class="keywords-input"
+            :disabled="isGenerating"
+          />
+          <el-select
+            v-model="form.platform"
+            placeholder="平台"
+            class="platform-select"
+            :disabled="isGenerating"
+          >
+            <el-option
+              v-for="platform in platformOptions"
+              :key="platform"
+              :label="getPlatformLabel(platform)"
+              :value="platform"
             />
-            <span class="progress-text">{{ generateProgressText }}</span>
-          </div>
-          <div v-else class="content-preview">
-            <div v-if="currentResult.title" class="preview-title">
-              {{ currentResult.title }}
-            </div>
-            <div class="preview-body">
-              <RichTextEditor v-model="currentResult.content" :read-only="true" />
-            </div>
-            <div class="preview-meta">
-              <el-tag size="small" type="info">
-                {{ getContentTypeLabel(currentResult.type) }}
-              </el-tag>
-              <span class="meta-item">
+          </el-select>
+          <el-select
+            v-model="form.contentType"
+            placeholder="内容类型"
+            size="default"
+            class="type-select"
+            :disabled="isGenerating"
+          >
+            <el-option label="文章" value="article">
+              <span class="type-option">
                 <el-icon><Document /></el-icon>
-                {{
-                  currentResult.wordCount ||
-                  estimateWordCount(currentResult.content)
-                }}
-                字
+                <span>文章</span>
               </span>
-              <span v-if="currentResult.qualityScore" class="meta-item">
-                <el-icon><Star /></el-icon>
-                质量分: {{ currentResult.qualityScore }}
+            </el-option>
+            <el-option label="短视频脚本" value="video">
+              <span class="type-option">
+                <el-icon><VideoCamera /></el-icon>
+                <span>短视频脚本</span>
               </span>
-            </div>
-
-            <!-- F3: 发布前检查清单（生成成功后显示） -->
-            <PostGenerateChecklist
-              v-if="currentResult && currentResult.content"
-              :content-id="currentResult.id"
-              :title="currentResult.title"
-              :content="currentResult.content"
-            />
-
-            <!-- 需求 8.2: 生成完成后显示"立即发布"按钮 -->
-            <div class="next-step-actions">
-              <el-button
-                type="primary"
-                class="next-step-btn pulse-animation"
-                @click="handleGoToPublishing"
-              >
+            </el-option>
+            <el-option label="社交媒体" value="social">
+              <span class="type-option">
+                <el-icon><ChatDotRound /></el-icon>
+                <span>社交媒体</span>
+              </span>
+            </el-option>
+            <el-option label="营销文案" value="marketing">
+              <span class="type-option">
                 <el-icon><Promotion /></el-icon>
-                立即发布
-                <el-icon class="arrow-icon"><ArrowRight /></el-icon>
+                <span>营销文案</span>
+              </span>
+            </el-option>
+          </el-select>
+          <div class="generate-action">
+            <el-button
+              type="primary"
+              size="default"
+              :loading="isGenerating"
+              :disabled="!canGenerate"
+              @click="handleGenerate"
+            >
+              <el-icon v-if="!isGenerating"><MagicStick /></el-icon>
+              {{ isGenerating ? "生成中..." : "开始生成" }}
+            </el-button>
+            <!-- A-S3：置灰时在按钮「旁」写明缺失条件 + 给引导入口，不再让按钮永久哑置灰 -->
+            <div
+              v-if="!canGenerate"
+              class="generate-blocked-reason"
+              data-testid="generate-blocked-reason"
+            >
+              <el-icon><Warning /></el-icon>
+              <span>{{ generateBlockedText }}</span>
+              <el-button
+                v-if="!form.dataSource.length"
+                link
+                type="primary"
+                size="small"
+                class="generate-blocked-guide"
+                @click="goToCollectionStep"
+              >
+                先去采集
+              </el-button>
+              <el-button
+                v-if="!hasDefaultModel"
+                link
+                type="primary"
+                size="small"
+                class="generate-blocked-guide"
+                @click="goToModelSettings"
+              >
+                先配置模型
               </el-button>
             </div>
           </div>
         </div>
-      </div>
-    </transition>
-
-    <!-- 工作流引导提示 - 需求 8.2: 持续显示下一步入口 -->
-    <transition name="fade">
-      <div
-        v-if="showNextStepGuide && !isGenerating && currentResult"
-        class="workflow-guide-hint"
-      >
-        <div class="guide-content">
-          <el-icon class="guide-icon"><InfoFilled /></el-icon>
-          <span class="guide-text">内容已生成完成，可以继续发布</span>
-          <el-button
-            type="primary"
-            size="small"
-            class="guide-btn"
-            @click="handleGoToPublishing"
+        <div v-if="sourceTopic" class="source-topic">
+          <span
+            >来源热点：{{
+              sourceTopic.title || sourceTopic.name || "未命名热点"
+            }}</span
           >
-            <el-icon><Promotion /></el-icon>
-            立即发布
-          </el-button>
-          <el-button text size="small" @click="dismissNextStepGuide">
-            稍后再说
-          </el-button>
+          <a
+            v-if="safeSourceUrl"
+            :href="safeSourceUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            >查看来源</a
+          >
         </div>
+        <!-- 自动填充提示 -->
+        <transition name="fade">
+          <div v-if="autoFilledFromCollection" class="auto-fill-hint">
+            <el-icon><InfoFilled /></el-icon>
+            <span
+              >已自动填充来自数据采集的
+              {{ form.dataSource.length }} 个数据源</span
+            >
+            <el-button text size="small" @click="clearAutoFill">清除</el-button>
+          </div>
+        </transition>
       </div>
-    </transition>
 
-    <!-- 最近生成结果 - 已提取为独立展示组件 -->
-    <AIGenerationHistoryList
-      :items="historyItems"
-      :total="historyTotal"
-      :max-display="maxHistoryDisplay"
-      :loading="historyLoading"
-      empty-text="暂无生成记录"
-      aria-label="最近生成记录"
-      :has-current-result="Boolean(currentResult)"
-      :content-type-label="getContentTypeLabel"
-      :content-type-tag-type="getContentTypeTagType"
-      @select="handleSelectHistory"
-      @view-all="handleViewAllHistory"
-    />
+      <!-- 流式结果预览 - 需求 7.3, 7.4 -->
+      <transition name="slide-fade">
+        <div v-if="currentResult || isGenerating" class="generation-result">
+          <div class="result-header">
+            <span class="result-title">
+              <el-icon><Document /></el-icon>
+              生成结果
+            </span>
+            <div v-if="!isGenerating && currentResult" class="result-actions">
+              <el-button size="small" @click="handleEdit">
+                <el-icon><Edit /></el-icon>
+                编辑
+              </el-button>
+              <el-button size="small" @click="handleCopy">
+                <el-icon><CopyDocument /></el-icon>
+                复制
+              </el-button>
+              <el-button
+                size="small"
+                type="primary"
+                @click="handleSendToPublishing"
+              >
+                <el-icon><Promotion /></el-icon>
+                发布
+              </el-button>
+            </div>
+          </div>
+          <div class="result-content">
+            <div v-if="isGenerating" class="streaming-indicator">
+              <div class="streaming-animation">
+                <el-icon class="is-loading"><Loading /></el-icon>
+                <span>AI正在生成内容...</span>
+              </div>
+              <el-progress
+                :percentage="generateProgress"
+                :stroke-width="6"
+                :show-text="false"
+              />
+              <span class="progress-text">{{ generateProgressText }}</span>
+            </div>
+            <div v-else class="content-preview">
+              <div v-if="currentResult.title" class="preview-title">
+                {{ currentResult.title }}
+              </div>
+              <div class="preview-body">
+                <RichTextEditor
+                  v-model="currentResult.content"
+                  :read-only="true"
+                />
+              </div>
+              <div class="preview-meta">
+                <el-tag size="small" type="info">
+                  {{ getContentTypeLabel(currentResult.type) }}
+                </el-tag>
+                <span class="meta-item">
+                  <el-icon><Document /></el-icon>
+                  {{
+                    currentResult.wordCount ||
+                    estimateWordCount(currentResult.content)
+                  }}
+                  字
+                </span>
+                <span v-if="currentResult.qualityScore" class="meta-item">
+                  <el-icon><Star /></el-icon>
+                  质量分: {{ currentResult.qualityScore }}
+                </span>
+              </div>
+
+              <!-- F3: 发布前检查清单（生成成功后显示） -->
+              <PostGenerateChecklist
+                v-if="currentResult && currentResult.content"
+                :content-id="currentResult.id"
+                :title="currentResult.title"
+                :content="currentResult.content"
+              />
+
+              <!-- 需求 8.2: 生成完成后显示"立即发布"按钮 -->
+              <div class="next-step-actions">
+                <el-button
+                  type="primary"
+                  class="next-step-btn pulse-animation"
+                  @click="handleGoToPublishing"
+                >
+                  <el-icon><Promotion /></el-icon>
+                  立即发布
+                  <el-icon class="arrow-icon"><ArrowRight /></el-icon>
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </transition>
+
+      <!-- 工作流引导提示 - 需求 8.2: 持续显示下一步入口 -->
+      <transition name="fade">
+        <div
+          v-if="showNextStepGuide && !isGenerating && currentResult"
+          class="workflow-guide-hint"
+        >
+          <div class="guide-content">
+            <el-icon class="guide-icon"><InfoFilled /></el-icon>
+            <span class="guide-text">内容已生成完成，可以继续发布</span>
+            <el-button
+              type="primary"
+              size="small"
+              class="guide-btn"
+              @click="handleGoToPublishing"
+            >
+              <el-icon><Promotion /></el-icon>
+              立即发布
+            </el-button>
+            <el-button text size="small" @click="dismissNextStepGuide">
+              稍后再说
+            </el-button>
+          </div>
+        </div>
+      </transition>
+
+      <!-- 最近生成结果 - 已提取为独立展示组件 -->
+      <AIGenerationHistoryList
+        :items="historyItems"
+        :total="historyTotal"
+        :max-display="maxHistoryDisplay"
+        :loading="historyLoading"
+        empty-text="暂无生成记录"
+        aria-label="最近生成记录"
+        :has-current-result="Boolean(currentResult)"
+        :content-type-label="getContentTypeLabel"
+        :content-type-tag-type="getContentTypeTagType"
+        @select="handleSelectHistory"
+        @view-all="handleViewAllHistory"
+      />
     </template>
-
   </div>
 </template>
 
@@ -304,7 +347,7 @@
 /**
  * AIGenerationTab - AI生成标签页组件
  * 紧凑布局，支持流式输出和发送到发布
- * 
+ *
  * 优化内容：
  * - 为所有按钮添加涟漪点击效果
  *
@@ -320,7 +363,15 @@
  */
 import { createLogger } from "@/utils/logger";
 const log = createLogger("AIGenerationTab");
-import { ref, computed, onMounted, onUnmounted, nextTick, defineAsyncComponent } from "vue";
+import {
+  ref,
+  computed,
+  onMounted,
+  onUnmounted,
+  watch,
+  nextTick,
+  defineAsyncComponent,
+} from "vue";
 import { useRouter } from "vue-router";
 import { useWorkflowStore } from "@/stores/workflow";
 import {
@@ -335,11 +386,7 @@ import {
   InfoFilled,
   ArrowRight,
   Star,
-  Collection,
-  Refresh,
-  QuestionFilled,
   FullScreen,
-  Right,
   Warning,
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
@@ -353,8 +400,8 @@ import { useHistoryList } from "../composables/useHistoryList";
 import { useConfigIntegration } from "../composables/useConfigIntegration";
 
 // F3: 发布前检查清单（懒加载）
-const PostGenerateChecklist = defineAsyncComponent(() =>
-  import("@/components/PostGenerateChecklist.vue")
+const PostGenerateChecklist = defineAsyncComponent(
+  () => import("@/components/PostGenerateChecklist.vue"),
 );
 
 const emit = defineEmits([
@@ -386,7 +433,14 @@ const form = ref({
   keywords: "",
   platform: "wechat",
 });
-const platformOptions = ["wechat", "weibo", "zhihu", "douyin", "xiaohongshu", "bilibili"];
+const platformOptions = [
+  "wechat",
+  "weibo",
+  "zhihu",
+  "douyin",
+  "xiaohongshu",
+  "bilibili",
+];
 const sourceTopic = ref(null);
 const safeSourceUrl = computed(() => {
   const url = sourceTopic.value?.url || sourceTopic.value?.link;
@@ -435,7 +489,9 @@ const showNextStepGuide = ref(false);
 // 与 ConfigStatsContent / 右上状态同源（useConfigIntegration.configStats），
 // 保证「未设置默认模型」的判定口径全站一致，不再各页自算。
 const { configStats, loadAllConfigs } = useConfigIntegration();
-const hasDefaultModel = computed(() => !!configStats.value.aiModels?.hasDefault);
+const hasDefaultModel = computed(
+  () => !!configStats.value.aiModels?.hasDefault,
+);
 
 /**
  * A-S3：「开始生成」的启用条件必须与**真实配置**一致。
@@ -538,17 +594,6 @@ const getContentTypeTagType = (type) => {
     marketing: "danger",
   };
   return typeMap[type] || "info";
-};
-
-/**
- * 格式化内容显示
- */
-const formatContent = (content) => {
-  if (!content) return "";
-  // 如果已经是HTML，直接返回
-  if (content.includes("<")) return content;
-  // 否则将换行转换为<br>
-  return content.replace(/\n/g, "<br>");
 };
 
 /**
@@ -658,7 +703,8 @@ const handleGenerate = async () => {
       summary: form.value.summary,
       keywords: form.value.keywords,
     };
-    if (form.value.dataSource.length > 0) payload.source_data_ids = form.value.dataSource;
+    if (form.value.dataSource.length > 0)
+      payload.source_data_ids = form.value.dataSource;
     const response = await api.aiGeneration.generateContent(payload);
 
     clearInterval(progressInterval);
@@ -718,93 +764,6 @@ const handleGenerate = async () => {
     generateProgressText.value = "";
     workflowStore.updateGenerationState({ isGenerating: false });
   }
-};
-
-/**
- * 生成模拟内容
- */
-const generateMockContent = () => {
-  const typeContent = {
-    article: {
-      title: "深度分析：行业发展趋势与机遇",
-      content: `<h2>引言</h2>
-<p>在当今快速变化的市场环境中，了解行业发展趋势对于企业决策至关重要。本文将从多个维度分析当前行业现状，并展望未来发展方向。</p>
-
-<h3>一、市场现状分析</h3>
-<p>根据最新数据显示，行业整体呈现稳步增长态势。主要表现在以下几个方面：</p>
-<ul>
-<li>市场规模持续扩大</li>
-<li>用户需求日益多元化</li>
-<li>技术创新驱动发展</li>
-</ul>
-
-<h3>二、发展趋势预测</h3>
-<p>展望未来，我们认为行业将呈现以下发展趋势：数字化转型加速、智能化应用普及、生态化合作深化。</p>
-
-<h3>三、结语</h3>
-<p>面对机遇与挑战并存的市场环境，企业需要保持敏锐的市场洞察力，积极拥抱变化，才能在竞争中脱颖而出。</p>`,
-    },
-    video: {
-      title: "短视频脚本：产品介绍",
-      content: `【开场】(0-3秒)
-画面：产品特写镜头
-旁白：你还在为XXX烦恼吗？
-
-【痛点】(3-8秒)
-画面：用户使用场景
-旁白：传统方式存在这些问题...
-
-【解决方案】(8-20秒)
-画面：产品功能展示
-旁白：现在，有了我们的产品，一切变得简单...
-
-【行动号召】(20-25秒)
-画面：产品logo + 二维码
-旁白：点击下方链接，立即体验！`,
-    },
-    social: {
-      title: "社交媒体文案",
-      content: `🔥 重磅消息！
-
-今天给大家分享一个超实用的技巧，看完记得点赞收藏哦～
-
-✨ 核心要点：
-1️⃣ 第一点内容
-2️⃣ 第二点内容
-3️⃣ 第三点内容
-
-💡 小贴士：记得关注我，获取更多干货内容！
-
-#话题标签 #热门话题 #干货分享`,
-    },
-    marketing: {
-      title: "营销文案：限时优惠",
-      content: `【限时特惠】仅剩最后24小时！
-
-🎁 活动内容：
-- 全场商品8折起
-- 满299减50
-- 新用户首单立减30
-
-⏰ 活动时间：即日起至本周日
-
-📱 参与方式：
-点击链接直达活动页面，输入优惠码【VIP2024】即可享受专属优惠！
-
-🔥 数量有限，先到先得！`,
-    },
-  };
-
-  const content = typeContent[form.value.contentType] || typeContent.article;
-
-  return {
-    id: Date.now(),
-    title: content.title,
-    content: content.content,
-    type: form.value.contentType,
-    wordCount: content.content.replace(/<[^>]*>/g, "").length,
-    qualityScore: Math.floor(Math.random() * 20) + 75,
-  };
 };
 
 /**
@@ -909,8 +868,8 @@ const loadHistory = async () => {
   await historyList.load();
   // 列表项 Stagger 渐入动画
   nextTick(() => {
-    applyStaggerAnimation('.ai-generation-tab .history-item-compact', {
-      type: 'fade',
+    applyStaggerAnimation(".ai-generation-tab .history-item-compact", {
+      type: "fade",
       delay: 0.04,
       maxItems: 5,
     });
@@ -960,21 +919,6 @@ const handleGoToFullPage = () => {
   });
 };
 
-/**
- * 打开模板库
- */
-const handleOpenTemplates = () => {
-  ElMessage.info("模板库功能开发中...");
-};
-
-/**
- * 刷新数据源
- */
-const refreshDataSources = () => {
-  loadDataSources();
-  ElMessage.success("数据源已刷新");
-};
-
 // 初始化
 onMounted(() => {
   // 加载数据源
@@ -993,10 +937,13 @@ onMounted(() => {
     form.value.title = seed.suggestedTitle || "";
     form.value.summary = seed.summary || "";
     form.value.keywords = (seed.keywords || []).join(", ");
-    const suggestedPlatform = seed.geoSuggestions?.find((value) => platformOptions.includes(value));
+    const suggestedPlatform = seed.geoSuggestions?.find((value) =>
+      platformOptions.includes(value),
+    );
     if (suggestedPlatform) form.value.platform = suggestedPlatform;
     const sourceId = seed.sourceTopic?.id ?? seed.sourceTopic?.source_data_id;
-    if (sourceId !== undefined && sourceId !== null) form.value.dataSource = [sourceId];
+    if (sourceId !== undefined && sourceId !== null)
+      form.value.dataSource = [sourceId];
   }
 
   // 从 store 恢复状态
@@ -1014,11 +961,11 @@ onMounted(() => {
   // 应用涟漪效果到所有按钮
   const { addRipple } = useRipple();
   nextTick(() => {
-    const buttons = document.querySelectorAll('.ai-generation-tab .el-button');
-    buttons.forEach(button => {
-      if (!button.classList.contains('ripple-container')) {
-        button.classList.add('ripple-container');
-        button.addEventListener('click', addRipple);
+    const buttons = document.querySelectorAll(".ai-generation-tab .el-button");
+    buttons.forEach((button) => {
+      if (!button.classList.contains("ripple-container")) {
+        button.classList.add("ripple-container");
+        button.addEventListener("click", addRipple);
       }
     });
   });

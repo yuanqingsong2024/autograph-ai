@@ -53,12 +53,13 @@ async def analyze_content(
         )
 
         # 持久化分析快照，供工作台导入面板复用
+        snapshot_id = None
         try:
             from backend.routers.workspace_import import save_analysis_snapshot
             snapshot_payload = dict(result)
             snapshot_payload["keywords"] = request.keywords or []
             snapshot_payload["title"] = request.title
-            save_analysis_snapshot(
+            snapshot_id = save_analysis_snapshot(
                 current_user["id"], "seo", snapshot_payload,
                 source_content=request.content
             )
@@ -66,8 +67,8 @@ async def analyze_content(
             logger.warning(f"SEO 分析快照持久化失败（不影响分析返回）: {persist_err}")
 
         return BaseResponse(
-            message="内容分析成功",
-            data=result,
+            message="内容分析成功" if snapshot_id else "分析完成，但未能保存至看板",
+            data={**result, "snapshot_id": snapshot_id or None},
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"分析失败: {str(e)}")

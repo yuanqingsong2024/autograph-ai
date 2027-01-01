@@ -7,7 +7,7 @@
  * - no_data：空态图 + 来源标记，不画假趋势
  * - 完成率 < 90% 的空心点标记（图例文案）
  */
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { shallowMount } from "@vue/test-utils";
 import type { TrendData } from "@/api/modules/aiVisibility";
 import AITrendChart from "@/views/GEO/components/AITrendChart.vue";

@@ -1,19 +1,13 @@
 <template>
   <div class="line-chart">
-    <div v-if="!data || data.length === 0" class="empty">
-      暂无数据
-    </div>
+    <div v-if="!data || data.length === 0" class="empty">暂无数据</div>
     <div v-else class="chart-container">
       <div class="chart-info">
         <span class="chart-title">{{ title }}</span>
         <span class="chart-total">{{ total }}</span>
       </div>
       <div class="chart-content">
-        <div
-          v-for="(point, index) in data"
-          :key="index"
-          class="data-point"
-        >
+        <div v-for="(point, index) in data" :key="index" class="data-point">
           <div class="point-marker" />
           <div class="point-info">
             <span class="point-label">{{ point.label || point.name }}</span>
@@ -26,21 +20,29 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from "vue";
 
 interface LineChartProps {
-  data?: Array<{ label?: string; name?: string; value?: number; score?: number }>
-  title?: string
+  data?: Array<{
+    label?: string;
+    name?: string;
+    value?: number;
+    score?: number;
+  }>;
+  title?: string;
 }
 
 const props = withDefaults(defineProps<LineChartProps>(), {
   data: () => [],
-  title: ''
-})
+  title: "",
+});
 
 const total = computed(() => {
-  return props.data.reduce((sum, item) => sum + (item.value || item.score || 0), 0)
-})
+  return props.data.reduce(
+    (sum, item) => sum + (item.value || item.score || 0),
+    0,
+  );
+});
 </script>
 
 <style scoped>

@@ -140,7 +140,32 @@
 
     <!-- 导航菜单 -->
     <el-scrollbar class="sidebar-scrollbar">
-      <nav class="sidebar-nav">
+      <nav
+        v-if="!classic"
+        class="sidebar-nav delivery-nav"
+        aria-label="交付导航"
+      >
+        <div class="nav-section">
+          <router-link
+            v-for="item in deliveryLinks"
+            :key="item.label"
+            :to="destination(item)"
+            class="nav-item"
+            :title="item.label"
+            :aria-label="item.label"
+            :class="{
+              active: item.tab
+                ? route.path === '/geo/promotion' &&
+                  (route.query.tab || 'knowledge') === item.tab
+                : isActive(item.to),
+            }"
+          >
+            <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
+            <span class="nav-text">{{ item.label }}</span>
+          </router-link>
+        </div>
+      </nav>
+      <nav v-else class="sidebar-nav" aria-label="完整导航">
         <!-- 工作台 -->
         <div class="nav-section">
           <div class="nav-section-title" @click="toggleSection('workspace')">
@@ -620,6 +645,15 @@
           </div>
         </div>
       </nav>
+      <button
+        type="button"
+        class="menu-mode"
+        data-testid="menu-mode"
+        :aria-pressed="classic"
+        @click="toggleNavigation"
+      >
+        {{ classic ? "精简导航" : "完整导航" }}
+      </button>
     </el-scrollbar>
 
     <!-- 底部信息 -->
@@ -661,13 +695,55 @@ import {
   DataAnalysis,
   DocumentChecked,
   ArrowDown,
-  ArrowRight,
   Medal,
   Tickets,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();
 const appStore = useAppStore();
+
+const deliveryLinks = [
+  { label: "生产待办", tab: "", icon: DataLine, path: "/dashboard" },
+  { label: "客户项目", tab: "knowledge", icon: Folder },
+  { label: "可见度诊断", tab: "diagnosis", icon: Search },
+  { label: "内容生产", tab: "generation", icon: EditPen },
+  { label: "内容资产", tab: "assets", icon: DocumentChecked },
+  { label: "效果监测", tab: "monitoring", icon: DataLine },
+  { label: "设置", tab: "", icon: Setting },
+].map((item) => ({
+  ...item,
+  to: item.tab ? "/geo/promotion?tab=" + item.tab : item.path || "/settings",
+}));
+
+function destination(item: (typeof deliveryLinks)[number]) {
+  const campaign = route.query?.campaign;
+  if (
+    !item.tab ||
+    route.path !== "/geo/promotion" ||
+    typeof campaign !== "string" ||
+    !/^[1-9]\d*$/.test(campaign)
+  )
+    return item.to;
+  return { path: "/geo/promotion", query: { tab: item.tab, campaign } };
+}
+
+const menuKey = "autograph.navigation.classic";
+const classic = ref(import.meta.env.VITE_CLASSIC_NAV === "true");
+try {
+  const preference = localStorage.getItem(menuKey);
+  if (preference !== null) classic.value = preference === "true";
+} catch {
+  /* 允许关闭持久化的浏览器使用会话内切换 */
+}
+
+function toggleNavigation() {
+  classic.value = !classic.value;
+  try {
+    localStorage.setItem(menuKey, String(classic.value));
+  } catch {
+    /* 只保存在当前页面 */
+  }
+}
 
 // 分组折叠状态
 const collapsedSections = ref<Record<string, boolean>>({
@@ -688,6 +764,17 @@ function isActive(path: string): boolean {
 </script>
 
 <style lang="scss" scoped>
+.menu-mode {
+  background: transparent;
+  color: var(--el-color-primary);
+  border: 0;
+  cursor: pointer;
+  width: 100%;
+  padding: 14px 4px;
+}
+.delivery-nav .nav-item {
+  margin: 6px 0;
+}
 .sidebar {
   height: 100vh;
   width: 100%;

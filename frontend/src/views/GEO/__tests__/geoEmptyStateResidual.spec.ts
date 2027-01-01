@@ -45,7 +45,10 @@ const stubs = {
     props: { disabled: { type: Boolean, default: false } },
     template: `<button class="el-button"><slot /></button>`,
   },
-  "el-icon": { name: "ElIcon", template: `<span class="el-icon"><slot /></span>` },
+  "el-icon": {
+    name: "ElIcon",
+    template: `<span class="el-icon"><slot /></span>`,
+  },
   "el-empty": {
     name: "ElEmpty",
     props: { description: { type: String, default: "" } },
@@ -67,7 +70,10 @@ const stubs = {
     props: { modelValue: { type: Boolean, default: false } },
     template: `<div class="el-dialog" v-if="modelValue"><slot /></div>`,
   },
-  "el-form": { name: "ElForm", template: `<form class="el-form"><slot /></form>` },
+  "el-form": {
+    name: "ElForm",
+    template: `<form class="el-form"><slot /></form>`,
+  },
   "el-form-item": {
     name: "ElFormItem",
     props: { label: { type: String, default: "" } },
@@ -80,7 +86,10 @@ const stubs = {
   },
   PageHeader: {
     name: "PageHeader",
-    props: { title: { type: String, default: "" }, subtitle: { type: String, default: "" } },
+    props: {
+      title: { type: String, default: "" },
+      subtitle: { type: String, default: "" },
+    },
     template: `<header class="page-header"><h1>{{ title }}</h1></header>`,
   },
 };
@@ -124,7 +133,7 @@ describe("C-G3 · /geo/brands 空态收敛", () => {
   });
 
   it("加载中不渲染空态（首帧不闪「暂无品牌」）", async () => {
-    let release: (v: unknown) => void = () => {};
+    let release: (_v: unknown) => void = () => {};
     dashboardMock.getTracked.mockReturnValue(
       new Promise((res) => {
         release = res;
@@ -134,13 +143,17 @@ describe("C-G3 · /geo/brands 空态收敛", () => {
     await wrapper.vm.$nextTick();
 
     // 请求挂起期间：不得出现空态引导，必须有可见加载提示
-    expect(wrapper.find('[data-testid="brands-empty-guide"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="brands-empty-guide"]').exists()).toBe(
+      false,
+    );
     expect(wrapper.find(".loading-placeholder").exists()).toBe(true);
     expect(wrapper.text()).toContain("加载中");
 
     release({ data: { brands: [] } });
     await flushPromises();
-    expect(wrapper.find('[data-testid="brands-empty-guide"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="brands-empty-guide"]').exists()).toBe(
+      true,
+    );
     // 变异：去掉 loading 分支 ⇒ 首帧就渲染空态，转红
   });
 
@@ -150,7 +163,9 @@ describe("C-G3 · /geo/brands 空态收敛", () => {
     });
     const wrapper = mount(BrandTracking, { global: { stubs } });
     await flushPromises();
-    expect(wrapper.find('[data-testid="brands-empty-guide"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="brands-empty-guide"]').exists()).toBe(
+      false,
+    );
   });
 });
 
@@ -179,7 +194,10 @@ describe("C-G3 · /geo/site-audit 与 /geo/eeat 空态引导（源级断言）",
   });
 
   it("两处结果区不再靠固定 min-height 撑出空白", () => {
-    for (const rel of ["src/views/GEOSiteAudit/GEOSiteAudit.vue", "src/views/GEO/EEATChecklist.vue"]) {
+    for (const rel of [
+      "src/views/GEOSiteAudit/GEOSiteAudit.vue",
+      "src/views/GEO/EEATChecklist.vue",
+    ]) {
       const source = readFileSync(resolve(process.cwd(), rel), "utf8");
       // 收敛口径：结果区 min-height 归零，高度由内容决定
       expect(source).toContain("min-height: 0");

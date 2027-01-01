@@ -9,11 +9,7 @@
       ></div>
     </div>
     <div class="skeleton-table-body">
-      <div
-        v-for="row in rows"
-        :key="row"
-        class="skeleton-table-row"
-      >
+      <div v-for="row in rows" :key="row" class="skeleton-table-row">
         <div
           v-for="col in columns"
           :key="col"
@@ -28,9 +24,9 @@
 <script setup>
 /**
  * SkeletonTable - 骨架屏表格组件
- * 
+ *
  * 用于表格数据加载时的占位显示
- * 
+ *
  * @component
  * @example
  * <SkeletonTable :rows="5" :columns="4" />
@@ -62,15 +58,15 @@ const props = defineProps({
     type: Array,
     default: null,
   },
-})
+});
 
 // 获取列宽
 const getColumnWidth = (colIndex) => {
   if (props.columnWidths && props.columnWidths[colIndex - 1]) {
-    return props.columnWidths[colIndex - 1]
+    return props.columnWidths[colIndex - 1];
   }
-  return `${100 / props.columns}%`
-}
+  return `${100 / props.columns}%`;
+};
 </script>
 
 <style lang="scss" scoped>
@@ -107,7 +103,7 @@ const getColumnWidth = (colIndex) => {
   padding: 12px;
   gap: 12px;
   border-bottom: 1px solid var(--el-border-color-lighter);
-  
+
   &:last-child {
     border-bottom: none;
   }

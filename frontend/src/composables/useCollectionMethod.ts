@@ -235,7 +235,9 @@ export function useCollectionMethod() {
    * @param {string} methodType - 采集方式类型 (api/crawler/ai)
    * @returns {ServiceStatus|undefined}
    */
-  const getServiceByMethod = (methodType: string): ServiceStatus | undefined => {
+  const getServiceByMethod = (
+    methodType: string,
+  ): ServiceStatus | undefined => {
     const methodServiceMap: Record<string, string> = {
       api: "juhe",
       crawler: "crawler",
@@ -326,9 +328,10 @@ export function useCollectionMethod() {
     ];
 
     try {
-      const response = (await api.dataCollection.getServicesStatus()) as unknown as ApiResponse<
-        ServiceStatus[]
-      >;
+      const response =
+        (await api.dataCollection.getServicesStatus()) as unknown as ApiResponse<
+          ServiceStatus[]
+        >;
 
       if (response.status === "success" && response.data) {
         serviceStatus.value = response.data;
@@ -440,9 +443,8 @@ export function useCollectionMethod() {
     };
 
     try {
-      const response = (await api.dataCollection.getPreferences()) as unknown as ApiResponse<
-        PreferenceBackendData
-      >;
+      const response =
+        (await api.dataCollection.getPreferences()) as unknown as ApiResponse<PreferenceBackendData>;
 
       if (response.status === "success" && response.data) {
         const d = response.data;
@@ -586,7 +588,9 @@ export function useCollectionMethod() {
           default_method: "auto",
           remember_choice: false,
           cost_warning_threshold: 10.0,
-        } as unknown as Parameters<typeof api.dataCollection.savePreferences>[0]);
+        } as unknown as Parameters<
+          typeof api.dataCollection.savePreferences
+        >[0]);
       } catch (e) {
         log.warn("服务器重置偏好失败:", e);
       }
@@ -624,9 +628,10 @@ export function useCollectionMethod() {
     error.value = null;
 
     try {
-      const response = (await api.dataCollection.health()) as unknown as ApiResponse<{
-        services: ServiceHealth[];
-      }>;
+      const response =
+        (await api.dataCollection.health()) as unknown as ApiResponse<{
+          services: ServiceHealth[];
+        }>;
 
       if (response.status === "success" && response.data?.services) {
         const serviceHealth = response.data.services.find(
@@ -697,9 +702,10 @@ export function useCollectionMethod() {
     error.value = null;
 
     try {
-      const response = (await api.dataCollection.health()) as unknown as ApiResponse<{
-        services: ServiceHealth[];
-      }>;
+      const response =
+        (await api.dataCollection.health()) as unknown as ApiResponse<{
+          services: ServiceHealth[];
+        }>;
 
       if (response.status === "success" && response.data?.services) {
         const results: Record<string, TestResult> = {};

@@ -255,7 +255,12 @@ describe("AIVisibilityResults · 无 run 空态", () => {
 
 describe("AIVisibilityResults · C-S9 引擎名文案映射", () => {
   it("头部引擎名走文案映射：显示「自有模型 API」，不显示技术码 own_model_api", async () => {
-    apiMock.listRuns.mockResolvedValue({ runs: [], total: 0, limit: 20, offset: 0 });
+    apiMock.listRuns.mockResolvedValue({
+      runs: [],
+      total: 0,
+      limit: 20,
+      offset: 0,
+    });
     const wrapper = shallowMount(AIVisibilityResults, {
       global: { stubs: pageStubs },
     });

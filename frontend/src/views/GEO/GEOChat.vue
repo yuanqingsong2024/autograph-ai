@@ -8,7 +8,9 @@
       </div>
       <div class="header-right">
         <span class="status-indicator" :class="{ online: isConnected }"></span>
-        <span class="status-text">{{ isConnected ? '在线' : '连接中...' }}</span>
+        <span class="status-text">{{
+          isConnected ? "在线" : "连接中..."
+        }}</span>
         <!-- N12：任何渲染/历史数据异常都能一键回到可用态，聊天页不再"卡死在白屏" -->
         <el-button size="small" text class="new-chat-btn" @click="startNewChat">
           新建对话
@@ -28,12 +30,14 @@
       <template #title>消息显示异常：{{ renderError }}</template>
       <div class="chat-error-actions">
         <el-button size="small" @click="startNewChat">新建对话</el-button>
-        <el-button size="small" text @click="renderError = ''">继续使用</el-button>
+        <el-button size="small" text @click="renderError = ''"
+          >继续使用</el-button
+        >
       </div>
     </el-alert>
 
     <!-- 消息列表 -->
-    <div class="messages-container" ref="messagesContainer">
+    <div ref="messagesContainer" class="messages-container">
       <div v-if="messages.length === 0" class="empty-state">
         <el-icon class="empty-icon"><ChatLineRound /></el-icon>
         <p>问我任何关于 SEO/GEO 的问题</p>
@@ -52,12 +56,18 @@
         </div>
         <div class="message-content">
           <div class="message-bubble">
-            <MarkdownRenderer v-if="msg.role === 'assistant'" :content="msg.content" />
-            <div v-else v-html="formatMessage(msg.content)"></div>
+            <MarkdownRenderer
+              v-if="msg.role === 'assistant'"
+              :content="msg.content"
+            />
+            <div v-else class="user-text">{{ formatMessage(msg.content) }}</div>
           </div>
 
           <!-- 数据可视化 -->
-          <div v-if="msg.visualization && msg.visualization.type" class="message-visualization">
+          <div
+            v-if="msg.visualization && msg.visualization.type"
+            class="message-visualization"
+          >
             <component
               :is="getChartComponent(msg.visualization.type)"
               :data="msg.visualization.data"
@@ -65,7 +75,10 @@
           </div>
 
           <!-- 建议操作 -->
-          <div v-if="msg.suggestions && msg.suggestions.length" class="message-suggestions">
+          <div
+            v-if="msg.suggestions && msg.suggestions.length"
+            class="message-suggestions"
+          >
             <span class="suggestions-label">建议操作：</span>
             <el-tag
               v-for="(suggestion, idx) in msg.suggestions"
@@ -136,42 +149,42 @@
 <script setup lang="ts">
 /**
  * GEO Chat 组件
- * 
+ *
  * 自然语言查询 SEO/GEO 数据的对话界面
  */
-import { ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
-import { ElIcon } from 'element-plus'
+import { ref, nextTick, onMounted, onUnmounted } from "vue";
+import { ElIcon } from "element-plus";
 import {
   ChatDotRound,
   ChatLineRound,
   User,
   MagicStick,
-  Promotion
-} from '@element-plus/icons-vue'
-import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
-import BarChart from '@/components/charts/BarChart.vue'
-import LineChart from '@/components/charts/LineChart.vue'
-import RadarChart from '@/components/charts/RadarChart.vue'
-import { seoChat } from '@/api/modules/seoGrowth'
-import { extractApiErrorMessage } from '@/utils/api-error'
-import { toDisplayText } from './geoCopyLabels'
+  Promotion,
+} from "@element-plus/icons-vue";
+import MarkdownRenderer from "@/components/MarkdownRenderer.vue";
+import BarChart from "@/components/charts/BarChart.vue";
+import LineChart from "@/components/charts/LineChart.vue";
+import RadarChart from "@/components/charts/RadarChart.vue";
+import { seoChat } from "@/api/modules/seoGrowth";
+import { extractApiErrorMessage } from "@/utils/api-error";
+import { toDisplayText } from "./geoCopyLabels";
 
 // 消息类型
 interface ChatMessage {
-  id: string
-  role: 'user' | 'assistant'
-  content: string
-  createdAt: Date
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: Date;
   visualization?: {
-    type: 'bar_chart' | 'line_chart' | 'radar_chart' | 'table'
-    data: any
-  }
-  suggestions?: string[]
+    type: "bar_chart" | "line_chart" | "radar_chart" | "table";
+    data: any;
+  };
+  suggestions?: string[];
 }
 
 // C-S2：会话草稿持久化（sessionStorage），避免发送失败/刷新后消息丢失
-const CHAT_STORAGE_KEY = 'geo-chat-messages-v1'
-const CHAT_CONV_KEY = 'geo-chat-conversation-id'
+const CHAT_STORAGE_KEY = "geo-chat-messages-v1";
+const CHAT_CONV_KEY = "geo-chat-conversation-id";
 
 /**
  * N12 根因兜底：sessionStorage 是**跨刷新存活**的用户数据。
@@ -185,44 +198,52 @@ const CHAT_CONV_KEY = 'geo-chat-conversation-id'
  * 让页面在任何历史脏数据下都能重新进入。
  */
 function normalizePersistedMessage(raw: unknown): ChatMessage | null {
-  if (!raw || typeof raw !== 'object') return null
-  const item = raw as Record<string, unknown>
-  const role = item.role === 'assistant' ? 'assistant' : item.role === 'user' ? 'user' : null
-  if (!role) return null
-  const content = toDisplayText(item.content)
-  if (!content) return null
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Record<string, unknown>;
+  const role =
+    item.role === "assistant"
+      ? "assistant"
+      : item.role === "user"
+        ? "user"
+        : null;
+  if (!role) return null;
+  const content = toDisplayText(item.content);
+  if (!content) return null;
   const createdAt = new Date(
-    typeof item.createdAt === 'string' || typeof item.createdAt === 'number'
+    typeof item.createdAt === "string" || typeof item.createdAt === "number"
       ? item.createdAt
       : Date.now(),
-  )
+  );
   return {
-    id: typeof item.id === 'string' && item.id ? item.id : `${role}-${Math.random().toString(36).slice(2)}`,
+    id:
+      typeof item.id === "string" && item.id
+        ? item.id
+        : `${role}-${Math.random().toString(36).slice(2)}`,
     role,
     content,
     createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
-  }
+  };
 }
 
 function loadPersistedMessages(): ChatMessage[] {
   try {
-    const raw = sessionStorage.getItem(CHAT_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
     return parsed
       .map(normalizePersistedMessage)
-      .filter((m): m is ChatMessage => m !== null)
+      .filter((m): m is ChatMessage => m !== null);
   } catch {
     // JSON 损坏 ⇒ 视为无历史，绝不让页面因为历史数据而白屏
-    return []
+    return [];
   }
 }
 
 function persistMessages(list: ChatMessage[]): void {
   try {
     // 只保留最近 50 条，避免 sessionStorage 溢出
-    sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(list.slice(-50)))
+    sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(list.slice(-50)));
   } catch {
     // 存储失败不阻断对话
   }
@@ -230,20 +251,20 @@ function persistMessages(list: ChatMessage[]): void {
 
 // Props
 interface Props {
-  orgId?: string
+  orgId?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  orgId: ''
-})
+  orgId: "",
+});
 
 // 状态
-const messagesContainer = ref<HTMLElement>()
-const inputMessage = ref('')
-const isLoading = ref(false)
-const isTyping = ref(false)
-const isConnected = ref(false)
-const messages = ref<ChatMessage[]>(loadPersistedMessages())
+const messagesContainer = ref<HTMLElement>();
+const inputMessage = ref("");
+const isLoading = ref(false);
+const isTyping = ref(false);
+const isConnected = ref(false);
+const messages = ref<ChatMessage[]>(loadPersistedMessages());
 
 /**
  * N12：会话 ID 的读取也必须兜住。
@@ -253,13 +274,13 @@ const messages = ref<ChatMessage[]>(loadPersistedMessages())
  */
 function readPersistedConversationId(): string {
   try {
-    return sessionStorage.getItem(CHAT_CONV_KEY) || ''
+    return sessionStorage.getItem(CHAT_CONV_KEY) || "";
   } catch {
-    return ''
+    return "";
   }
 }
 
-const conversationId = ref<string>(readPersistedConversationId())
+const conversationId = ref<string>(readPersistedConversationId());
 
 /**
  * N12：消息区渲染异常的唯一出口。
@@ -267,51 +288,48 @@ const conversationId = ref<string>(readPersistedConversationId())
  * 整个 `.geo-chat` 主区被 Vue 的渲染错误清空，用户既看不到历史也看不到输入框。
  * 现在任何渲染/格式化异常都会落到这条可读横幅上，并且始终保留输入区。
  */
-const renderError = ref('')
+const renderError = ref("");
 
 // 快捷问题
 const quickActions = [
-  { label: '本周关键词表现', prompt: '本周表现最好的关键词是什么？' },
-  { label: 'E-E-A-T 评估', prompt: '我的内容 E-E-A-T 评分如何？' },
-  { label: 'GEO 分数', prompt: '我的 GEO 可引用性分数是多少？' },
-  { label: '内容建议', prompt: '有哪些内容可以改进？' }
-]
+  { label: "本周关键词表现", prompt: "本周表现最好的关键词是什么？" },
+  { label: "E-E-A-T 评估", prompt: "我的内容 E-E-A-T 评分如何？" },
+  { label: "GEO 分数", prompt: "我的 GEO 可引用性分数是多少？" },
+  { label: "内容建议", prompt: "有哪些内容可以改进？" },
+];
 
 // 图表组件映射
 const chartComponents: Record<string, any> = {
   bar_chart: BarChart,
   line_chart: LineChart,
-  radar_chart: RadarChart
-}
+  radar_chart: RadarChart,
+};
 
-const getChartComponent = (type: string) => chartComponents[type] || null
+const getChartComponent = (type: string) => chartComponents[type] || null;
 
-// 格式化消息（支持简单的 Markdown 风格）
+// 用户消息按原始文本显示，助手消息使用 MarkdownRenderer。
 function formatMessage(content: string): string {
   // N12：历史脏数据里 content 可能是对象 ⇒ 直接 .replace 会抛错并白屏
   try {
-    return toDisplayText(content)
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.*?)\*/g, '<em>$1</em>')
-      .replace(/\n/g, '<br>')
+    return toDisplayText(content);
   } catch (error: any) {
     // 兜底：宁可显示纯文本，也不让整块主区因一条脏消息消失
-    renderError.value = error?.message || '消息内容无法渲染'
-    return ''
+    renderError.value = error?.message || "消息内容无法渲染";
+    return "";
   }
 }
 
 // 新建对话：清空历史与持久化（N12 的恢复出口）
 function startNewChat() {
-  messages.value = []
-  conversationId.value = ''
-  inputMessage.value = ''
-  renderError.value = ''
-  isTyping.value = false
-  isLoading.value = false
+  messages.value = [];
+  conversationId.value = "";
+  inputMessage.value = "";
+  renderError.value = "";
+  isTyping.value = false;
+  isLoading.value = false;
   try {
-    sessionStorage.removeItem(CHAT_STORAGE_KEY)
-    sessionStorage.removeItem(CHAT_CONV_KEY)
+    sessionStorage.removeItem(CHAT_STORAGE_KEY);
+    sessionStorage.removeItem(CHAT_CONV_KEY);
   } catch {
     // 存储不可用时仍允许在内存里开始新对话
   }
@@ -319,10 +337,10 @@ function startNewChat() {
 
 // 格式化时间
 function formatTime(date: Date): string {
-  return new Date(date).toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  return new Date(date).toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 // 发送消息
@@ -333,114 +351,128 @@ function formatTime(date: Date): string {
 // 这里的入参防御是第二道防线：即便将来别处再漏写括号，也绝不会把事件对象发给后端。
 async function sendMessage(text?: string) {
   // 非字符串入参一律视为「未传文本」：事件对象 / null / undefined 都不得进入请求体
-  const explicitText = typeof text === 'string' ? text : ''
-  const message = explicitText || inputMessage.value.trim()
-  if (!message || isLoading.value) return
+  const explicitText = typeof text === "string" ? text : "";
+  const message = explicitText || inputMessage.value.trim();
+  if (!message || isLoading.value) return;
 
   // C-S2：先记住用户这次输入，失败时原样还回输入框（不再「一发失败就没了」）
-  const pendingInput = inputMessage.value
-  inputMessage.value = ''
-  
+  const pendingInput = inputMessage.value;
+  inputMessage.value = "";
+
   // 添加用户消息
   const userMessage: ChatMessage = {
     id: `user-${Date.now()}`,
-    role: 'user',
+    role: "user",
     content: message,
-    createdAt: new Date()
-  }
-  messages.value.push(userMessage)
-  persistMessages(messages.value)
+    createdAt: new Date(),
+  };
+  messages.value.push(userMessage);
+  persistMessages(messages.value);
 
   // 滚动到底部
-  await nextTick()
-  scrollToBottom()
+  await nextTick();
+  scrollToBottom();
 
-  isLoading.value = true
-  isTyping.value = true
-  isConnected.value = true
+  isLoading.value = true;
+  isTyping.value = true;
+  isConnected.value = true;
 
   try {
-    const data = await seoChat.send(message, props.orgId || '', conversationId.value)
-    const payload = (data as any)?.data ?? data
+    const data = await seoChat.send(
+      message,
+      props.orgId || "",
+      conversationId.value,
+    );
+    const payload = (data as any)?.data ?? data;
     if (!payload || (payload.content === undefined && !payload.id)) {
-      throw new Error((data as any)?.error || (data as any)?.message || '聊天服务无有效响应')
+      throw new Error(
+        (data as any)?.error || (data as any)?.message || "聊天服务无有效响应",
+      );
     }
 
     const assistantMessage: ChatMessage = {
       id: payload.id || `assistant-${Date.now()}`,
-      role: 'assistant',
+      role: "assistant",
       // C-S2：content 必须是字符串，非字符串（对象/数组）时序列化，避免渲染层抛错导致主区变空白
-      content: typeof payload.content === 'string'
-        ? payload.content
-        : (payload.content == null ? '' : JSON.stringify(payload.content)),
+      content:
+        typeof payload.content === "string"
+          ? payload.content
+          : payload.content == null
+            ? ""
+            : JSON.stringify(payload.content),
       createdAt: payload.created_at ? new Date(payload.created_at) : new Date(),
       visualization: undefined,
       suggestions: undefined,
-    }
-    const attachments = payload.attachments || []
-    const viz = attachments.find((a: any) => a?.type === 'visualization' || String(a?.type || '').includes('chart'))
+    };
+    const attachments = payload.attachments || [];
+    const viz = attachments.find(
+      (a: any) =>
+        a?.type === "visualization" || String(a?.type || "").includes("chart"),
+    );
     if (viz?.data) {
       assistantMessage.visualization = {
-        type: viz.data.type || viz.type || 'bar_chart',
+        type: viz.data.type || viz.type || "bar_chart",
         data: viz.data.data || viz.data,
-      }
+      };
     }
-    messages.value.push(assistantMessage)
-    persistMessages(messages.value)
+    messages.value.push(assistantMessage);
+    persistMessages(messages.value);
     if (payload.conversation_id) {
-      conversationId.value = payload.conversation_id
-      sessionStorage.setItem(CHAT_CONV_KEY, payload.conversation_id)
+      conversationId.value = payload.conversation_id;
+      sessionStorage.setItem(CHAT_CONV_KEY, payload.conversation_id);
     } else if (!conversationId.value) {
-      conversationId.value = payload.id || `conv-${Date.now()}`
-      sessionStorage.setItem(CHAT_CONV_KEY, conversationId.value)
+      conversationId.value = payload.id || `conv-${Date.now()}`;
+      sessionStorage.setItem(CHAT_CONV_KEY, conversationId.value);
     }
   } catch (error: any) {
-    console.error('发送消息失败:', error)
-    isConnected.value = false
+    console.error("发送消息失败:", error);
+    isConnected.value = false;
     // C-S2：失败必须给可读原因，且不得清空主内容区/丢消息
-    const errText =
-      extractApiErrorMessage(error, '聊天服务暂时不可用，请稍后重试。')
+    const errText = extractApiErrorMessage(
+      error,
+      "聊天服务暂时不可用，请稍后重试。",
+    );
     const errorMessage: ChatMessage = {
       id: `error-${Date.now()}`,
-      role: 'assistant',
+      role: "assistant",
       content: `抱歉，无法获取回复：${errText}`,
-      createdAt: new Date()
-    }
-    messages.value.push(errorMessage)
-    persistMessages(messages.value)
+      createdAt: new Date(),
+    };
+    messages.value.push(errorMessage);
+    persistMessages(messages.value);
     // C-S2：把用户这次输入原样还回输入框，失败后可一键重发
-    if (pendingInput) inputMessage.value = pendingInput
-    renderError.value = errText
-    scrollToBottom()
+    if (pendingInput) inputMessage.value = pendingInput;
+    renderError.value = errText;
+    scrollToBottom();
   } finally {
-    isLoading.value = false
-    isTyping.value = false
-    await nextTick()
-    scrollToBottom()
+    isLoading.value = false;
+    isTyping.value = false;
+    await nextTick();
+    scrollToBottom();
   }
 }
 
 // 处理建议点击
 function handleSuggestion(suggestion: string) {
-  sendMessage(suggestion)
+  sendMessage(suggestion);
 }
 
 // 滚动到底部
 function scrollToBottom() {
   if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
   }
 }
 
 // 生命周期
 onMounted(() => {
-  isConnected.value = true
-  scrollToBottom()
-})
+  isConnected.value = true;
+  scrollToBottom();
+});
 
 onUnmounted(() => {
-  isConnected.value = false
-})
+  isConnected.value = false;
+});
 </script>
 
 <style scoped>
@@ -567,10 +599,18 @@ onUnmounted(() => {
 }
 
 .message.assistant .message-avatar {
-  background: linear-gradient(135deg, var(--action-primary) 0%, var(--action-primary-active) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--action-primary) 0%,
+    var(--action-primary-active) 100%
+  );
   color: var(--text-inverse);
 }
 
+.user-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .message-content {
   max-width: 70%;
 }
@@ -622,8 +662,14 @@ onUnmounted(() => {
 }
 
 @keyframes typing {
-  0%, 60%, 100% { transform: translateY(0); }
-  30% { transform: translateY(-8px); }
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-8px);
+  }
 }
 
 /* 可视化 */

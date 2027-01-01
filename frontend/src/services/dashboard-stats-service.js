@@ -97,7 +97,9 @@ export class DashboardStatsService {
    */
   static async getSnapshot(options = {}) {
     const activityLimit = options.activityLimit || 5;
-    const period = PERIOD_DAYS[options.period] ? options.period : DEFAULT_PERIOD;
+    const period = PERIOD_DAYS[options.period]
+      ? options.period
+      : DEFAULT_PERIOD;
     const days = PERIOD_DAYS[period];
     // 第一页同时服务「最近活动」与「趋势序列」：一次请求两个用途，不重复拉取。
     const pageSize = Math.max(TREND_PAGE_SIZE, activityLimit);
@@ -144,7 +146,10 @@ export class DashboardStatsService {
     const collectionList = this.readList(collection, "data-collection/list");
     const generationList = this.readList(generation, "ai-generation/list");
     const publishingList = this.readList(publishing, "publishing/list");
-    const collectionTodayList = this.readList(collectionToday, "data-collection/list(today)");
+    const collectionTodayList = this.readList(
+      collectionToday,
+      "data-collection/list(today)",
+    );
 
     const generationData = this.readPayload(generationStats);
     const publishingData = this.readPayload(publishingStats);
@@ -339,7 +344,10 @@ export class DashboardStatsService {
         total: this.toNumber(payload?.total),
       };
     } catch (error) {
-      log.warn(`趋势分页失败（${source.url} page=${page}），保留已聚合的真实部分`, error);
+      log.warn(
+        `趋势分页失败（${source.url} page=${page}），保留已聚合的真实部分`,
+        error,
+      );
       return null;
     }
   }
@@ -374,7 +382,9 @@ export class DashboardStatsService {
 
   /** 平台分布：来自 /publishing/stats 的 platforms 分组计数（真实 SQL GROUP BY） */
   static readPlatformDistribution(publishingData) {
-    const rows = Array.isArray(publishingData?.platforms) ? publishingData.platforms : [];
+    const rows = Array.isArray(publishingData?.platforms)
+      ? publishingData.platforms
+      : [];
     return rows
       .map((row) => ({
         name: String(row?.name ?? "").trim() || "未知平台",
@@ -546,16 +556,23 @@ export class DashboardStatsService {
       id: 0,
       type: ACTIVITY_TYPES.generation,
       title: `生成：${truncate(item.title) || "AI 内容"}`,
-      description: words > 0 ? `${typeText} · ${words} 字` : `${typeText} · 已生成`,
+      description:
+        words > 0 ? `${typeText} · ${words} 字` : `${typeText} · 已生成`,
       time: time || new Date(),
-      status: normalizeStatus(item.status, ["completed", "published", "success"]),
+      status: normalizeStatus(item.status, [
+        "completed",
+        "published",
+        "success",
+      ]),
     };
   }
 
   /** 发布记录 → 活动视图模型 */
   static toPublishingActivity(item) {
     if (!item) return null;
-    const time = toDate(item.publish_time || item.published_time || item.created_at);
+    const time = toDate(
+      item.publish_time || item.published_time || item.created_at,
+    );
     return {
       id: 0,
       type: ACTIVITY_TYPES.publishing,

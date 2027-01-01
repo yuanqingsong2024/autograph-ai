@@ -45,7 +45,7 @@
  *
  * 根据当前标签页显示上下文感知的快速操作
  * - 采集标签页: 快速采集、刷新数据操作 (Requirements 6.1)
- * - 生成标签页: 快速生成、模板库操作 (Requirements 6.2)
+ * - 生成标签页: 快速生成、编辑内容 (Requirements 6.2)
  * - 发布标签页: 快速发布、定时发布操作 (Requirements 6.3)
  * - 点击执行对应操作或跳转 (Requirements 6.4)
  *
@@ -60,7 +60,6 @@ import {
   Collection,
   Refresh,
   MagicStick,
-  Document,
   EditPen,
   Histogram,
   Upload,
@@ -156,15 +155,6 @@ const executeGenerationAction = (actionKey) => {
       workflowStore.executePrimaryAction("generation");
       ElMessage.info("正在启动AI生成...");
       break;
-    case "template-library":
-      // 打开模板库
-      workflowStore.switchTab("generation");
-      emit("action-click", {
-        key: actionKey,
-        action: "open-template-library",
-        tab: "generation",
-      });
-      break;
     case "edit-content":
       // 编辑内容 - 跳转到内容库
       router.push({ path: "/content-library", query: { type: "generated" } });
@@ -244,14 +234,6 @@ const generationActions = [
     icon: MagicStick,
     iconClass: "icon-primary",
     handler: () => executeGenerationAction("quick-generate"),
-  },
-  {
-    key: "template-library",
-    label: "模板库",
-    description: "浏览和选择内容模板",
-    icon: Document,
-    iconClass: "icon-success",
-    handler: () => executeGenerationAction("template-library"),
   },
   {
     key: "edit-content",

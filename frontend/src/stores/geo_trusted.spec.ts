@@ -24,24 +24,56 @@ const mockPost = request.post as ReturnType<typeof vi.fn>;
 function makeBrandList() {
   return {
     item: {
-      campaign: { id: 10, name: "活动A", status: "active", locale: "zh-CN", created_at: "2026-01-01T00:00:00Z" },
+      campaign: {
+        id: 10,
+        name: "活动A",
+        status: "active",
+        locale: "zh-CN",
+        created_at: "2026-01-01T00:00:00Z",
+      },
       brand: {
-        id: 1, user_id: 1, canonical_name: "测试品牌", website_url: null,
-        locale: "zh-CN", aliases: null, industry: null, description: null,
-        created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+        id: 1,
+        user_id: 1,
+        canonical_name: "测试品牌",
+        website_url: null,
+        locale: "zh-CN",
+        aliases: null,
+        industry: null,
+        description: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
       },
     },
     res: {
-      success: true, message: "ok", data: {
-        items: [{
-          campaign: { id: 10, name: "活动A", status: "active", locale: "zh-CN", created_at: "2026-01-01T00:00:00Z" },
-          brand: {
-            id: 1, user_id: 1, canonical_name: "测试品牌", website_url: null,
-            locale: "zh-CN", aliases: null, industry: null, description: null,
-            created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+      success: true,
+      message: "ok",
+      data: {
+        items: [
+          {
+            campaign: {
+              id: 10,
+              name: "活动A",
+              status: "active",
+              locale: "zh-CN",
+              created_at: "2026-01-01T00:00:00Z",
+            },
+            brand: {
+              id: 1,
+              user_id: 1,
+              canonical_name: "测试品牌",
+              website_url: null,
+              locale: "zh-CN",
+              aliases: null,
+              industry: null,
+              description: null,
+              created_at: "2026-01-01T00:00:00Z",
+              updated_at: "2026-01-01T00:00:00Z",
+            },
           },
-        }] as never[],
-        total: 1, limit: 20, offset: 0,
+        ] as never[],
+        total: 1,
+        limit: 20,
+        offset: 0,
       },
     },
   };
@@ -63,12 +95,14 @@ describe("GeoTrustedStore", () => {
         if (url.includes("/brands")) return Promise.resolve(res);
         if (url.includes("/question-sets")) {
           return Promise.resolve({
-            success: true, message: "ok",
+            success: true,
+            message: "ok",
             data: { items: [], total: 0, limit: 20, offset: 0 },
           });
         }
         return Promise.resolve({
-          success: true, message: "ok",
+          success: true,
+          message: "ok",
           data: { items: [], total: 0, limit: 20, offset: 0 },
         });
       });
@@ -82,8 +116,15 @@ describe("GeoTrustedStore", () => {
       expect(store.currentCampaignId).toBe(10);
       expect(store.currentBrand?.brand.canonical_name).toBe("测试品牌");
       // 调用过至少一次知识库/问题集的 GET
-      const brandCalls = mockGet.mock.calls.filter((c) => String(c[0]).includes("/brands"));
-      expect(brandCalls.length).toBeGreaterThan(0);
+      const brandCalls = mockGet.mock.calls.filter((c) =>
+        String(c[0]).includes("/brands"),
+      );
+      expect(brandCalls.map((c) => c[0])).toContain(
+        "/geo-promotion/brands/1/knowledge-bases",
+      );
+      expect(brandCalls.map((c) => c[0])).not.toContain(
+        "/geo-promotion/brands/10/knowledge-bases",
+      );
       void item;
     });
   });
@@ -91,7 +132,8 @@ describe("GeoTrustedStore", () => {
   describe("指标空态", () => {
     it("没有指标时保持 null，不生成默认 0% 值", async () => {
       mockGet.mockResolvedValue({
-        success: true, message: "ok",
+        success: true,
+        message: "ok",
         data: { items: [], total: 0, limit: 20, offset: 0 },
       });
       const store = useGeoTrustedStore();
@@ -115,7 +157,8 @@ describe("GeoTrustedStore", () => {
   describe("reset 清空缓存", () => {
     it("登出/切换用户时清空全部服务端事实缓存", async () => {
       mockGet.mockResolvedValue({
-        success: true, message: "ok",
+        success: true,
+        message: "ok",
         data: { items: [], total: 0, limit: 20, offset: 0 },
       });
       const store = useGeoTrustedStore();
@@ -129,10 +172,15 @@ describe("GeoTrustedStore", () => {
   describe("写操作分发到正确方法", () => {
     it("POST 创建采样运行并返回新 Run ID", async () => {
       mockPost.mockResolvedValue({
-        success: true, message: "已创建",
-        data: { id: 99, status: "queued", source_type: "model_api", purpose: "baseline" },
+        success: true,
+        message: "已创建",
+        data: {
+          id: 99,
+          status: "queued",
+          source_type: "model_api",
+          purpose: "baseline",
+        },
       });
-      const store = useGeoTrustedStore();
       // 通过原生 request.post 验证端到端 payload 形状
       const payload = {
         campaign_id: 10,
@@ -143,7 +191,8 @@ describe("GeoTrustedStore", () => {
       const res = await request.post("/geo-promotion/sampling/runs", payload);
       expect(res.data.id).toBe(99);
       expect(mockPost).toHaveBeenCalledWith(
-        "/geo-promotion/sampling/runs", payload
+        "/geo-promotion/sampling/runs",
+        payload,
       );
     });
   });
@@ -154,18 +203,32 @@ describe("GeoTrustedStore", () => {
       mockGet.mockImplementation((url: string) => {
         if (url.includes("/question-sets")) {
           return Promise.resolve({
-            success: true, message: "ok",
+            success: true,
+            message: "ok",
             data: {
               items: [
-                { id: 3, campaign_id: 10, brand_profile_id: 1, name: "QA复验-问题集", locale: "zh-CN", version: 1, status: "draft", set_hash: null, created_at: "2026-01-01T00:00:00Z" },
+                {
+                  id: 3,
+                  campaign_id: 10,
+                  brand_profile_id: 1,
+                  name: "QA复验-问题集",
+                  locale: "zh-CN",
+                  version: 1,
+                  status: "draft",
+                  set_hash: null,
+                  created_at: "2026-01-01T00:00:00Z",
+                },
               ] as never[],
-              total: 1, limit: 20, offset: 0,
+              total: 1,
+              limit: 20,
+              offset: 0,
             },
           });
         }
         if (url.includes("/brands")) return Promise.resolve(res);
         return Promise.resolve({
-          success: true, message: "ok",
+          success: true,
+          message: "ok",
           data: { items: [], total: 0, limit: 20, offset: 0 },
         });
       });
@@ -175,8 +238,8 @@ describe("GeoTrustedStore", () => {
       await store.fetchQuestionSets(10); // 传 campaignId=10
 
       // 关键断言：list 接口形参是 brand_id，应请求 /brands/1/question-sets
-      const qsCalls = mockGet.mock.calls.filter(
-        (c) => String(c[0]).endsWith("/question-sets"),
+      const qsCalls = mockGet.mock.calls.filter((c) =>
+        String(c[0]).endsWith("/question-sets"),
       );
       expect(qsCalls.length).toBe(1);
       const qsUrl = String(qsCalls[0]?.[0]);
@@ -194,7 +257,9 @@ describe("GeoTrustedStore", () => {
       await store.fetchBrands();
       // 传入一个没有任何品牌档案对应的 campaign
       await store.fetchQuestionSets(9999);
-      const qsCalls = mockGet.mock.calls.filter((c) => String(c[0]).endsWith("/question-sets"));
+      const qsCalls = mockGet.mock.calls.filter((c) =>
+        String(c[0]).endsWith("/question-sets"),
+      );
       expect(qsCalls.length).toBe(0); // 不应用错误的 brand_id 打接口
       expect(store.questionSets).toEqual([]);
     });
@@ -204,18 +269,32 @@ describe("GeoTrustedStore", () => {
       mockGet.mockImplementation((url: string) => {
         if (String(url).endsWith("/question-sets")) {
           return Promise.resolve({
-            success: true, message: "ok",
+            success: true,
+            message: "ok",
             data: {
               items: [
-                { id: 3, campaign_id: 10, brand_profile_id: 1, name: "QA复验-问题集", locale: "zh-CN", version: 1, status: "frozen", set_hash: "abc123", created_at: "2026-01-01T00:00:00Z" },
+                {
+                  id: 3,
+                  campaign_id: 10,
+                  brand_profile_id: 1,
+                  name: "QA复验-问题集",
+                  locale: "zh-CN",
+                  version: 1,
+                  status: "frozen",
+                  set_hash: "abc123",
+                  created_at: "2026-01-01T00:00:00Z",
+                },
               ] as never[],
-              total: 1, limit: 20, offset: 0,
+              total: 1,
+              limit: 20,
+              offset: 0,
             },
           });
         }
         if (url.includes("/brands")) return Promise.resolve(res);
         return Promise.resolve({
-          success: true, message: "ok",
+          success: true,
+          message: "ok",
           data: { items: [], total: 0, limit: 20, offset: 0 },
         });
       });
@@ -223,11 +302,43 @@ describe("GeoTrustedStore", () => {
       const store = useGeoTrustedStore();
       // 首次选择：brands 为空，setCampaign 内部须先 fetchBrands 再 fetchQuestionSets
       await store.setCampaign(10);
-      const qsCalls = mockGet.mock.calls.filter((c) => String(c[0]).endsWith("/question-sets"));
+      const qsCalls = mockGet.mock.calls.filter((c) =>
+        String(c[0]).endsWith("/question-sets"),
+      );
       expect(qsCalls.length).toBe(1);
       expect(String(qsCalls[0]?.[0])).toContain("/brands/1/question-sets"); // 解析出真实 brand.id
       expect(store.questionSets.length).toBe(1);
       expect(store.questionSets[0]?.status).toBe("frozen"); // 冻结态可正确回填表格
     });
   });
+});
+
+it("切换项目丢弃旧请求和当前账号无权访问的项目", async () => {
+  setActivePinia(createPinia());
+  const store = useGeoTrustedStore();
+  const a = makeBrandList().item;
+  const b = makeBrandList().item;
+  b.campaign.id = 11;
+  b.brand.canonical_name = "品牌乙";
+  store.brands = [a, b];
+  const empty = { data: { items: [], total: 0 } };
+  mockGet.mockResolvedValue(empty);
+  await store.setCampaign(10);
+  let finish!: (_value: unknown) => void;
+  mockGet.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const pending = store.fetchAssets(10);
+  await store.setCampaign(11);
+  finish({ data: { items: [{ id: 88, campaign_id: 10 }] } });
+  await pending;
+  expect(store.currentBrand?.brand.canonical_name).toBe("品牌乙");
+  expect(store.assets).toEqual([]);
+  mockGet.mockResolvedValueOnce({ data: { items: [a, b], total: 2 } });
+  await store.setCampaign(88);
+  expect(store.currentCampaignId).toBeNull();
+  expect(store.error).toContain("不可访问");
 });

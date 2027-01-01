@@ -43,7 +43,12 @@ import { normalizePlatformAttribution } from "../platformAttribution";
 const BACKEND_PLATFORMS = [
   { id: "doubao", name: "豆包", provider: "字节跳动", status: "active" },
   { id: "claude", name: "Claude", provider: "Anthropic", status: "active" },
-  { id: "hailuoai", name: "Claude", provider: "字节跳动", status: "coming_soon" },
+  {
+    id: "hailuoai",
+    name: "Claude",
+    provider: "字节跳动",
+    status: "coming_soon",
+  },
   { id: "gemini", name: "Gemini", provider: "Google", status: "active" },
 ];
 
@@ -102,7 +107,10 @@ const buttonStub = {
 };
 const tooltipStub = {
   name: "ElTooltip",
-  props: { content: { type: String, default: "" }, disabled: { type: Boolean, default: true } },
+  props: {
+    content: { type: String, default: "" },
+    disabled: { type: Boolean, default: true },
+  },
   template: `<span class="el-tooltip"><slot /></span>`,
 };
 const emptyStub = {
@@ -158,7 +166,7 @@ describe("N15 · 平台归属（组件级，后端错标数据原样喂入）", 
     await flushPromises();
 
     const names = wrapper
-      .findAll('[data-platform-id]')
+      .findAll("[data-platform-id]")
       .map((el) => el.find(".platform-name").text());
     const claudeCount = names.filter((n) => n === "Claude").length;
     expect(claudeCount).toBe(1);
@@ -169,10 +177,14 @@ describe("N15 · 平台归属（组件级，后端错标数据原样喂入）", 
     const wrapper = mountMonitor();
     await flushPromises();
 
-    const cards = wrapper.findAll('[data-platform-id]');
-    const claudeCard = cards.find((c) => c.find(".platform-name").text() === "Claude");
+    const cards = wrapper.findAll("[data-platform-id]");
+    const claudeCard = cards.find(
+      (c) => c.find(".platform-name").text() === "Claude",
+    );
     expect(claudeCard).toBeTruthy();
-    expect(claudeCard!.find(".platform-provider").text()).toContain("Anthropic");
+    expect(claudeCard!.find(".platform-provider").text()).toContain(
+      "Anthropic",
+    );
     expect(claudeCard!.text()).not.toContain("字节跳动");
 
     const bytedanceCards = cards.filter((c) =>
@@ -185,8 +197,12 @@ describe("N15 · 平台归属（组件级，后端错标数据原样喂入）", 
   it("组件内的 displayPlatforms 与纯函数口径一致（防两处真值漂移）", async () => {
     const wrapper = mountMonitor();
     await flushPromises();
-    const ids = wrapper.findAll("[data-platform-id]").map((el) => el.attributes("data-platform-id"));
-    expect(ids).toEqual(normalizePlatformAttribution(BACKEND_PLATFORMS).map((p) => p.id));
+    const ids = wrapper
+      .findAll("[data-platform-id]")
+      .map((el) => el.attributes("data-platform-id"));
+    expect(ids).toEqual(
+      normalizePlatformAttribution(BACKEND_PLATFORMS).map((p) => p.id),
+    );
   });
 });
 
@@ -203,7 +219,9 @@ describe("C-G6 · 品牌与品牌档案打通", () => {
 
     expect(brandMock.list).toHaveBeenCalled();
     expect(wrapper.find('[data-testid="brand-select"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="brand-input-fallback"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="brand-input-fallback"]').exists()).toBe(
+      false,
+    );
 
     const options = wrapper.findAll(".el-option").map((o) => o.text());
     expect(options).toContain("Autograph");
@@ -246,7 +264,9 @@ describe("C-G6 · 品牌与品牌档案打通", () => {
     const wrapper = mountMonitor();
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="brand-input-fallback"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="brand-input-fallback"]').exists()).toBe(
+      true,
+    );
     expect(wrapper.find('[data-testid="brand-select"]').exists()).toBe(false);
     const note = wrapper.find('[data-testid="brand-source-note"]').text();
     expect(note).toContain("品牌档案");
@@ -258,7 +278,11 @@ describe("C-G6 · 品牌与品牌档案打通", () => {
     const wrapper = mountMonitor();
     await flushPromises();
 
-    expect(wrapper.find('[data-testid="brand-input-fallback"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="brand-source-note"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="brand-input-fallback"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find('[data-testid="brand-source-note"]').exists()).toBe(
+      true,
+    );
   });
 });

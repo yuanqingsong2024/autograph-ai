@@ -1,153 +1,162 @@
 <template>
   <div class="dashboard page-background">
     <div class="page-track">
-    <div class="dashboard-toolbar">
-      <div class="dashboard-toolbar-copy">
-        <h1>增长工作台</h1>
-        <p>内容创作与 GEO 增长中心</p>
+      <div class="dashboard-toolbar">
+        <div class="dashboard-toolbar-copy">
+          <h1>增长工作台</h1>
+          <p>内容创作与 GEO 增长中心</p>
+        </div>
+        <div class="dashboard-toolbar-actions">
+          <ClientSpace />
+          <ReviewInbox />
+          <OperationsDesk />
+          <el-select v-model="timeRange" size="small" style="width: 100px">
+            <el-option
+              v-for="opt in timeRangeOptions"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+          <el-tooltip content="指标说明">
+            <el-button size="small" circle @click="showMetricHelp = true">
+              <el-icon><QuestionFilled /></el-icon>
+            </el-button>
+          </el-tooltip>
+        </div>
       </div>
-      <div class="dashboard-toolbar-actions">
-        <el-select v-model="timeRange" size="small" style="width: 100px" @change="handleTimeRangeChange">
-          <el-option
-            v-for="opt in timeRangeOptions"
-            :key="opt.value"
-            :label="opt.label"
-            :value="opt.value"
-          />
-        </el-select>
-        <el-tooltip content="指标说明">
-          <el-button size="small" circle @click="showMetricHelp = true">
-            <el-icon><QuestionFilled /></el-icon>
+
+      <ProductionCenter />
+      <div class="workspace-intro">
+        <ProductNews />
+        <OnboardingGuide />
+      </div>
+
+      <!-- 快捷操作：作为首页唯一任务入口 -->
+      <PageCard class="quick-actions-card" title="快捷操作">
+        <template #actions>
+          <el-button
+            type="primary"
+            size="small"
+            :loading="loading"
+            @click="handleRefresh"
+          >
+            <el-icon><Refresh /></el-icon>
+            刷新
           </el-button>
-        </el-tooltip>
-      </div>
-    </div>
-
-    <!-- 试用引导（新用户首次访问） -->
-    <PageCard v-if="showOnboarding" class="onboarding-card" title="🚀 快速开始">
-      <div class="onboarding-content">
-        <p class="onboarding-desc">选择你的第一个任务，15 分钟内完成一次有价值的分析</p>
-        <div class="onboarding-options">
-          <div class="onboarding-option" @click="startCitabilityScore">
-            <div class="option-icon">
-              <el-icon><Aim /></el-icon>
-            </div>
-            <div class="option-content">
-              <h4>测一篇可引用性</h4>
-              <p>评估内容被 AI 引用摘句的潜力</p>
-            </div>
-            <el-icon class="option-arrow"><ArrowRight /></el-icon>
-          </div>
-          <div class="onboarding-divider">
-            <span>或</span>
-          </div>
-          <div class="onboarding-option" @click="startWebsiteAudit">
-            <div class="option-icon warning">
-              <el-icon><Search /></el-icon>
-            </div>
-            <div class="option-content">
-              <h4>审计我的网站</h4>
-              <p>发现 SEO 问题并获得修复优先级</p>
-            </div>
-            <el-icon class="option-arrow"><ArrowRight /></el-icon>
-          </div>
+          <!-- A-G3：刷新按钮置灰（loading 态）时必须**旁边**有可见原因，⛔ 不只靠 tooltip -->
+          <span v-if="loading" class="refresh-reason" role="status"
+            >正在刷新数据…</span
+          >
+        </template>
+        <div
+          class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions"
+          data-testid="quick-actions"
+        >
+          <!-- 关键词研究 -->
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="keyword-research"
+            aria-label="关键词研究"
+            @click="router.push('/seo/keywords')"
+          >
+            <el-icon class="quick-action-icon"><Key /></el-icon>
+            <span class="quick-action-title">关键词研究</span>
+            <span class="quick-action-desc">发现增长机会</span>
+          </button>
+          <!-- AI 内容创作 -->
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="ai-content-creation"
+            aria-label="AI 内容创作"
+            @click="goToCreationCenter"
+          >
+            <el-icon class="quick-action-icon"><EditPen /></el-icon>
+            <span class="quick-action-title">AI 内容创作</span>
+            <span class="quick-action-desc">采集、撰写与发布</span>
+          </button>
+          <!-- GEO 优化评分 -->
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="geo-optimization"
+            aria-label="GEO 优化评分"
+            @click="router.push('/geo/dashboard')"
+          >
+            <el-icon class="quick-action-icon"><TrendCharts /></el-icon>
+            <span class="quick-action-title">GEO 评分</span>
+            <span class="quick-action-desc">分析可见性</span>
+          </button>
+          <!-- 发布与追踪 -->
+          <button
+            type="button"
+            role="button"
+            class="quick-action"
+            data-action="publish-tracking"
+            aria-label="发布与追踪"
+            @click="router.push('/workspace')"
+          >
+            <el-icon class="quick-action-icon"><Promotion /></el-icon>
+            <span class="quick-action-title">发布追踪</span>
+            <span class="quick-action-desc">管理发布流程</span>
+          </button>
         </div>
-        <div class="onboarding-example">
-          <el-tag size="small" effect="plain" @click="tryWithExample">试用示例</el-tag>
-          <span>或粘贴你自己的 URL 开始</span>
-        </div>
-      </div>
-    </PageCard>
+      </PageCard>
 
-    <!-- 快捷操作：作为首页唯一任务入口 -->
-    <PageCard class="quick-actions-card" title="快捷操作">
-      <template #actions>
-        <el-button type="primary" size="small" @click="handleRefresh" :loading="loading">
-          <el-icon><Refresh /></el-icon>
-          刷新
-        </el-button>
-        <!-- A-G3：刷新按钮置灰（loading 态）时必须**旁边**有可见原因，⛔ 不只靠 tooltip -->
-        <span v-if="loading" class="refresh-reason" role="status">正在刷新数据…</span>
-        <el-button type="primary" size="small" @click="goToCreationCenter">
-          <el-icon><EditPen /></el-icon>
-          开始创作
-        </el-button>
-      </template>
-      <div class="quick-actions l-grid l-grid-gap-2 l-grid-cols-4 l-grid-desktop-4 l-grid-tablet-2 l-grid-mobile-2 compact-actions" data-testid="quick-actions">
-        <!-- 关键词研究 -->
-        <button type="button" role="button" class="quick-action" data-action="keyword-research" aria-label="关键词研究" @click="router.push('/seo/keywords')">
-          <el-icon class="quick-action-icon"><Key /></el-icon>
-          <span class="quick-action-title">关键词研究</span>
-          <span class="quick-action-desc">发现增长机会</span>
-        </button>
-        <!-- AI 内容创作 -->
-        <button type="button" role="button" class="quick-action" data-action="ai-content-creation" aria-label="AI 内容创作" @click="goToCreationCenter">
-          <el-icon class="quick-action-icon"><EditPen /></el-icon>
-          <span class="quick-action-title">AI 内容创作</span>
-          <span class="quick-action-desc">批量生成内容</span>
-        </button>
-        <!-- GEO 优化评分 -->
-        <button type="button" role="button" class="quick-action" data-action="geo-optimization" aria-label="GEO 优化评分" @click="router.push('/geo/dashboard')">
-          <el-icon class="quick-action-icon"><TrendCharts /></el-icon>
-          <span class="quick-action-title">GEO 评分</span>
-          <span class="quick-action-desc">分析可见性</span>
-        </button>
-        <!-- 发布与追踪 -->
-        <button type="button" role="button" class="quick-action" data-action="publish-tracking" aria-label="发布与追踪" @click="router.push('/workspace')">
-          <el-icon class="quick-action-icon"><Promotion /></el-icon>
-          <span class="quick-action-title">发布追踪</span>
-          <span class="quick-action-desc">管理发布流程</span>
-        </button>
-      </div>
-    </PageCard>
+      <!-- 推荐内容与分析 -->
+      <el-tabs v-model="activeTab" class="dashboard-tabs">
+        <el-tab-pane label="概览" name="overview">
+          <OverviewTab v-if="activeTab === 'overview'" />
+        </el-tab-pane>
+        <el-tab-pane label="深入分析" name="analytics">
+          <AnalyticsTab v-if="activeTab === 'analytics'" />
+        </el-tab-pane>
+        <el-tab-pane label="热门话题" name="topics">
+          <RecommendationPanel
+            title="热门话题"
+            type="trending"
+            :limit="8"
+            :show-filters="false"
+            class="recommendation-panel"
+            @topic-click="handleTopicClick"
+          />
+        </el-tab-pane>
+      </el-tabs>
 
-    <!-- 推荐内容与分析 -->
-    <el-tabs v-model="activeTab" class="dashboard-tabs">
-      <el-tab-pane label="概览" name="overview">
-        <OverviewTab v-if="activeTab === 'overview'" />
-      </el-tab-pane>
-      <el-tab-pane label="深入分析" name="analytics">
-        <AnalyticsTab v-if="activeTab === 'analytics'" />
-      </el-tab-pane>
-      <el-tab-pane label="热门话题" name="topics">
-        <RecommendationPanel
-          title="热门话题"
-          type="trending"
-          :limit="8"
-          :show-filters="false"
-          class="recommendation-panel"
-          @topic-click="handleTopicClick"
-        />
-      </el-tab-pane>
-    </el-tabs>
-
-    <!-- 指标说明对话框 -->
-    <el-dialog v-model="showMetricHelp" title="指标说明" width="500px">
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="待发布内容">
-          排队等待发布的内容数量，包括草稿和待审核内容
-        </el-descriptions-item>
-        <el-descriptions-item label="SEO 机会">
-          系统发现的 SEO 优化建议数量，按优先级排列
-        </el-descriptions-item>
-        <el-descriptions-item label="GEO 可见性">
-          内容在生成式搜索引擎中的可见性评分（0-100）
-        </el-descriptions-item>
-        <el-descriptions-item label="快捷操作">
-          一键直达常用功能，减少页面跳转
-        </el-descriptions-item>
-      </el-descriptions>
-      <template #footer>
-        <el-button type="primary" @click="showMetricHelp = false">知道了</el-button>
-      </template>
-    </el-dialog>
-
+      <!-- 指标说明对话框 -->
+      <el-dialog v-model="showMetricHelp" title="指标说明" width="500px">
+        <el-descriptions :column="1" border>
+          <el-descriptions-item label="待发布内容">
+            排队等待发布的内容数量，包括草稿和待审核内容
+          </el-descriptions-item>
+          <el-descriptions-item label="SEO 机会">
+            系统发现的 SEO 优化建议数量，按优先级排列
+          </el-descriptions-item>
+          <el-descriptions-item label="GEO 可见性">
+            内容在生成式搜索引擎中的可见性评分（0-100）
+          </el-descriptions-item>
+          <el-descriptions-item label="快捷操作">
+            一键直达常用功能，减少页面跳转
+          </el-descriptions-item>
+        </el-descriptions>
+        <template #footer>
+          <el-button type="primary" @click="showMetricHelp = false"
+            >知道了</el-button
+          >
+        </template>
+      </el-dialog>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import ProductionCenter from "@/components/ProductionCenter.vue";
+import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -156,57 +165,21 @@ import {
   EditPen,
   Promotion,
   Refresh,
-  Aim,
-  Search,
-  ArrowRight,
   QuestionFilled,
 } from "@element-plus/icons-vue";
+import OnboardingGuide from "@/components/OnboardingGuide.vue";
+import ClientSpace from "@/components/ClientSpace.vue";
+import ReviewInbox from "@/components/ReviewInbox.vue";
+import OperationsDesk from "@/components/OperationsDesk.vue";
+import ProductNews from "@/components/ProductNews.vue";
 import PageCard from "@/components/PageCard.vue";
 import OverviewTab from "./components/OverviewTab.vue";
 import AnalyticsTab from "./components/AnalyticsTab.vue";
 import RecommendationPanel from "@/components/RecommendationPanel.vue";
 import { useDashboardData } from "./composables/useDashboardData";
-import api from "@/api";
-import type { DashboardSummary } from "@/api/modules/dashboard";
-
 const router = useRouter();
 
 const activeTab = ref("overview");
-const loading = ref(false);
-const summary = ref<DashboardSummary | null>(null);
-const showOnboarding = ref(true); // 默认显示引导，后续可对接用户状态
-
-// 数据缓存
-const CACHE_KEY = 'dashboard_summary_cache';
-const CACHE_TTL = 5 * 60 * 1000; // 5 分钟缓存
-interface CacheEntry {
-  data: DashboardSummary;
-  timestamp: number;
-}
-
-function getCachedData(): DashboardSummary | null {
-  try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (!cached) return null;
-    const entry: CacheEntry = JSON.parse(cached);
-    if (Date.now() - entry.timestamp < CACHE_TTL) {
-      return entry.data;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function setCachedData(data: DashboardSummary) {
-  try {
-    const entry: CacheEntry = { data, timestamp: Date.now() };
-    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
-  } catch {
-    // 忽略存储错误
-  }
-}
-
 // 时间范围选择
 /* A-G3：页眉口径必须与下方数据默认口径一致。
    改前：页眉 `timeRange` 默认 `'30d'`，而趋势/深入分析用的 `useDashboardData.trendPeriod`
@@ -214,79 +187,28 @@ function setCachedData(data: DashboardSummary) {
    现在页眉选择器**直接读写** `useDashboardData.trendPeriod`（同一个 ref，不是两份状态同步），
    ⇒ 结构上不可能再出现两套口径；默认值也就等于趋势默认的「近 7 天」。 */
 const timeRangeOptions = [
-  { label: '近 7 天', value: '7d' },
-  { label: '近 30 天', value: '30d' },
-  { label: '近 90 天', value: '90d' },
+  { label: "近 7 天", value: "7d" },
+  { label: "近 30 天", value: "30d" },
+  { label: "近 90 天", value: "90d" },
 ];
 
 // 与页眉同源的趋势周期（概览趋势图 / 深入分析都读它）
-const { trendPeriod, setPeriod: setTrendPeriod } = useDashboardData();
+const {
+  trendPeriod,
+  setPeriod: setTrendPeriod,
+  loading,
+  loadStats,
+} = useDashboardData();
 
-const timeRange = computed<'7d' | '30d' | '90d'>({
-  get: () => (trendPeriod.value as '7d' | '30d' | '90d'),
+const timeRange = computed<"7d" | "30d" | "90d">({
+  get: () => trendPeriod.value as "7d" | "30d" | "90d",
   set: (value) => setTrendPeriod(value),
 });
 
-function handleTimeRangeChange() {
-  // timeRange 的 setter 已经把口径写进同一份 trendPeriod，这里只需重拉页眉汇总
-  // 清空缓存并重新获取
-  localStorage.removeItem(CACHE_KEY);
-  fetchSummary(true);
-  ElMessage.success('正在加载新时间范围数据...');
-}
-
-// 指标说明弹窗
 const showMetricHelp = ref(false);
 
-// 示例 URL
-const EXAMPLE_URL = 'https://example.com';
-
-// 试用引导方法
-function startCitabilityScore() {
-  router.push('/geo/citability');
-}
-
-function startWebsiteAudit() {
-  router.push('/seo/website-audit');
-}
-
-function tryWithExample() {
-  // 跳转到 Citability 页面并预填示例 URL
-  router.push({
-    path: '/geo/citability',
-    query: { url: EXAMPLE_URL }
-  });
-}
-
-// 获取 Dashboard 数据
-async function fetchSummary(forceRefresh = false) {
-  // 非强制刷新时，先尝试缓存
-  if (!forceRefresh) {
-    const cached = getCachedData();
-    if (cached) {
-      summary.value = cached;
-      return;
-    }
-  }
-
-  loading.value = true;
-  try {
-    const res = await api.dashboard.getSummary({ force_refresh: forceRefresh });
-    if (res.data?.data) {
-      summary.value = res.data.data;
-      setCachedData(res.data.data);
-    }
-  } catch (e) {
-    console.error("获取 Dashboard 数据失败", e);
-    ElMessage.error("获取数据失败，请稍后重试");
-  } finally {
-    loading.value = false;
-  }
-}
-
 function handleRefresh() {
-  fetchSummary(true);
-  ElMessage.success("正在刷新数据...");
+  void loadStats();
 }
 
 function goToCreationCenter() {
@@ -296,11 +218,6 @@ function goToCreationCenter() {
 function handleTopicClick(topic: { id: string; title?: string }) {
   ElMessage.info(`已选择话题: ${topic.title || topic.id}`);
 }
-
-// 挂载时获取数据
-onMounted(() => {
-  fetchSummary();
-});
 </script>
 
 <style scoped lang="scss">
@@ -526,7 +443,9 @@ onMounted(() => {
 
 .stat-card.stat-card-clickable {
   cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 
   &:hover {
     border-color: var(--action-primary);
@@ -600,7 +519,10 @@ onMounted(() => {
   cursor: pointer;
   font-family: inherit;
   color: inherit;
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.15s;
   min-height: 64px;
 
   .quick-action-icon {
@@ -776,110 +698,32 @@ onMounted(() => {
   }
 }
 
-/* 试用引导样式 */
-.onboarding-card {
+.workspace-intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
   margin-bottom: 16px;
 }
-
-.onboarding-content {
-  padding: 8px 0;
+.workspace-intro :deep(.welcome),
+.workspace-intro :deep(.news) {
+  width: 100%;
 }
-
-.onboarding-desc {
-  margin: 0 0 20px 0;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.onboarding-options {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.onboarding-option {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  background: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-
-  &:hover {
-    border-color: var(--action-primary);
-    background: var(--surface-sunken);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--action-primary) 15%, transparent);
-  }
-
-  .option-icon {
-    width: 48px;
-    height: 48px;
+@media (max-width: 760px) {
+  .dashboard .dashboard-toolbar,
+  .dashboard .dashboard-toolbar-actions {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, var(--action-primary), var(--action-primary-active));
-    border-radius: 12px;
-    color: var(--el-color-white);
-    font-size: 24px;
-
-    &.warning {
-      background: linear-gradient(135deg, var(--color-warning), var(--color-warning-dark));
-    }
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
   }
-
-  .option-content {
-    flex: 1;
-
-    h4 {
-      margin: 0 0 4px 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    p {
-      margin: 0;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
+  .dashboard .workspace-intro {
+    grid-template-columns: minmax(0, 1fr);
   }
-
-  .option-arrow {
-    font-size: 20px;
-    color: var(--text-muted);
-  }
-}
-
-.onboarding-divider {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--text-muted);
-  font-size: 13px;
-
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border-subtle);
-  }
-}
-
-.onboarding-example {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--text-muted);
-
-  .el-tag {
-    cursor: pointer;
+  .dashboard .page-track {
+    max-width: 100%;
+    min-width: 0;
   }
 }
 </style>

@@ -2,7 +2,7 @@
   <div class="shortcut-hint" @click="toggle">
     <span class="ti ti-keyboard"></span>
   </div>
-  
+
   <el-dialog
     v-model="visible"
     title="快捷键"
@@ -24,44 +24,44 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref } from "vue";
 
-const visible = ref(false)
+const visible = ref(false);
 
 const shortcuts = [
   {
-    title: '全局',
+    title: "全局",
     items: [
-      { key: 'Ctrl/Cmd + K', desc: '打开命令面板' },
-      { key: 'Ctrl/Cmd + /', desc: '显示/隐藏快捷键' },
-      { key: 'Esc', desc: '关闭弹窗' },
-    ]
+      { key: "Ctrl/Cmd + K", desc: "打开命令面板" },
+      { key: "Ctrl/Cmd + /", desc: "显示/隐藏快捷键" },
+      { key: "Esc", desc: "关闭弹窗" },
+    ],
   },
   {
-    title: '创作',
+    title: "创作",
     items: [
-      { key: 'Ctrl/Cmd + Enter', desc: '提交/分析' },
-      { key: 'Ctrl/Cmd + S', desc: '保存内容' },
-      { key: 'Ctrl/Cmd + N', desc: '新建内容' },
-    ]
+      { key: "Ctrl/Cmd + Enter", desc: "提交/分析" },
+      { key: "Ctrl/Cmd + S", desc: "保存内容" },
+      { key: "Ctrl/Cmd + N", desc: "新建内容" },
+    ],
   },
   {
-    title: '导航',
+    title: "导航",
     items: [
-      { key: 'G D', desc: '前往仪表盘' },
-      { key: 'G C', desc: '前往创作中心' },
-      { key: 'G S', desc: '前往 SEO' },
-      { key: 'G G', desc: '前往 GEO' },
-    ]
-  }
-]
+      { key: "G D", desc: "前往仪表盘" },
+      { key: "G C", desc: "前往创作中心" },
+      { key: "G S", desc: "前往 SEO" },
+      { key: "G G", desc: "前往 GEO" },
+    ],
+  },
+];
 
 function toggle() {
-  visible.value = !visible.value
+  visible.value = !visible.value;
 }
 
 // 暴露给全局
-defineExpose({ toggle })
+defineExpose({ toggle });
 </script>
 
 <style scoped lang="scss">
@@ -78,15 +78,15 @@ defineExpose({ toggle })
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   transition: all 0.2s;
   z-index: 100;
-  
+
   .ti {
     font-size: 20px;
     color: #4a90d9;
   }
-  
+
   &:hover {
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(74, 144, 217, 0.2);
@@ -120,7 +120,7 @@ defineExpose({ toggle })
 
 .shortcut-key {
   min-width: 120px;
-  
+
   kbd {
     display: inline-block;
     padding: 4px 8px;

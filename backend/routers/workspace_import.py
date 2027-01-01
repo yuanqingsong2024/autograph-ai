@@ -38,7 +38,7 @@ def save_analysis_snapshot(
     try:
         query = """
             INSERT INTO workspace_analysis_snapshots (user_id, analysis_type, payload, source_content, created_at)
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?) RETURNING id
         """
         result = db_manager.execute_query(
             query,
@@ -56,7 +56,8 @@ def _snapshot_to_seo_contract(payload: dict) -> dict:
     if suggestions and isinstance(suggestions[0], dict):
         suggestions = [s.get("message") or s.get("action") or "" for s in suggestions]
     return {
-        "seo_score": payload.get("overall_score") or payload.get("score"),
+        "snapshot_id": payload.get("snapshot_id"),
+        "seo_score": payload.get("overall_score") if payload.get("overall_score") is not None else payload.get("score"),
         "keywords": payload.get("keywords") or [],
         "suggestions": [s for s in suggestions if s or ""],
         "title_tag": payload.get("title"),
@@ -169,6 +170,7 @@ async def get_latest_seo_analysis(
             return BaseResponse(message="暂无 SEO 分析数据", data=None)
 
         payload = json.loads(result[0]["payload"])
+        payload["snapshot_id"] = result[0]["id"]
         payload["created_at"] = result[0]["created_at"]
         return BaseResponse(message="获取成功", data=_snapshot_to_seo_contract(payload))
     except Exception as e:
@@ -193,6 +195,7 @@ async def get_seo_analysis_by_id(
             raise HTTPException(status_code=404, detail="SEO 分析记录不存在")
 
         payload = json.loads(result[0]["payload"])
+        payload["snapshot_id"] = analysis_id
         payload["created_at"] = result[0]["created_at"]
         return BaseResponse(message="获取成功", data=_snapshot_to_seo_contract(payload))
     except HTTPException:

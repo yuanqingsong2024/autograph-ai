@@ -6,13 +6,10 @@
  *
  * @module composables/useContentLibrary
  */
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import api from "@/api";
 import { createLogger } from "@/utils/logger";
 const log = createLogger("useContentLibrary");
-
-// localStorage key for view mode persistence
-const VIEW_MODE_STORAGE_KEY = "contentLibraryViewMode";
 
 /**
  * 内容库状态管理
@@ -32,8 +29,8 @@ export function useContentLibrary() {
     sortOrder: "desc",
   });
 
-  // 视图模式 - 从 localStorage 恢复 (需求 9.5)
-  const viewMode = ref(getStoredViewMode());
+  // 账号默认视图由页面传入，工具栏切换仅影响当前工作区。
+  const viewMode = ref("grid");
 
   // 选中的ID列表
   const selectedIds = ref([]);
@@ -57,31 +54,9 @@ export function useContentLibrary() {
   // 是否有选中项
   const hasSelection = computed(() => selectedIds.value.length > 0);
 
-  /**
-   * 获取存储的视图模式 (需求 9.5)
-   * @returns {string} 视图模式 ('grid' | 'table')
-   */
-  function getStoredViewMode() {
-    try {
-      const stored = localStorage.getItem(VIEW_MODE_STORAGE_KEY);
-      return stored === "table" ? "table" : "grid"; // 默认 grid
-    } catch {
-      return "grid";
-    }
-  }
-
-  /**
-   * 设置视图模式并持久化 (需求 9.5)
-   * @param {string} mode - 视图模式 ('grid' | 'table')
-   */
   const setViewMode = (mode) => {
-    const validMode = mode === "table" ? "table" : "grid";
-    viewMode.value = validMode;
-    try {
-      localStorage.setItem(VIEW_MODE_STORAGE_KEY, validMode);
-    } catch {
-      // 忽略存储错误
-    }
+    clearSelection();
+    viewMode.value = mode === "table" ? "table" : "grid";
   };
 
   /**
@@ -110,99 +85,84 @@ export function useContentLibrary() {
   };
 
   /**
-   * 构建API请求参数
-   */
-  const buildApiParams = () => {
-    const params = {
-      page: pagination.value.page,
-      page_size: pagination.value.pageSize,
-      sort_by: filters.value.sortBy,
-      sort_order: filters.value.sortOrder,
-    };
-
-    // 类型筛选 (需求 3.2)
-    if (filters.value.type && filters.value.type !== "all") {
-      params.type = filters.value.type;
-    }
-
-    // 平台筛选
-    if (filters.value.platform) {
-      params.platform = filters.value.platform;
-    }
-
-    // 搜索 (需求 3.3)
-    if (filters.value.search) {
-      params.search = filters.value.search;
-    }
-
-    // 日期范围
-    if (filters.value.dateRange && filters.value.dateRange.length === 2) {
-      params.start_date = filters.value.dateRange[0].toISOString();
-      params.end_date = filters.value.dateRange[1].toISOString();
-    }
-
-    return params;
-  };
-
-  /**
    * 加载内容列表 (需求 3.1)
    * 整合采集数据、生成内容、发布记录
    */
+  let loadVersion = 0;
   const loadItems = async () => {
+    const version = ++loadVersion;
     loading.value = true;
     error.value = null;
 
     try {
-      const params = buildApiParams();
+      clearSelection();
       const allItems = [];
 
       // 根据类型筛选决定加载哪些数据
-      const typeFilter = filters.value.type;
+      const typeFilter = filters.value.type || "all";
 
-      // 并行加载各类型数据
-      const promises = [];
-
-      if (typeFilter === "all" || typeFilter === "collected") {
-        promises.push(
-          api.dataCollection
-            .getList(params)
-            .then((res) =>
-              normalizeItems(res.data?.items || res.items || [], "collected"),
+      const sources = [
+        ["collected", api.dataCollection],
+        ["generated", api.aiGeneration],
+        ["published", api.publishing],
+      ].filter(([kind]) => typeFilter === "all" || kind === typeFilter);
+      const warnings = [];
+      const results = await Promise.allSettled(
+        sources.map(async ([kind, source]) => {
+          const rows = [];
+          // Each source paginates independently. Merge before slicing the displayed page.
+          for (let page = 1; page <= 10; page++) {
+            const res = await source.getList({
+              page,
+              size: 100,
+              page_size: 100,
+            });
+            if (version !== loadVersion) return [];
+            const data = res.data ?? res;
+            if (
+              !Array.isArray(data.items) ||
+              data.items.some((row) => row.id == null)
             )
-            .catch(() => []),
-        );
-      }
-
-      if (typeFilter === "all" || typeFilter === "generated") {
-        promises.push(
-          api.aiGeneration
-            .getList(params)
-            .then((res) =>
-              normalizeItems(res.data?.items || res.items || [], "generated"),
+              throw new Error("列表格式错误");
+            rows.push(...normalizeItems(data.items, kind));
+            if (
+              !data.items.length ||
+              rows.length >= (data.total ?? rows.length)
             )
-            .catch(() => []),
-        );
-      }
-
-      if (typeFilter === "all" || typeFilter === "published") {
-        promises.push(
-          api.publishing
-            .getList(params)
-            .then((res) =>
-              normalizeItems(res.data?.items || res.items || [], "published"),
-            )
-            .catch(() => []),
-        );
-      }
-
-      const results = await Promise.all(promises);
-      results.forEach((result) => allItems.push(...result));
+              break;
+            if (page === 10)
+              warnings.push("单个来源仅显示前 1000 条记录，请缩小范围");
+          }
+          return rows;
+        }),
+      );
+      if (version !== loadVersion) return;
+      results.forEach((result, i) => {
+        if (result.status === "fulfilled") allItems.push(...result.value);
+        else
+          warnings.push(
+            { collected: "采集", generated: "生成", published: "发布" }[
+              sources[i][0]
+            ] + "记录加载失败",
+          );
+      });
+      if (warnings.length) error.value = warnings.join("；");
 
       // 应用搜索筛选 (需求 3.3)
-      let filteredItems = allItems;
+      const { platform, dateRange } = filters.value;
+      let filteredItems = platform
+        ? allItems.filter((item) => item.platform === platform)
+        : allItems;
+      if (dateRange?.length === 2) {
+        const end = new Date(dateRange[1]);
+        end.setDate(end.getDate() + 1);
+        filteredItems = filteredItems.filter(
+          (item) => item.createdAt >= dateRange[0] && item.createdAt < end,
+        );
+      }
       if (filters.value.search) {
         const searchLower = filters.value.search.toLowerCase();
-        filteredItems = allItems.filter(
+        filteredItems = filteredItems.filter(
           (item) =>
             (item.title && item.title.toLowerCase().includes(searchLower)) ||
             (item.content &&
@@ -222,25 +182,30 @@ export function useContentLibrary() {
           return (aVal.getTime() - bVal.getTime()) * order;
         }
         if (typeof aVal === "string" && typeof bVal === "string") {
-          return aVal.localeCompare(bVal) * order;
+          return aVal.localeCompare(bVal, "zh-CN") * order;
         }
         return 0;
       });
 
       // 分页
+      const lastPage = Math.max(
+        1,
+        Math.ceil(filteredItems.length / pagination.value.pageSize),
+      );
+      pagination.value.page = Math.min(pagination.value.page, lastPage);
       const start = (pagination.value.page - 1) * pagination.value.pageSize;
       const end = start + pagination.value.pageSize;
 
       items.value = filteredItems.slice(start, end);
       pagination.value.total = filteredItems.length;
     } catch (err) {
+      if (version !== loadVersion) return;
       log.error("Failed to load items:", err);
       error.value = err.message || "加载失败";
-      // 使用模拟数据作为后备
-      items.value = generateMockItems(pagination.value.pageSize);
-      pagination.value.total = 100;
+      items.value = [];
+      pagination.value.total = 0;
     } finally {
-      loading.value = false;
+      if (version === loadVersion) loading.value = false;
     }
   };
 
@@ -252,41 +217,23 @@ export function useContentLibrary() {
    */
   const normalizeItems = (rawItems, type) => {
     return rawItems.map((item) => ({
-      id: item.id?.toString() || `${type}-${Date.now()}-${Math.random()}`,
+      id: String(item.id),
+      selectionKey: `${type}:${item.id}`,
       title: item.title || item.content?.substring(0, 50) || "无标题",
       content: item.content || "",
       type,
-      platform: item.platform || item.source_platform || "",
+      platform: item.platform || item.source_platform || item.source || "",
       source: item.source || item.source_url || "",
       createdAt: item.created_at ? new Date(item.created_at) : new Date(),
       updatedAt: item.updated_at ? new Date(item.updated_at) : null,
       status: item.status || "active",
       thumbnail: item.thumbnail || item.image_url || null,
-      tags: item.tags || [],
+      tags: Array.isArray(item.tags)
+        ? item.tags.map(String)
+        : item.tags
+          ? [String(item.tags)]
+          : [],
       metadata: item.metadata || {},
-    }));
-  };
-
-  /**
-   * 生成模拟数据（后备方案）
-   */
-  const generateMockItems = (count) => {
-    const types = ["collected", "generated", "published"];
-    const platforms = ["weibo", "zhihu", "douyin"];
-
-    return Array.from({ length: count }, (_, i) => ({
-      id: `item-${Date.now()}-${i}`,
-      title: `示例内容标题 ${i + 1}`,
-      content: `这是示例内容的详细描述 ${i + 1}`,
-      type: types[i % 3],
-      platform: platforms[i % 3],
-      source: `来源 ${i + 1}`,
-      createdAt: new Date(Date.now() - i * 3600000),
-      updatedAt: null,
-      status: "active",
-      thumbnail: null,
-      tags: [`标签${(i % 5) + 1}`],
-      metadata: {},
     }));
   };
 
@@ -314,7 +261,7 @@ export function useContentLibrary() {
    */
   const toggleSelectAll = (selectAll) => {
     if (selectAll) {
-      selectedIds.value = items.value.map((item) => item.id);
+      selectedIds.value = items.value.map((item) => item.selectionKey);
     } else {
       selectedIds.value = [];
     }
@@ -332,7 +279,9 @@ export function useContentLibrary() {
    * @returns {Array} 选中的项目列表
    */
   const getSelectedItems = () => {
-    return items.value.filter((item) => selectedIds.value.includes(item.id));
+    return items.value.filter((item) =>
+      selectedIds.value.includes(item.selectionKey),
+    );
   };
 
   /**
@@ -340,61 +289,39 @@ export function useContentLibrary() {
    * @param {string[]} ids - 要删除的项目ID列表
    */
   const deleteItems = async (ids) => {
-    const itemsToDelete = items.value.filter((item) => ids.includes(item.id));
+    const itemsToDelete = items.value.filter((item) =>
+      ids.includes(item.selectionKey),
+    );
 
-    // 按类型分组删除
-    const deletePromises = [];
-
-    const collectedIds = itemsToDelete
+    if (!itemsToDelete.length || itemsToDelete.length !== ids.length)
+      throw new Error("选择已失效");
+    const temporary = itemsToDelete
       .filter((i) => i.type === "collected")
-      .map((i) => parseInt(i.id));
-    const generatedIds = itemsToDelete
-      .filter((i) => i.type === "generated")
-      .map((i) => parseInt(i.id));
-    const publishedIds = itemsToDelete
-      .filter((i) => i.type === "published")
-      .map((i) => parseInt(i.id));
-
-    if (collectedIds.length > 0) {
-      deletePromises.push(
-        api.dataCollection.batchDelete(collectedIds).catch((err) => {
-          log.error("Failed to delete collected items:", err);
+      .map((i) => i.id);
+    const requests = itemsToDelete
+      .filter((i) => i.type !== "collected")
+      .map(async (item) => {
+        const source =
+          item.type === "generated" ? api.aiGeneration : api.publishing;
+        const result = await source.delete(item.id);
+        if (!result?.success || String(result.data?.id) !== item.id)
+          throw new Error("删除未确认");
+      });
+    if (temporary.length) {
+      requests.push(
+        api.dataCollection.discardItems(temporary).then((result) => {
+          if (
+            !result?.success ||
+            result.data?.deleted_count !== temporary.length
+          )
+            throw new Error("丢弃未确认");
         }),
       );
     }
-
-    if (generatedIds.length > 0) {
-      deletePromises.push(
-        Promise.all(
-          generatedIds.map((id) =>
-            api.aiGeneration.delete(id).catch((err) => {
-              log.error(`Failed to delete generated item ${id}:`, err);
-            }),
-          ),
-        ),
-      );
-    }
-
-    if (publishedIds.length > 0) {
-      deletePromises.push(
-        Promise.all(
-          publishedIds.map((id) =>
-            api.publishing.delete(id).catch((err) => {
-              log.error(`Failed to delete published item ${id}:`, err);
-            }),
-          ),
-        ),
-      );
-    }
-
-    await Promise.all(deletePromises);
-
-    // 更新本地状态
-    items.value = items.value.filter((item) => !ids.includes(item.id));
-    pagination.value.total -= ids.length;
-
-    // 清除已删除项的选择
-    selectedIds.value = selectedIds.value.filter((id) => !ids.includes(id));
+    const results = await Promise.allSettled(requests);
+    await loadItems();
+    if (results.some((result) => result.status === "rejected"))
+      throw new Error("部分删除未确认");
   };
 
   /**
@@ -402,7 +329,9 @@ export function useContentLibrary() {
    * @param {string[]} ids - 要导出的项目ID列表
    */
   const exportItems = async (ids) => {
-    const itemsToExport = items.value.filter((item) => ids.includes(item.id));
+    const itemsToExport = items.value.filter((item) =>
+      ids.includes(item.selectionKey),
+    );
 
     // 生成导出数据
     const exportData = itemsToExport.map((item) => ({

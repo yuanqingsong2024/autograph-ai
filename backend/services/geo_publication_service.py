@@ -202,6 +202,23 @@ class GEOPublicationService:
         execution = self.repository.get_execution(user_id, execution_id)
         if execution is None:
             raise GEOPublicationError("发布执行不存在", "GEO_NOT_FOUND")
+        if data.modified_on and data.modified_on > datetime.now(timezone.utc).date():
+            raise GEOPublicationError("修改日期不能晚于今天（UTC）", "GEO_INVALID_FILTER")
+        if execution.status == "published" and execution.channel in self.manual_channels and data.url:
+            if execution.publish_url and execution.publish_url != data.url:
+                raise GEOPublicationError("已有发布地址不能覆盖，请新建发布记录", "GEO_PUBLICATION_INVALID_STATE")
+            if not execution.publish_url:
+                metadata = dict(execution.receipt_metadata or {})
+                if data.modified_on:
+                    metadata["modified_on"] = data.modified_on.isoformat()
+                self.db.query(GEOPublicationExecution).filter_by(
+                    user_id=user_id, id=execution_id, status="published", publish_url=None,
+                ).update({"publish_url": data.url, "receipt_metadata": metadata}, synchronize_session=False)
+                self.db.commit()
+                self.db.refresh(execution)
+                if execution.publish_url != data.url:
+                    raise GEOPublicationError("发布地址已变更，请刷新", "GEO_PUBLICATION_INVALID_STATE")
+            return execution
         if execution.status != "awaiting_manual_confirmation":
             raise GEOPublicationError("当前发布状态不允许人工确认", "GEO_PUBLICATION_INVALID_STATE")
         if data.url is None and data.evidence_id is None:
@@ -223,6 +240,7 @@ class GEOPublicationService:
             receipt_metadata={
                 "schema_version": 1,
                 "manual_confirmation": True,
+                "modified_on": data.modified_on.isoformat() if data.modified_on else None,
                 "evidence_id": data.evidence_id,
             },
             published_at=datetime.now(timezone.utc),

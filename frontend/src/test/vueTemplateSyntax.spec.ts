@@ -1,7 +1,7 @@
 import { readdirSync, statSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
-import { parse } from "@vue/compiler-sfc";
+import { parse } from "vue/compiler-sfc";
 
 /**
  * 全量 .vue 模板语法门禁。

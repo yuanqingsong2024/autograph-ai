@@ -61,7 +61,10 @@ function createCfg(): any {
   return useCrawlerConfig(null as any, null as any);
 }
 
-const COMPOSABLE_DIR = resolve(process.cwd(), "src/components/APIConfigNew/composables");
+const COMPOSABLE_DIR = resolve(
+  process.cwd(),
+  "src/components/APIConfigNew/composables",
+);
 
 /** 读源码文件，用于做「不得出现双 /api 前缀」的静态断言 */
 function readSource(file: string): string {
@@ -118,7 +121,9 @@ describe("SYS1 · 单平台爬虫测试请求", () => {
       url: "/api/data-collection/crawler/test/weibo",
       params: { count: 5 },
     });
-    expect(broken).toBe("/api/v1/api/data-collection/crawler/test/weibo?count=5");
+    expect(broken).toBe(
+      "/api/v1/api/data-collection/crawler/test/weibo?count=5",
+    );
   });
 
   beforeEach(() => {
@@ -427,7 +432,10 @@ describe("SYS1 · 页面统计与真实接入状态一致", () => {
       },
     };
     cacheManager.set("crawler-stats", {
-      weibo: { stats: { today_count: 0, success_rate: 0, avg_response_time: 0 }, enabled: true },
+      weibo: {
+        stats: { today_count: 0, success_rate: 0, avg_response_time: 0 },
+        enabled: true,
+      },
     });
 
     // 2. 后端 test 接口返回成功，且 statistics 接口返回「测试后」的新值
@@ -459,7 +467,9 @@ describe("SYS1 · 页面统计与真实接入状态一致", () => {
     expect(cfg.testResultDialog.success).toBe(true);
 
     // 5. 核心断言：statistics 接口已被调用（缓存短路被打破）
-    expect(serviceGetMock).toHaveBeenCalledWith("/data-collection/crawler/statistics");
+    expect(serviceGetMock).toHaveBeenCalledWith(
+      "/data-collection/crawler/statistics",
+    );
 
     // 6. 统计区已经是新值（1 次 / 100.0% / 0.42s），不是测试前的旧值（0/0/0）
     const weibo = crawlerPlatforms.value.find((p: any) => p.id === "weibo");
@@ -487,16 +497,36 @@ describe("SYS1 · 页面统计与真实接入状态一致", () => {
         return {
           status: "success",
           data: {
-            weibo: { enabled: true, total_requests: 1, success_rate: 100, average_response_time: 0.42 },
-            zhihu: { enabled: true, total_requests: 0, success_rate: 0, average_response_time: 0 },
+            weibo: {
+              enabled: true,
+              total_requests: 1,
+              success_rate: 100,
+              average_response_time: 0.42,
+            },
+            zhihu: {
+              enabled: true,
+              total_requests: 0,
+              success_rate: 0,
+              average_response_time: 0,
+            },
           },
         };
       }
       return {
         status: "success",
         data: {
-          weibo: { enabled: true, total_requests: 1, success_rate: 100, average_response_time: 0.42 },
-          zhihu: { enabled: true, total_requests: 1, success_rate: 100, average_response_time: 0.88 },
+          weibo: {
+            enabled: true,
+            total_requests: 1,
+            success_rate: 100,
+            average_response_time: 0.42,
+          },
+          zhihu: {
+            enabled: true,
+            total_requests: 1,
+            success_rate: 100,
+            average_response_time: 0.88,
+          },
         },
       };
     });

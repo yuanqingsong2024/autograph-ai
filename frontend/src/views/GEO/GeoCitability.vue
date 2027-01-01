@@ -9,7 +9,9 @@
               <el-icon class="title-icon"><Aim /></el-icon>
               可引用性评分
             </h1>
-            <p class="page-subtitle">评估内容被 AI 搜索引擎引用的可能性（可引用性评分）</p>
+            <p class="page-subtitle">
+              评估内容被 AI 搜索引擎引用的可能性（可引用性评分）
+            </p>
           </div>
         </header>
 
@@ -79,11 +81,7 @@
 
         <!-- 错误状态 -->
         <div v-else-if="error" class="error-section">
-          <el-result
-            icon="error"
-            :title="errorTitle"
-            :sub-title="errorMessage"
-          >
+          <el-result icon="error" :title="errorTitle" :sub-title="errorMessage">
             <template #extra>
               <el-button type="primary" @click="retry">重试</el-button>
             </template>
@@ -109,18 +107,28 @@
               <template #header>
                 <div class="card-header">
                   <span>与上次对比</span>
-                  <span class="compare-time">{{ compareResult.target.analyzed_at }}</span>
+                  <span class="compare-time">{{
+                    compareResult.target.analyzed_at
+                  }}</span>
                 </div>
               </template>
               <div class="compare-grid">
                 <div class="compare-item compare-score">
                   <div class="compare-label">总分</div>
                   <div class="compare-values">
-                    <span class="base-value">{{ compareResult.base.score }}</span>
-                    <span class="delta" :class="getDeltaClass(compareResult.delta.score)">
-                      {{ compareResult.delta.score > 0 ? '+' : '' }}{{ compareResult.delta.score }}
+                    <span class="base-value">{{
+                      compareResult.base.score
+                    }}</span>
+                    <span
+                      class="delta"
+                      :class="getDeltaClass(compareResult.delta.score)"
+                    >
+                      {{ compareResult.delta.score > 0 ? "+" : ""
+                      }}{{ compareResult.delta.score }}
                     </span>
-                    <span class="target-value">{{ compareResult.target.score }}</span>
+                    <span class="target-value">{{
+                      compareResult.target.score
+                    }}</span>
                   </div>
                 </div>
                 <div
@@ -130,22 +138,51 @@
                 >
                   <div class="compare-label">{{ dim.name }}</div>
                   <div class="compare-values">
-                    <span class="base-value">{{ compareResult.delta.dimensions[dim.key]?.base }}</span>
-                    <span class="delta" :class="getDeltaClass(compareResult.delta.dimensions[dim.key]?.delta)">
-                      {{ formatDelta(compareResult.delta.dimensions[dim.key]?.delta) }}
+                    <span class="base-value">{{
+                      compareResult.delta.dimensions[dim.key]?.base
+                    }}</span>
+                    <span
+                      class="delta"
+                      :class="
+                        getDeltaClass(
+                          compareResult.delta.dimensions[dim.key]?.delta,
+                        )
+                      "
+                    >
+                      {{
+                        formatDelta(
+                          compareResult.delta.dimensions[dim.key]?.delta,
+                        )
+                      }}
                     </span>
-                    <span class="target-value">{{ compareResult.delta.dimensions[dim.key]?.target }}</span>
+                    <span class="target-value">{{
+                      compareResult.delta.dimensions[dim.key]?.target
+                    }}</span>
                   </div>
                 </div>
               </div>
-              <div v-if="compareResult.suggestions.resolved.length" class="compare-suggestions">
-                <el-tag type="success" size="small">已解决: {{ compareResult.suggestions.resolved.join(', ') }}</el-tag>
+              <div
+                v-if="compareResult.suggestions.resolved.length"
+                class="compare-suggestions"
+              >
+                <el-tag type="success" size="small"
+                  >已解决:
+                  {{ compareResult.suggestions.resolved.join(", ") }}</el-tag
+                >
               </div>
-              <div v-if="compareResult.suggestions.new.length" class="compare-suggestions">
-                <el-tag type="warning" size="small">新增问题: {{ compareResult.suggestions.new.join(', ') }}</el-tag>
+              <div
+                v-if="compareResult.suggestions.new.length"
+                class="compare-suggestions"
+              >
+                <el-tag type="warning" size="small"
+                  >新增问题:
+                  {{ compareResult.suggestions.new.join(", ") }}</el-tag
+                >
               </div>
               <div v-if="!compareResult.comparable" class="compare-warning">
-                <el-tag type="info" size="small">{{ compareResult.notes[0] }}</el-tag>
+                <el-tag type="info" size="small">{{
+                  compareResult.notes[0]
+                }}</el-tag>
               </div>
             </el-card>
           </div>
@@ -164,10 +201,13 @@
                   </div>
                   <div class="score-label">可引用性评分</div>
                   <div class="score-meta">
-                    字数: {{ result.word_count }} 字（后端口径） |
-                    可引用句: {{ result.quotable_sentences?.length || 0 }}
+                    字数: {{ result.word_count }} 字（后端口径） | 可引用句:
+                    {{ result.quotable_sentences?.length || 0 }}
                   </div>
-                  <div class="score-formula" data-testid="citability-score-formula">
+                  <div
+                    class="score-formula"
+                    data-testid="citability-score-formula"
+                  >
                     总分 = 各维贡献分之和 = {{ contributionFormula }}
                   </div>
                 </div>
@@ -186,17 +226,31 @@
                 v-for="(dim, key) in breakdownItems"
                 :key="key"
                 class="breakdown-card"
-                :class="{ 'high-score': dim.score >= 70, 'low-score': dim.score < 50 }"
+                :class="{
+                  'high-score': dim.score >= 70,
+                  'low-score': dim.score < 50,
+                }"
               >
                 <div class="breakdown-header">
                   <span class="dimension-name">{{ dim.name }}</span>
-                  <span class="dimension-score" :class="getScoreClass(dim.score)">{{ dim.score }}分</span>
+                  <span
+                    class="dimension-score"
+                    :class="getScoreClass(dim.score)"
+                    >{{ dim.score }}分</span
+                  >
                 </div>
                 <div class="breakdown-bar">
-                  <div class="bar-fill" :style="{ width: dim.score + '%' }" :class="getScoreClass(dim.score)"></div>
+                  <div
+                    class="bar-fill"
+                    :style="{ width: dim.score + '%' }"
+                    :class="getScoreClass(dim.score)"
+                  ></div>
                 </div>
                 <div class="breakdown-weight">权重: {{ dim.weight }}%</div>
-                <div class="breakdown-facts" v-if="dim.facts && dim.facts.length">
+                <div
+                  v-if="dim.facts && dim.facts.length"
+                  class="breakdown-facts"
+                >
                   <div v-for="fact in dim.facts" :key="fact" class="fact-tag">
                     {{ fact }}
                   </div>
@@ -213,7 +267,9 @@
             <h2 class="section-title">
               <el-icon><List /></el-icon>
               改分行动清单
-              <span class="suggestion-count">{{ result.suggestions?.length || 0 }} 项建议</span>
+              <span class="suggestion-count"
+                >{{ result.suggestions?.length || 0 }} 项建议</span
+              >
             </h2>
             <div class="suggestions-list">
               <el-card
@@ -247,11 +303,16 @@
                 <div class="suggestion-body">
                   <p class="suggestion-desc">{{ suggestion.description }}</p>
                   <div class="suggestion-category">
-                    <el-tag size="small" effect="plain">{{ suggestionCategoryLabel(suggestion.category) }}</el-tag>
+                    <el-tag size="small" effect="plain">{{
+                      suggestionCategoryLabel(suggestion.category)
+                    }}</el-tag>
                   </div>
-                  
+
                   <!-- 深链行动按钮 -->
-                  <div class="suggestion-actions" v-if="getActionLinks(suggestion).length">
+                  <div
+                    v-if="getActionLinks(suggestion).length"
+                    class="suggestion-actions"
+                  >
                     <el-divider content-position="left">去修复</el-divider>
                     <div class="action-buttons">
                       <el-button
@@ -268,16 +329,23 @@
                   </div>
 
                   <!-- 示例 -->
-                  <div class="suggestion-example" v-if="suggestion.example">
+                  <div v-if="suggestion.example" class="suggestion-example">
                     <el-divider content-position="left">修改示例</el-divider>
                     <div class="example-content">
-                      <div class="example-item" v-if="suggestion.example.before">
+                      <div
+                        v-if="suggestion.example.before"
+                        class="example-item"
+                      >
                         <div class="example-label example-bad">❌ 修改前</div>
-                        <div class="example-text">{{ suggestion.example.before }}</div>
+                        <div class="example-text">
+                          {{ suggestion.example.before }}
+                        </div>
                       </div>
-                      <div class="example-item" v-if="suggestion.example.after">
+                      <div v-if="suggestion.example.after" class="example-item">
                         <div class="example-label example-good">✅ 修改后</div>
-                        <div class="example-text">{{ suggestion.example.after }}</div>
+                        <div class="example-text">
+                          {{ suggestion.example.after }}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -299,7 +367,10 @@
           </div>
 
           <!-- 可引用句子 -->
-          <div class="quotable-section" v-if="result.quotable_sentences?.length">
+          <div
+            v-if="result.quotable_sentences?.length"
+            class="quotable-section"
+          >
             <h2 class="section-title">
               <el-icon><DocumentCopy /></el-icon>
               可引用句子 ({{ result.quotable_sentences.length }})
@@ -357,9 +428,17 @@
               <div class="empty-tips">
                 <h4>分析维度</h4>
                 <ul>
-                  <li><strong>Answer Block 潜力</strong>：内容是否容易被选为 AI 回答片段</li>
-                  <li><strong>自包含性</strong>：内容是否完整，无需外部链接即可理解</li>
-                  <li><strong>结构化程度</strong>：标题、列表、表格等结构元素</li>
+                  <li>
+                    <strong>Answer Block 潜力</strong>：内容是否容易被选为 AI
+                    回答片段
+                  </li>
+                  <li>
+                    <strong>自包含性</strong
+                    >：内容是否完整，无需外部链接即可理解
+                  </li>
+                  <li>
+                    <strong>结构化程度</strong>：标题、列表、表格等结构元素
+                  </li>
                   <li><strong>数据统计</strong>：是否包含具体数据和统计信息</li>
                   <li><strong>权威性</strong>：作者、内容来源的权威性信号</li>
                 </ul>
@@ -381,11 +460,7 @@
     />
 
     <!-- F5: 历史记录抽屉 -->
-    <el-drawer
-      v-model="showHistory"
-      title="评分历史"
-      size="600px"
-    >
+    <el-drawer v-model="showHistory" title="评分历史" size="600px">
       <div v-if="historyLoading" class="history-loading">
         <el-icon class="loading-spinner"><Loading /></el-icon>
         <span>加载中...</span>
@@ -397,8 +472,10 @@
       <div v-else class="history-list">
         <el-table
           :data="historyList"
-          @selection-change="(val: any[]) => selectedRuns = val.map((v: any) => v.id)"
           style="width: 100%"
+          @selection-change="
+            (val: any[]) => (selectedRuns = val.map((v: any) => v.id))
+          "
         >
           <el-table-column type="selection" width="55" />
           <el-table-column prop="analyzed_at" label="时间" width="160">
@@ -444,9 +521,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
-import { useRouter, useRoute } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { ref, computed, watch, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { ElMessage } from "element-plus";
 import {
   Aim,
   Link,
@@ -458,35 +535,36 @@ import {
   DocumentCopy,
   CopyDocument,
   RefreshLeft,
-  EditPen,
-  DocumentChecked,
-  QuestionFilled,
-  Connection,
-  Promotion,
   Clock, // F5: 历史
-  Refresh // F5: 复测
-} from '@element-plus/icons-vue';
-import { geoScore, type GEOScoreResult, type GEOBreakdown } from '@/api/modules/seoGrowth';
-import { geoSchema, type GenerateSchemaRequest } from '@/api/modules/geoSchema';
-import { tryTakeHandoff } from '@/utils/handoff';
-import SchemaGeneratorDrawer from '@/components/SchemaGeneratorDrawer.vue';
+  Refresh, // F5: 复测
+} from "@element-plus/icons-vue";
+import {
+  geoScore,
+  type GEOScoreResult,
+  type GEOBreakdown,
+} from "@/api/modules/seoGrowth";
+import { geoSchema, type GenerateSchemaRequest } from "@/api/modules/geoSchema";
+import { tryTakeHandoff } from "@/utils/handoff";
+import SchemaGeneratorDrawer from "@/components/SchemaGeneratorDrawer.vue";
 import {
   formatImpactByUnit,
   citabilitySuggestionCategoryLabel,
   sumContributions,
   hasExplicitDateSignal,
-} from './citabilityDisplay';
+} from "./citabilityDisplay";
 import {
   citabilityGradeLabel,
   CITABILITY_AUTHORITY_NAME,
-} from './geoCopyLabels';
+} from "./geoCopyLabels";
 
 const router = useRouter();
 
 // Schema 抽屉状态
 const showSchemaDrawer = ref(false);
 const schemaPrefill = ref({});
-const schemaDrawerRef = ref<InstanceType<typeof SchemaGeneratorDrawer> | null>(null);
+const schemaDrawerRef = ref<InstanceType<typeof SchemaGeneratorDrawer> | null>(
+  null,
+);
 
 // Schema 生成：抽屉内表单 emit generate 后由父组件调用 API 并把结果回填
 async function handleSchemaGenerate(payload: GenerateSchemaRequest) {
@@ -505,18 +583,22 @@ async function handleSchemaGenerate(payload: GenerateSchemaRequest) {
 }
 
 // 输入状态
-const inputType = ref<'url' | 'text'>('url');
-const inputUrl = ref('');
-const inputText = ref('');
+const inputType = ref<"url" | "text">("url");
+const inputUrl = ref("");
+const inputText = ref("");
 
 // 结果状态
 const loading = ref(false);
 const error = ref(false);
-const errorTitle = ref('');
-const errorMessage = ref('');
+const errorTitle = ref("");
+const errorMessage = ref("");
 // 前端运行时形态：suggestions 增加前端本地 checked 状态（API 本身不含）
-type UiSuggestion = (GEOScoreResult['suggestions'][number]) & { checked?: boolean };
-type UiScoreResult = Omit<GEOScoreResult, 'suggestions'> & { suggestions: UiSuggestion[] };
+type UiSuggestion = GEOScoreResult["suggestions"][number] & {
+  checked?: boolean;
+};
+type UiScoreResult = Omit<GEOScoreResult, "suggestions"> & {
+  suggestions: UiSuggestion[];
+};
 const result = ref<UiScoreResult | null>(null);
 
 /**
@@ -528,7 +610,10 @@ const result = ref<UiScoreResult | null>(null);
  *
  * 单位来源优先级：单条建议的 impact_unit → 响应级 impact_unit → 未知。
  */
-function formatImpact(suggestion: { impact?: number; impact_unit?: string }): string | null {
+function formatImpact(suggestion: {
+  impact?: number;
+  impact_unit?: string;
+}): string | null {
   const unit = suggestion?.impact_unit ?? result.value?.impact_unit ?? null;
   return formatImpactByUnit(suggestion?.impact, unit);
 }
@@ -550,11 +635,11 @@ const compareResult = ref<any>(null);
 
 // F5: 对比维度配置
 const compareDimensions = [
-  { key: 'answerBlock', name: '答案块' },
-  { key: 'selfContainment', name: '自包含' },
-  { key: 'structure', name: '结构' },
-  { key: 'statistics', name: '数据' },
-  { key: 'authority', name: CITABILITY_AUTHORITY_NAME },
+  { key: "answerBlock", name: "答案块" },
+  { key: "selfContainment", name: "自包含" },
+  { key: "structure", name: "结构" },
+  { key: "statistics", name: "数据" },
+  { key: "authority", name: CITABILITY_AUTHORITY_NAME },
 ];
 
 // F5: 历史抽屉
@@ -565,14 +650,14 @@ const selectedRuns = ref<number[]>([]);
 
 // F5: 对比卡片 Delta 格式化
 function getDeltaClass(delta: number): string {
-  if (delta > 0) return 'delta-positive';
-  if (delta < 0) return 'delta-negative';
-  return 'delta-zero';
+  if (delta > 0) return "delta-positive";
+  if (delta < 0) return "delta-negative";
+  return "delta-zero";
 }
 
 function formatDelta(delta: number | undefined): string {
-  if (delta === undefined || delta === null) return '—';
-  if (delta === 0) return '—';
+  if (delta === undefined || delta === null) return "—";
+  if (delta === 0) return "—";
   return delta > 0 ? `+${delta.toFixed(1)}` : delta.toFixed(1);
 }
 
@@ -583,23 +668,23 @@ async function loadCompareResult(targetRunId: number) {
   try {
     const response = await geoScore.compare({
       base_run_id: baseRunId,
-      target_run_id: targetRunId
+      target_run_id: targetRunId,
     });
     if (response.success) {
       compareResult.value = response.data;
     }
   } catch (err) {
-    console.warn('历史加载失败（不影响本次结果）', err);
+    console.warn("历史加载失败（不影响本次结果）", err);
   }
 }
 
 // F5: 强制复测
 async function forceReanalyze() {
-  if (inputType.value === 'url' && inputUrl.value) {
+  if (inputType.value === "url" && inputUrl.value) {
     try {
       const response = await geoScore.analyze({
         url: inputUrl.value,
-        force_refresh: true
+        force_refresh: true,
       });
       if (response.success) {
         result.value = response.data;
@@ -611,17 +696,17 @@ async function forceReanalyze() {
       }
     } catch (err: any) {
       error.value = true;
-      errorTitle.value = '复测失败';
-      errorMessage.value = err.message || '无法完成复测';
+      errorTitle.value = "复测失败";
+      errorMessage.value = err.message || "无法完成复测";
     }
   }
 }
 
 // F5: 复测（不清除结果，直接用当前输入重新分析）
 async function retestAnalyze() {
-  if (inputType.value === 'url' && inputUrl.value) {
+  if (inputType.value === "url" && inputUrl.value) {
     await analyzeUrl(true);
-  } else if (inputType.value === 'text' && inputText.value) {
+  } else if (inputType.value === "text" && inputText.value) {
     await analyzeText(true);
   }
 }
@@ -631,7 +716,7 @@ async function loadHistory() {
   historyLoading.value = true;
   try {
     const params: any = {};
-    if (inputType.value === 'url' && inputUrl.value) {
+    if (inputType.value === "url" && inputUrl.value) {
       params.url = inputUrl.value;
     }
     if (params.url) {
@@ -641,7 +726,7 @@ async function loadHistory() {
       }
     }
   } catch (err) {
-    console.warn('历史加载失败', err);
+    console.warn("历史加载失败", err);
   } finally {
     historyLoading.value = false;
   }
@@ -650,22 +735,22 @@ async function loadHistory() {
 // F5: 对比选中的记录
 async function compareSelectedRuns() {
   if (selectedRuns.value.length !== 2) {
-    ElMessage.warning('请选择两条记录进行对比');
+    ElMessage.warning("请选择两条记录进行对比");
     return;
   }
   try {
     const [base_id, target_id] = selectedRuns.value;
     const response = await geoScore.compare({
       base_run_id: base_id,
-      target_run_id: target_id
+      target_run_id: target_id,
     });
     if (response.success) {
       compareResult.value = response.data;
       showHistory.value = false;
-      ElMessage.success('对比完成');
+      ElMessage.success("对比完成");
     }
   } catch (err: any) {
-    ElMessage.error(err.message || '对比失败');
+    ElMessage.error(err.message || "对比失败");
   }
 }
 
@@ -673,26 +758,55 @@ async function compareSelectedRuns() {
 async function deleteHistoryRun(runId: number) {
   try {
     await geoScore.deleteRun(runId);
-    historyList.value = historyList.value.filter(r => r.id !== runId);
-    ElMessage.success('已删除');
+    historyList.value = historyList.value.filter((r) => r.id !== runId);
+    ElMessage.success("已删除");
   } catch (err: any) {
-    ElMessage.error(err.message || '删除失败');
+    ElMessage.error(err.message || "删除失败");
   }
 }
 
 // 五维配置（键限定为 GEOBreakdown 的维度键，保证 breakdown[key] 索引类型安全）
-const dimensionConfig: Record<keyof GEOBreakdown, { name: string; weight: number; key: string; explanation: string }> = {
-  answerBlock: { name: '答案块潜力', weight: 30, key: 'answer_block', explanation: '内容是否容易被 AI 选为直接引用片段' },
-  selfContainment: { name: '自包含性', weight: 25, key: 'self_containment', explanation: '内容是否完整，无需外部链接即可理解' },
-  structure: { name: '结构化程度', weight: 20, key: 'structure', explanation: '标题、列表、表格等结构元素的完整性' },
-  statistics: { name: '数据统计', weight: 15, key: 'statistics', explanation: '是否包含具体数据和统计信息' },
-  authority: { name: CITABILITY_AUTHORITY_NAME, weight: 10, key: 'authority', explanation: '作者资质、内容来源的权威性信号（与内容质量四维中的「权威」不同维度）' }
+const dimensionConfig: Record<
+  keyof GEOBreakdown,
+  { name: string; weight: number; key: string; explanation: string }
+> = {
+  answerBlock: {
+    name: "答案块潜力",
+    weight: 30,
+    key: "answer_block",
+    explanation: "内容是否容易被 AI 选为直接引用片段",
+  },
+  selfContainment: {
+    name: "自包含性",
+    weight: 25,
+    key: "self_containment",
+    explanation: "内容是否完整，无需外部链接即可理解",
+  },
+  structure: {
+    name: "结构化程度",
+    weight: 20,
+    key: "structure",
+    explanation: "标题、列表、表格等结构元素的完整性",
+  },
+  statistics: {
+    name: "数据统计",
+    weight: 15,
+    key: "statistics",
+    explanation: "是否包含具体数据和统计信息",
+  },
+  authority: {
+    name: CITABILITY_AUTHORITY_NAME,
+    weight: 10,
+    key: "authority",
+    explanation:
+      "作者资质、内容来源的权威性信号（与内容质量四维中的「权威」不同维度）",
+  },
 };
 
 // 五维数据
 const breakdownItems = computed(() => {
   if (!result.value?.breakdown) return [];
-  
+
   const items = [];
   const breakdown = result.value.breakdown;
   const typedKeys = Object.keys(dimensionConfig) as (keyof GEOBreakdown)[];
@@ -705,37 +819,40 @@ const breakdownItems = computed(() => {
       weight: config.weight,
       score: dimData.score || 0,
       facts: extractFacts(dimData),
-      explanation: config.explanation
+      explanation: config.explanation,
     });
   }
-  
+
   return items;
 });
 
 // C-S7：总分算式（可直接在页面验证）= 各维【原始贡献分】之和（后端口径）
 // 注意：后端 total 不是「权重% × 维度百分比」，各维 score 已是贡献分（满分 30/25/20/15/10）
 const contributionFormula = computed(() => {
-  if (!breakdownItems.value.length) return '—';
-  const parts = breakdownItems.value.map(it => `${it.name} ${it.score}`);
-  return `${parts.join(' + ')} = ${sumContributions(breakdownItems.value)}`;
+  if (!breakdownItems.value.length) return "—";
+  const parts = breakdownItems.value.map((it) => `${it.name} ${it.score}`);
+  return `${parts.join(" + ")} = ${sumContributions(breakdownItems.value)}`;
 });
 
 // 提取事实字段
 function extractFacts(dimData: any): string[] {
   if (!dimData) return [];
   const facts: string[] = [];
-  
+
   // 根据维度提取相关事实
-  if (dimData.definitions_found) facts.push(`定义: ${dimData.definitions_found} 个`);
-  if (dimData.statistics_count) facts.push(`统计: ${dimData.statistics_count} 处`);
+  if (dimData.definitions_found)
+    facts.push(`定义: ${dimData.definitions_found} 个`);
+  if (dimData.statistics_count)
+    facts.push(`统计: ${dimData.statistics_count} 处`);
   if (dimData.structure_score) facts.push(`结构分: ${dimData.structure_score}`);
-  if (dimData.has_lists) facts.push('有列表结构');
-  if (dimData.has_tables) facts.push('有表格');
+  if (dimData.has_lists) facts.push("有列表结构");
+  if (dimData.has_tables) facts.push("有表格");
   if (dimData.has_headings) facts.push(`${dimData.has_headings} 个标题`);
-  if (dimData.pronoun_ratio !== undefined) facts.push(`代词比例: ${(dimData.pronoun_ratio * 100).toFixed(1)}%`);
+  if (dimData.pronoun_ratio !== undefined)
+    facts.push(`代词比例: ${(dimData.pronoun_ratio * 100).toFixed(1)}%`);
   if (dimData.external_links) facts.push(`外链: ${dimData.external_links} 个`);
   if (dimData.word_count) facts.push(`字数: ${dimData.word_count}`);
-  
+
   return facts;
 }
 
@@ -750,18 +867,22 @@ const sortedSuggestions = computed(() => {
       // C-S7：无日期的粘贴文本不得判「已 365 天未更新」。
       // 后端在缺 date_modified 时把 days_since 默认为 365 并据此生成新鲜度建议；
       // 前端在确认本次输入不含任何日期信号时屏蔽该建议（后端口径修复归 BE-4）。
-      if (s.category === 'freshness' && !hasExplicitDateSignal(inputText.value)) {
+      if (
+        s.category === "freshness" &&
+        !hasExplicitDateSignal(inputText.value)
+      ) {
         return false;
       }
       return true;
     })
     .sort((a, b) => {
-    // 先按优先级排序
-    const priorityDiff = (priorityOrder[a.priority] || 2) - (priorityOrder[b.priority] || 2);
-    if (priorityDiff !== 0) return priorityDiff;
-    // 再按影响度排序
-    return (b.impact || 0) - (a.impact || 0);
-  });
+      // 先按优先级排序
+      const priorityDiff =
+        (priorityOrder[a.priority] || 2) - (priorityOrder[b.priority] || 2);
+      if (priorityDiff !== 0) return priorityDiff;
+      // 再按影响度排序
+      return (b.impact || 0) - (a.impact || 0);
+    });
 });
 
 // 进度计算
@@ -775,39 +896,45 @@ const progressPercentage = computed(() => {
   return Math.round((completedCount.value / totalCount.value) * 100);
 });
 const progressColor = computed(() => {
-  if (progressPercentage.value >= 80) return 'var(--color-success)';
-  if (progressPercentage.value >= 50) return 'var(--color-warning)';
-  return 'var(--el-color-primary, #409eff)';
+  if (progressPercentage.value >= 80) return "var(--color-success)";
+  if (progressPercentage.value >= 50) return "var(--color-warning)";
+  return "var(--el-color-primary, #409eff)";
 });
 
 // 分数等级样式
 const scoreGradeClass = computed(() => {
   const score = result.value?.score || 0;
-  if (score >= 80) return 'grade-excellent';
-  if (score >= 60) return 'grade-good';
-  if (score >= 40) return 'grade-average';
-  return 'grade-poor';
+  if (score >= 80) return "grade-excellent";
+  if (score >= 60) return "grade-good";
+  if (score >= 40) return "grade-average";
+  return "grade-poor";
 });
 
 function getScoreClass(score: number): string {
-  if (score >= 70) return 'score-high';
-  if (score >= 50) return 'score-medium';
-  return 'score-low';
+  if (score >= 70) return "score-high";
+  if (score >= 50) return "score-medium";
+  return "score-low";
 }
 
 function getPriorityType(priority: string): string {
   switch (priority) {
-    case 'high': return 'danger';
-    case 'medium': return 'warning';
-    default: return 'info';
+    case "high":
+      return "danger";
+    case "medium":
+      return "warning";
+    default:
+      return "info";
   }
 }
 
 function getPriorityLabel(priority: string): string {
   switch (priority) {
-    case 'high': return '高优先级';
-    case 'medium': return '中优先级';
-    default: return '低优先级';
+    case "high":
+      return "高优先级";
+    case "medium":
+      return "中优先级";
+    default:
+      return "低优先级";
   }
 }
 
@@ -816,71 +943,80 @@ function getActionLinks(suggestion: any): any[] {
   const links: any[] = [];
 
   // B5 修复：schema 建议改为打开抽屉而非跳页
-  if (suggestion.category?.includes('schema') || suggestion.title?.toLowerCase().includes('schema')) {
+  if (
+    suggestion.category?.includes("schema") ||
+    suggestion.title?.toLowerCase().includes("schema")
+  ) {
     // 判断建议类型，预填合适的 Schema 类型
-    const suggestedType = suggestion.title?.toLowerCase().includes('faq')
-      ? 'FAQPage'
-      : suggestion.title?.toLowerCase().includes('article')
-        ? 'Article'
-        : 'FAQPage'
+    const suggestedType = suggestion.title?.toLowerCase().includes("faq")
+      ? "FAQPage"
+      : suggestion.title?.toLowerCase().includes("article")
+        ? "Article"
+        : "FAQPage";
 
     links.push({
-      key: 'schema',
-      label: '生成 Schema',
-      icon: 'DocumentChecked',
-      type: 'primary',
+      key: "schema",
+      label: "生成 Schema",
+      icon: "DocumentChecked",
+      type: "primary",
       // action 字段标识用抽屉打开
-      action: 'openSchemaDrawer',
+      action: "openSchemaDrawer",
       prefill: {
         type: suggestedType,
         url: inputUrl.value || undefined,
-        source: 'citability',
-      }
+        source: "citability",
+      },
     });
   }
 
-  if (suggestion.category?.includes('answer') || suggestion.title?.toLowerCase().includes('answer')) {
+  if (
+    suggestion.category?.includes("answer") ||
+    suggestion.title?.toLowerCase().includes("answer")
+  ) {
     links.push({
-      key: 'answer',
-      label: '优化 Answer Block',
-      icon: 'EditPen',
-      type: 'success',
-      path: '/geo/optimize',
-      query: { tab: 'answer' }
+      key: "answer",
+      label: "优化 Answer Block",
+      icon: "EditPen",
+      type: "success",
+      path: "/geo/optimize",
+      query: { tab: "answer" },
     });
   }
 
-  if (suggestion.category?.includes('structure') || suggestion.title?.toLowerCase().includes('structure')) {
+  if (
+    suggestion.category?.includes("structure") ||
+    suggestion.title?.toLowerCase().includes("structure")
+  ) {
     links.push({
-      key: 'structure',
-      label: '优化内容结构',
-      icon: 'List',
-      type: 'warning',
-      path: '/geo/optimize',
-      query: {}
+      key: "structure",
+      label: "优化内容结构",
+      icon: "List",
+      type: "warning",
+      path: "/geo/optimize",
+      query: {},
     });
   }
 
-  if (suggestion.category?.includes('content')) {
+  if (suggestion.category?.includes("content")) {
     links.push({
-      key: 'content',
-      label: 'AI 内容创作',
-      icon: 'EditPen',
-      type: 'primary',
-      path: '/workspace',
-      query: {}
+      key: "content",
+      label: "AI 内容创作",
+      icon: "EditPen",
+      type: "primary",
+      path: "/workspace",
+      query: {},
     });
   }
 
   // 默认链接到优化页
   if (links.length === 0) {
     links.push({
-      key: 'optimize',
-      label: '去优化',
-      icon: 'Promotion',
-      type: 'default',
-      path: '/geo/optimize',
-      query: { url: inputUrl.value }
+      key: "optimize",
+      label: "去优化",
+      icon: "Promotion",
+      type: "default",
+      path: "/geo/optimize",
+      query: { url: inputUrl.value },
     });
   }
 
@@ -889,15 +1025,15 @@ function getActionLinks(suggestion: any): any[] {
 
 function navigateToAction(action: any) {
   // B5 修复：识别 openSchemaDrawer 动作，打开抽屉
-  if (action.action === 'openSchemaDrawer') {
-    schemaPrefill.value = action.prefill || {}
-    showSchemaDrawer.value = true
-    return
+  if (action.action === "openSchemaDrawer") {
+    schemaPrefill.value = action.prefill || {};
+    showSchemaDrawer.value = true;
+    return;
   }
 
   router.push({
     path: action.path,
-    query: action.query
+    query: action.query,
   });
 }
 
@@ -913,7 +1049,8 @@ function updateProgress() {
 async function analyzeUrl(forceRefresh: unknown = false) {
   if (!inputUrl.value.trim()) return;
 
-  const forceRefreshFlag = typeof forceRefresh === 'boolean' ? forceRefresh : false;
+  const forceRefreshFlag =
+    typeof forceRefresh === "boolean" ? forceRefresh : false;
 
   loading.value = true;
   error.value = false;
@@ -924,7 +1061,7 @@ async function analyzeUrl(forceRefresh: unknown = false) {
     // F5: 改为 JSON body 格式
     const response = await geoScore.analyze({
       url: inputUrl.value,
-      force_refresh: forceRefreshFlag
+      force_refresh: forceRefreshFlag,
     });
     if (response.success) {
       const data = response.data;
@@ -938,7 +1075,13 @@ async function analyzeUrl(forceRefresh: unknown = false) {
       }
       // F5: 初始化 checked 状态（本地状态，不进入 API 类型）
       if (data.suggestions) {
-        result.value = { ...data, suggestions: data.suggestions.map((s: UiSuggestion) => ({ ...s, checked: false })) };
+        result.value = {
+          ...data,
+          suggestions: data.suggestions.map((s: UiSuggestion) => ({
+            ...s,
+            checked: false,
+          })),
+        };
       }
       // F5: 加载对比结果
       if (data.previous_run_id) {
@@ -947,8 +1090,9 @@ async function analyzeUrl(forceRefresh: unknown = false) {
     }
   } catch (err: any) {
     error.value = true;
-    errorTitle.value = '分析失败';
-    errorMessage.value = err.message || '无法获取分析结果，请检查 URL 是否可访问';
+    errorTitle.value = "分析失败";
+    errorMessage.value =
+      err.message || "无法获取分析结果，请检查 URL 是否可访问";
   } finally {
     loading.value = false;
   }
@@ -961,7 +1105,8 @@ async function analyzeText(forceRefresh: unknown = false) {
 
   // FIX-R3：forceRefresh 目前未被正文接口消费，但保留类型防御，
   // 防止将来模板再写成无括号绑定时把 MouseEvent 混进请求参数。
-  const forceRefreshFlag = typeof forceRefresh === 'boolean' ? forceRefresh : false;
+  const forceRefreshFlag =
+    typeof forceRefresh === "boolean" ? forceRefresh : false;
   void forceRefreshFlag;
 
   loading.value = true;
@@ -971,25 +1116,33 @@ async function analyzeText(forceRefresh: unknown = false) {
 
   try {
     // F5: 添加 label 用于复测对比（默认取标题或前20字）
-    const label = inputText.value.substring(0, 20) + (inputText.value.length > 20 ? '...' : '');
+    const label =
+      inputText.value.substring(0, 20) +
+      (inputText.value.length > 20 ? "..." : "");
     const response = await geoScore.analyzeText({
       content: inputText.value,
-      label
+      label,
     });
     if (response.success) {
       const data = response.data;
       result.value = data;
       // F5: 初始化 checked 状态（本地状态，不进入 API 类型）
       if (data.suggestions) {
-        result.value = { ...data, suggestions: data.suggestions.map((s: UiSuggestion) => ({ ...s, checked: false })) };
+        result.value = {
+          ...data,
+          suggestions: data.suggestions.map((s: UiSuggestion) => ({
+            ...s,
+            checked: false,
+          })),
+        };
       }
       // F5: 正文模式暂不支持缓存标签
       isCached.value = false;
     }
   } catch (err: any) {
     error.value = true;
-    errorTitle.value = '分析失败';
-    errorMessage.value = err.message || '无法分析文本内容';
+    errorTitle.value = "分析失败";
+    errorMessage.value = err.message || "无法分析文本内容";
   } finally {
     loading.value = false;
   }
@@ -997,7 +1150,7 @@ async function analyzeText(forceRefresh: unknown = false) {
 
 function retry() {
   error.value = false;
-  if (inputType.value === 'url') {
+  if (inputType.value === "url") {
     analyzeUrl();
   } else {
     analyzeText();
@@ -1006,13 +1159,13 @@ function retry() {
 
 function resetResult() {
   result.value = null;
-  inputUrl.value = '';
-  inputText.value = '';
+  inputUrl.value = "";
+  inputText.value = "";
 }
 
 function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text).then(() => {
-    ElMessage.success('已复制到剪贴板');
+    ElMessage.success("已复制到剪贴板");
   });
 }
 
@@ -1027,8 +1180,8 @@ onMounted(() => {
     const payload = tryTakeHandoff(handoffKey);
     if (payload) {
       // 切换到正文模式并填入正文
-      inputType.value = 'text';
-      inputText.value = payload.content || '';
+      inputType.value = "text";
+      inputText.value = payload.content || "";
       // 不自动触发分析（用户点分析才消耗配额）
       return;
     }
@@ -1037,7 +1190,7 @@ onMounted(() => {
   // 其次处理 url query（URL 模式）
   const urlParam = route.query.url as string | undefined;
   if (urlParam) {
-    inputType.value = 'url';
+    inputType.value = "url";
     inputUrl.value = urlParam;
   }
 });
@@ -1130,8 +1283,12 @@ watch(showHistory, (val) => {
 }
 
 @keyframes rotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 结果区域 */
@@ -1168,12 +1325,20 @@ watch(showHistory, (val) => {
   font-weight: 700;
 
   &.grade-excellent {
-    background: linear-gradient(135deg, var(--color-success) 0%, var(--color-success-light, #85ce61) 100%);
+    background: linear-gradient(
+      135deg,
+      var(--color-success) 0%,
+      var(--color-success-light, #85ce61) 100%
+    );
     color: white;
   }
 
   &.grade-good {
-    background: linear-gradient(135deg, var(--el-color-primary, #409eff) 0%, var(--color-primary-light, #66b1ff) 100%);
+    background: linear-gradient(
+      135deg,
+      var(--el-color-primary, #409eff) 0%,
+      var(--color-primary-light, #66b1ff) 100%
+    );
     color: white;
   }
 
@@ -1207,10 +1372,18 @@ watch(showHistory, (val) => {
   font-weight: 700;
   margin-bottom: 8px;
 
-  &.grade-excellent { color: var(--color-success); }
-  &.grade-good { color: var(--el-color-primary, #409eff); }
-  &.grade-average { color: var(--color-warning); }
-  &.grade-poor { color: var(--color-danger); }
+  &.grade-excellent {
+    color: var(--color-success);
+  }
+  &.grade-good {
+    color: var(--el-color-primary, #409eff);
+  }
+  &.grade-average {
+    color: var(--color-warning);
+  }
+  &.grade-poor {
+    color: var(--color-danger);
+  }
 }
 
 .score-label {
@@ -1254,7 +1427,9 @@ watch(showHistory, (val) => {
 
 .breakdown-card {
   border-radius: 10px;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 
   &:hover {
     transform: translateY(-2px);
@@ -1287,9 +1462,15 @@ watch(showHistory, (val) => {
   font-weight: 700;
   font-size: 16px;
 
-  &.score-high { color: var(--color-success); }
-  &.score-medium { color: var(--color-warning); }
-  &.score-low { color: var(--color-danger); }
+  &.score-high {
+    color: var(--color-success);
+  }
+  &.score-medium {
+    color: var(--color-warning);
+  }
+  &.score-low {
+    color: var(--color-danger);
+  }
 }
 
 .breakdown-bar {
@@ -1304,9 +1485,19 @@ watch(showHistory, (val) => {
     border-radius: 4px;
     transition: width 0.3s ease;
 
-    &.score-high { background: linear-gradient(90deg, var(--color-success), var(--color-success-light, #85ce61)); }
-    &.score-medium { background: linear-gradient(90deg, var(--color-warning), #ebb563); }
-    &.score-low { background: linear-gradient(90deg, var(--color-danger), #f78989); }
+    &.score-high {
+      background: linear-gradient(
+        90deg,
+        var(--color-success),
+        var(--color-success-light, #85ce61)
+      );
+    }
+    &.score-medium {
+      background: linear-gradient(90deg, var(--color-warning), #ebb563);
+    }
+    &.score-low {
+      background: linear-gradient(90deg, var(--color-danger), #f78989);
+    }
   }
 }
 
@@ -1419,7 +1610,11 @@ watch(showHistory, (val) => {
 }
 
 .compare-card {
-  background: linear-gradient(135deg, var(--surface-card, #fff) 0%, var(--surface-raised, #f9fafb) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--surface-card, #fff) 0%,
+    var(--surface-raised, #f9fafb) 100%
+  );
 }
 
 .compare-card .card-header {
@@ -1551,8 +1746,12 @@ watch(showHistory, (val) => {
   font-weight: 600;
   margin-bottom: 4px;
 
-  &.example-bad { color: var(--color-danger); }
-  &.example-good { color: var(--color-success); }
+  &.example-bad {
+    color: var(--color-danger);
+  }
+  &.example-good {
+    color: var(--color-success);
+  }
 }
 
 .example-text {

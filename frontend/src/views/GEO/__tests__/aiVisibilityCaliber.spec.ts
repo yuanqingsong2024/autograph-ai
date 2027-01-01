@@ -313,18 +313,8 @@ describe("趋势 · 采集模型变化标注", () => {
   });
 
   it("hasTrendModelChange 纯函数：换模型 true / 相同或缺省 false", () => {
-    expect(
-      hasTrendModelChange([
-        { model: "a" },
-        { model: "b" },
-      ]),
-    ).toBe(true);
-    expect(
-      hasTrendModelChange([
-        { model: "a" },
-        { model: "a" },
-      ]),
-    ).toBe(false);
+    expect(hasTrendModelChange([{ model: "a" }, { model: "b" }])).toBe(true);
+    expect(hasTrendModelChange([{ model: "a" }, { model: "a" }])).toBe(false);
     expect(hasTrendModelChange([{ model: "a" }, {}])).toBe(false);
     expect(hasTrendModelChange([{ model: null }, { model: "b" }])).toBe(false);
   });

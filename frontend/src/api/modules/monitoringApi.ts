@@ -41,35 +41,55 @@ export interface MonitoringAlert {
 
 export interface SystemInfo {
   cpu: { count: number; percent_total: number; percent_per_core: number[] };
-  memory: { total_mb: number; available_mb: number; used_mb: number; percent: number };
+  memory: {
+    total_mb: number;
+    available_mb: number;
+    used_mb: number;
+    percent: number;
+  };
   disk: { total_gb: number; used_gb: number; free_gb: number; percent: number };
-  process: { memory_rss_mb: number; memory_vms_mb: number; cpu_percent: number };
+  process: {
+    memory_rss_mb: number;
+    memory_vms_mb: number;
+    cpu_percent: number;
+  };
 }
 
 export const monitoring = {
   /** 获取服务调用指标 */
   metrics: (serviceName?: string) =>
-    service.get<{ success: boolean; metrics: Record<string, MonitoringMetric>; timestamp?: string }>(
-      "/monitoring/metrics",
-      { params: serviceName ? { service: serviceName } : undefined },
-    ),
+    service.get<{
+      success: boolean;
+      metrics: Record<string, MonitoringMetric>;
+      timestamp?: string;
+    }>("/monitoring/metrics", {
+      params: serviceName ? { service: serviceName } : undefined,
+    }),
 
   /** 获取成本摘要 */
   costSummary: (period = "month") =>
-    service.get<{ success: boolean; summary: CostSummary; timestamp?: string }>("/monitoring/cost-summary", {
-      params: { period },
-    }),
+    service.get<{ success: boolean; summary: CostSummary; timestamp?: string }>(
+      "/monitoring/cost-summary",
+      {
+        params: { period },
+      },
+    ),
 
   /** 获取告警列表 */
   alerts: (limit = 10) =>
-    service.get<{ success: boolean; alerts: MonitoringAlert[]; count: number; timestamp?: string }>(
-      "/monitoring/alerts",
-      { params: { limit } },
-    ),
+    service.get<{
+      success: boolean;
+      alerts: MonitoringAlert[];
+      count: number;
+      timestamp?: string;
+    }>("/monitoring/alerts", { params: { limit } }),
 
   /** 获取系统信息 */
   systemInfo: () =>
-    service.get<{ success: boolean; system: SystemInfo; environment?: Record<string, unknown>; timestamp?: string }>(
-      "/monitoring/system-info",
-    ),
+    service.get<{
+      success: boolean;
+      system: SystemInfo;
+      environment?: Record<string, unknown>;
+      timestamp?: string;
+    }>("/monitoring/system-info"),
 };

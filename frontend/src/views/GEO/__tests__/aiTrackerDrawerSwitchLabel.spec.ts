@@ -44,10 +44,9 @@ vi.mock("@/stores/app", () => ({
 }));
 
 vi.mock("@/api/modules/aiVisibility", async () => {
-  const actual =
-    await vi.importActual<typeof import("@/api/modules/aiVisibility")>(
-      "@/api/modules/aiVisibility",
-    );
+  const actual = await vi.importActual<
+    typeof import("@/api/modules/aiVisibility")
+  >("@/api/modules/aiVisibility");
   return {
     ...actual,
     listTrackers: apiMock.listTrackers,
@@ -129,7 +128,8 @@ describe("C-G7 · 新建追踪器抽屉 每月不截断 + 开关标签", () => {
     expect(sw, "启用开关应存在").toBeTruthy();
     // el-switch 把 aria-label 透传到内部 input[role=switch]
     const input = sw.querySelector('input[role="switch"]') as HTMLInputElement;
-    const aria = input?.getAttribute("aria-label") ?? sw.getAttribute("aria-label") ?? "";
+    const aria =
+      input?.getAttribute("aria-label") ?? sw.getAttribute("aria-label") ?? "";
     expect(aria).toContain("启用");
 
     // 状态文字：已开启/已关闭 二者之一必须出现

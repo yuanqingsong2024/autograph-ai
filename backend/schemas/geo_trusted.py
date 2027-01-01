@@ -132,6 +132,7 @@ class BrandPatch(BaseModel):
 
 class CampaignBrief(BaseModel):
     """Campaign 摘要"""
+    client_name: str | None = None
     id: int
     name: str
     status: str
@@ -499,6 +500,7 @@ class SamplingRunResponse(BaseModel):
 
 class SamplingRunDetail(BaseModel):
     """采样运行详情"""
+    baseline_run_id: Optional[int] = None
     id: int
     campaign_id: int
     question_set_id: int
@@ -745,6 +747,7 @@ class PublicationExecutionResponse(BaseModel):
     asset_version_id: int
     channel: str
     status: str
+    publish_url: Optional[str] = None
     created_at: datetime
 
 
@@ -768,12 +771,17 @@ class ManualPublicationConfirm(BaseModel):
     """人工确认发布"""
     url: Optional[str] = Field(None, max_length=1000)
     evidence_id: Optional[int] = None
+    modified_on: date | None = None
 
     @field_validator("url")
     @classmethod
     def validate_url(cls, v: Optional[str]) -> Optional[str]:
-        if v and not v.startswith(("http://", "https://")):
-            raise ValueError("URL 必须以 http:// 或 https:// 开头")
+        if v is not None:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(v)
+            if (parsed.scheme not in ("http", "https") or not parsed.hostname or
+                    parsed.username or parsed.password or any(c.isspace() for c in v)):
+                raise ValueError("请填写不含账户信息的完整 HTTP(S) 地址")
         return v
 
 
@@ -787,11 +795,14 @@ class MonitoringScheduleCreate(BaseModel):
     baseline_run_id: int
     source_types: List[Literal["model_api", "manual_import", "browser_automation", "generic_web_search"]] = Field(..., min_length=1)
     interval_rule: str = Field(..., max_length=100)
+    modified_on: date | None = None
     timezone: str = Field(default="Asia/Shanghai", max_length=64)
 
 
 class MonitoringScheduleResponse(BaseModel):
     """监测计划响应"""
+    interval_rule: str = ""
+    monthly_scope: dict | None = None
     id: int
     asset_version_id: int
     baseline_run_id: int
@@ -857,7 +868,8 @@ class ReportCreate(BaseModel):
     """创建报告"""
     run_ids: List[int] = Field(..., min_length=1)
     filters: Optional[Dict[str, Any]] = None
-    format: Literal["csv", "json"] = "json"
+    format: Literal["csv", "json", "html"] = "json"
+    competitors: list[str] = Field(default_factory=list, max_length=5)
 
 
 class ReportJobResponse(BaseModel):

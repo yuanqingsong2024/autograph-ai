@@ -63,8 +63,16 @@ describe("TestResultDialog · 数据来源与抓取时间展示", () => {
       dataSource: "zhihu/topstory_hot_list",
       fetchedAt: "2026-12-06T16:48:00+08:00",
       items: [
-        { title: "问题一", source: "zhihu/topstory_hot_list", fetched_at: "2026-12-06T16:48:00+08:00" },
-        { title: "问题二", source: "zhihu/topstory_hot_list", fetched_at: "2026-12-06T16:48:00+08:00" },
+        {
+          title: "问题一",
+          source: "zhihu/topstory_hot_list",
+          fetched_at: "2026-12-06T16:48:00+08:00",
+        },
+        {
+          title: "问题二",
+          source: "zhihu/topstory_hot_list",
+          fetched_at: "2026-12-06T16:48:00+08:00",
+        },
       ],
     });
 
@@ -72,7 +80,9 @@ describe("TestResultDialog · 数据来源与抓取时间展示", () => {
     // 每条 item 都带「来源：」「抓取时间：」前缀，且来源标识出现（含汇总区共 3 次）
     expect(text).toContain("来源：");
     expect(text).toContain("抓取时间：");
-    expect(text.match(/zhihu\/topstory_hot_list/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(
+      text.match(/zhihu\/topstory_hot_list/g)?.length,
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("fetched_at 缺失时显示「—」占位，不出现 undefined / Invalid Date / NaN", async () => {
@@ -110,7 +120,9 @@ describe("TestResultDialog · 数据来源与抓取时间展示", () => {
     const text = bodyText();
     // 必须带时区后缀（CST / GMT+8 / UTC+08:00 之一，随运行环境而定）
     // 运行环境时区为 UTC 时 Intl 会返回裸 "UTC"，故一并纳入候选
-    expect(text).toMatch(/2026-12-06 \d{2}:\d{2} (CST|GMT\+8|UTC\+08:00|GMT\+08:00|UTC)/);
+    expect(text).toMatch(
+      /2026-12-06 \d{2}:\d{2} (CST|GMT\+8|UTC\+08:00|GMT\+08:00|UTC)/,
+    );
   });
 
   it("is_fallback=true 时显式标注「降级数据（非平台实时榜单）」，让占位数据一眼可辨", async () => {
@@ -122,7 +134,13 @@ describe("TestResultDialog · 数据来源与抓取时间展示", () => {
       isFallback: true,
       dataSource: "weibo/fallback",
       fetchedAt: "2026-12-06T16:48:00+08:00",
-      items: [{ title: "#今日热点新闻#", source: "weibo/fallback", fetched_at: "2026-12-06T16:48:00+08:00" }],
+      items: [
+        {
+          title: "#今日热点新闻#",
+          source: "weibo/fallback",
+          fetched_at: "2026-12-06T16:48:00+08:00",
+        },
+      ],
     });
 
     const text = bodyText();

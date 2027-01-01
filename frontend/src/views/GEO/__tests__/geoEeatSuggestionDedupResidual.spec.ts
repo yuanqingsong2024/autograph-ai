@@ -31,30 +31,77 @@ vi.mock("vue-router", async (importOriginal) => {
 import EEATChecklist from "../EEATChecklist.vue";
 
 const stubs = {
-  "el-card": { name: "ElCard", template: `<section class="el-card"><slot name="header" /><slot /></section>` },
-  "el-button": { name: "ElButton", template: `<button class="el-button"><slot /></button>` },
+  "el-card": {
+    name: "ElCard",
+    template: `<section class="el-card"><slot name="header" /><slot /></section>`,
+  },
+  "el-button": {
+    name: "ElButton",
+    template: `<button class="el-button"><slot /></button>`,
+  },
   "el-tag": { name: "ElTag", template: `<span class="el-tag"><slot /></span>` },
-  "el-icon": { name: "ElIcon", template: `<span class="el-icon"><slot /></span>` },
+  "el-icon": {
+    name: "ElIcon",
+    template: `<span class="el-icon"><slot /></span>`,
+  },
   "el-empty": {
     name: "ElEmpty",
     props: { description: { type: String, default: "" } },
     template: `<div class="el-empty">{{ description }}<slot /></div>`,
   },
   "el-input": { name: "ElInput", template: `<textarea class="el-input" />` },
-  "el-select": { name: "ElSelect", template: `<div class="el-select"><slot /></div>` },
-  "el-option": { name: "ElOption", props: { label: String }, template: `<div class="el-option">{{ label }}</div>` },
-  "el-radio": { name: "ElRadio", template: `<div class="el-radio"><slot /></div>` },
-  "el-radio-group": { name: "ElRadioGroup", template: `<div class="el-radio-group"><slot /></div>` },
-  "el-progress": { name: "ElProgress", template: `<div class="el-progress" />` },
-  "el-pagination": { name: "ElPagination", template: `<div class="el-pagination" />` },
-  "el-table": { name: "ElTable", template: `<div class="el-table"><slot /></div>` },
-  "el-table-column": { name: "ElTableColumn", template: `<div class="el-table-column" />` },
+  "el-select": {
+    name: "ElSelect",
+    template: `<div class="el-select"><slot /></div>`,
+  },
+  "el-option": {
+    name: "ElOption",
+    props: { label: String },
+    template: `<div class="el-option">{{ label }}</div>`,
+  },
+  "el-radio": {
+    name: "ElRadio",
+    template: `<div class="el-radio"><slot /></div>`,
+  },
+  "el-radio-group": {
+    name: "ElRadioGroup",
+    template: `<div class="el-radio-group"><slot /></div>`,
+  },
+  "el-progress": {
+    name: "ElProgress",
+    template: `<div class="el-progress" />`,
+  },
+  "el-pagination": {
+    name: "ElPagination",
+    template: `<div class="el-pagination" />`,
+  },
+  "el-table": {
+    name: "ElTable",
+    template: `<div class="el-table"><slot /></div>`,
+  },
+  "el-table-column": {
+    name: "ElTableColumn",
+    template: `<div class="el-table-column" />`,
+  },
   "el-dialog": { name: "ElDialog", template: `<div class="el-dialog" />` },
-  "el-form": { name: "ElForm", template: `<form class="el-form"><slot /></form>` },
-  "el-form-item": { name: "ElFormItem", template: `<div class="el-form-item"><slot /></div>` },
-  "el-tooltip": { name: "ElTooltip", template: `<span class="el-tooltip"><slot /></span>` },
+  "el-form": {
+    name: "ElForm",
+    template: `<form class="el-form"><slot /></form>`,
+  },
+  "el-form-item": {
+    name: "ElFormItem",
+    template: `<div class="el-form-item"><slot /></div>`,
+  },
+  "el-tooltip": {
+    name: "ElTooltip",
+    template: `<span class="el-tooltip"><slot /></span>`,
+  },
   "el-divider": { name: "ElDivider", template: `<div class="el-divider" />` },
-  PageHeader: { name: "PageHeader", props: { title: String }, template: `<header class="page-header">{{ title }}</header>` },
+  PageHeader: {
+    name: "PageHeader",
+    props: { title: String },
+    template: `<header class="page-header">{{ title }}</header>`,
+  },
 };
 
 /** 真实缺陷形态：同一条 experience 建议在 experience 与 expertise 下各挂一份 */
@@ -82,7 +129,11 @@ function dupResult() {
       experience: dim(55, "medium", [repeated]),
       expertise: dim(70, "high", [
         { ...repeated }, // 同一条建议第二次出现（不同对象、同内容）
-        { priority: "medium", title: "补充资质说明", action: "列出资质与从业年限" },
+        {
+          priority: "medium",
+          title: "补充资质说明",
+          action: "列出资质与从业年限",
+        },
       ]),
       authoritativeness: dim(66, "medium", []),
       trustworthiness: dim(58, "medium", []),
@@ -94,8 +145,9 @@ function dupResult() {
 function mountWith(result: unknown) {
   const wrapper = mount(EEATChecklist, { global: { stubs } });
   // 直接注入结果，绕开需要后端的内容检测流程（本用例只测建议合并与渲染）
-  (wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }).$.setupState
-    .analysisResult = result;
+  (
+    wrapper.vm as unknown as { $: { setupState: Record<string, unknown> } }
+  ).$.setupState.analysisResult = result;
   return wrapper;
 }
 

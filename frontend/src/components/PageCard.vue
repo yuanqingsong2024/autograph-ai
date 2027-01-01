@@ -19,9 +19,9 @@
 
 <script setup lang="ts">
 defineProps<{
-  title?: string
-  icon?: string
-}>()
+  title?: string;
+  icon?: string;
+}>();
 </script>
 
 <style scoped lang="scss">
@@ -55,7 +55,7 @@ defineProps<{
   display: flex;
   align-items: center;
   gap: 8px;
-  
+
   .ti {
     font-size: 16px;
     color: var(--action-accent);

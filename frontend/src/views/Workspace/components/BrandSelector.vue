@@ -3,7 +3,12 @@
     <template #header>
       <div class="card-header">
         <span>品牌配置</span>
-        <el-button text size="small" @click="showAddDialog = true">
+        <el-button
+          text
+          size="small"
+          :disabled="loading || creating"
+          @click="showAddDialog = true"
+        >
           <el-icon><Plus /></el-icon>
           新建品牌
         </el-button>
@@ -13,7 +18,9 @@
     <div class="brand-content">
       <!-- 品牌下拉选择 -->
       <el-select
-        v-model="localValue"
+        :model-value="modelValue?.id"
+        :loading="loading"
+        :disabled="loading || creating"
         placeholder="选择品牌"
         clearable
         filterable
@@ -29,51 +36,30 @@
           <div class="brand-option">
             <div class="brand-info">
               <span class="brand-name">{{ brand.name }}</span>
-              <span class="brand-tone">{{ getToneLabel(brand.tone) }}</span>
             </div>
-            <el-tag size="small" :type="brand.enabled ? 'success' : 'info'">
-              {{ brand.enabled ? '已启用' : '已禁用' }}
-            </el-tag>
+            <el-tag size="small" type="success">已启用</el-tag>
           </div>
         </el-option>
       </el-select>
 
-      <!-- 品牌详情预览 -->
-      <div v-if="selectedBrand" class="brand-preview">
-        <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="品牌名称">
-            {{ selectedBrand.name }}
-          </el-descriptions-item>
-          <el-descriptions-item label="品牌调性">
-            <el-tag size="small">{{ getToneLabel(selectedBrand.tone) }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="目标受众" :span="2">
-            {{ selectedBrand.target_audience || '未设置' }}
-          </el-descriptions-item>
-        </el-descriptions>
-      </div>
-
-      <!-- 提示词预览 -->
-      <div v-if="selectedBrand" class="prompt-preview">
-        <div class="preview-header">
-          <span class="preview-title">平台提示词</span>
-          <el-tag size="small" type="info">{{ platformPrompts.length }} 个平台</el-tag>
+      <div v-if="modelValue" class="brand-preview">
+        <div>品牌调性：{{ toneLabel }}</div>
+        <div>
+          目标受众：{{ modelValue.content?.target_audience || "未设置" }}
         </div>
-        <div class="prompt-list">
-          <div v-for="prompt in platformPrompts.slice(0, 3)" :key="prompt.platform" class="prompt-item">
-            <span class="prompt-platform">{{ getPlatformLabel(prompt.platform) }}</span>
-            <el-tag size="small" type="success">已配置</el-tag>
-          </div>
-          <el-button v-if="platformPrompts.length > 3" text size="small">
-            查看全部 {{ platformPrompts.length }} 个平台...
-          </el-button>
-        </div>
+        <div>审核禁止词：{{ modelValue.words.length }} 个</div>
       </div>
     </div>
 
     <!-- 新建品牌弹窗 -->
-    <el-dialog v-model="showAddDialog" title="新建品牌" width="500px" destroy-on-close>
-      <el-form :model="newBrandForm" label-position="top">
+    <el-dialog
+      v-model="showAddDialog"
+      title="新建品牌"
+      width="500px"
+      destroy-on-close
+    >
+      <el-form :model="newBrandForm" label-position="top" :disabled="creating">
+        <p>保存到品牌档案，创建时将校验网站额度。</p>
         <el-form-item label="品牌名称" required>
           <el-input v-model="newBrandForm.name" placeholder="如：官方品牌" />
         </el-form-item>
@@ -86,121 +72,144 @@
           </el-select>
         </el-form-item>
         <el-form-item label="目标受众">
-          <el-input v-model="newBrandForm.target_audience" type="textarea" :rows="2" placeholder="描述目标受众特征" />
+          <el-input
+            v-model="newBrandForm.target_audience"
+            type="textarea"
+            :rows="2"
+            placeholder="描述目标受众特征"
+          />
         </el-form-item>
         <el-form-item label="禁止词（每行一个）">
-          <el-input v-model="newBrandForm.forbidden_words" type="textarea" :rows="3" placeholder="输入禁止出现的词汇" />
+          <el-input
+            v-model="newBrandForm.forbidden_words"
+            type="textarea"
+            :rows="3"
+            placeholder="输入禁止出现的词汇"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="showAddDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleCreate">创建</el-button>
+        <el-button type="primary" :loading="creating" @click="handleCreate"
+          >创建</el-button
+        >
       </template>
     </el-dialog>
   </el-card>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
+import { ref, computed, reactive, onMounted } from "vue";
+import { ElMessage } from "element-plus";
+import { Plus } from "@element-plus/icons-vue";
+import {
+  brandProfiles,
+  type BrandProfileDetail,
+  type BrandProfileListItem,
+} from "@/api/modules/brandProfiles";
 
-interface Brand {
-  id: number
-  name: string
-  tone?: string
-  target_audience?: string
-  enabled: boolean
-}
-
-interface PlatformPrompt {
-  id: number
-  brand_id: number
-  platform: string
-  style_guide?: any
-}
-
-const props = defineProps<{
-  modelValue: number | null
-}>()
-
+type BrandSelection = BrandProfileDetail & { words: string[] };
+const props = defineProps<{ modelValue: BrandSelection | null }>();
 const emit = defineEmits<{
-  'update:modelValue': [value: number | null]
-}>()
-
-// 本地双向绑定，避免直接修改 prop
-const localValue = ref<number | null>(props.modelValue)
-watch(() => props.modelValue, (val) => { localValue.value = val })
-
-// 品牌列表
-const brands = ref<Brand[]>([
-  { id: 1, name: '官方品牌', tone: 'professional', target_audience: '企业用户', enabled: true },
-  { id: 2, name: '年轻品牌', tone: 'casual', enabled: true }
-])
-
-// 选中品牌
-const selectedBrand = computed(() => 
-  brands.value.find(b => b.id === props.modelValue) || null
-)
-
-// 平台提示词列表
-const platformPrompts = ref<PlatformPrompt[]>([])
-
-// 显示新建弹窗
-const showAddDialog = ref(false)
-
-// 新建品牌表单
+  "update:modelValue": [value: BrandSelection | null];
+}>();
+const brands = ref<BrandProfileListItem[]>([]);
+const loading = ref(false);
+const creating = ref(false);
+const showAddDialog = ref(false);
 const newBrandForm = reactive({
-  name: '',
-  tone: '',
-  target_audience: '',
-  forbidden_words: ''
-})
+  name: "",
+  tone: "",
+  target_audience: "",
+  forbidden_words: "",
+});
+const tones: Record<string, string> = {
+  professional: "专业正式",
+  casual: "活泼轻松",
+  minimal: "简约时尚",
+  premium: "高端奢华",
+};
+const toneLabel = computed(() => {
+  const tone = props.modelValue?.content?.brand_voice?.tone;
+  return typeof tone === "string" && tone ? tones[tone] || tone : "未设置";
+});
 
-// 获取调性标签
-function getToneLabel(tone?: string): string {
-  const labels: Record<string, string> = {
-    professional: '专业正式',
-    casual: '活泼轻松',
-    minimal: '简约时尚',
-    premium: '高端奢华'
+function select(profile: BrandProfileDetail) {
+  if (!profile?.id || profile.status !== "active")
+    throw new Error("品牌档案不可用，请刷新后重试");
+  const raw = profile.content?.brand_voice?.forbidden_words;
+  const words =
+    typeof raw === "string"
+      ? raw
+          .split(/\r?\n/)
+          .map((w) => w.trim())
+          .filter(Boolean)
+      : [];
+  emit("update:modelValue", { ...profile, words });
+}
+
+async function handleChange(id?: number) {
+  if (!id) {
+    emit("update:modelValue", null);
+    return;
   }
-  return labels[tone || ''] || tone || '未设置'
-}
-
-// 获取平台标签
-function getPlatformLabel(platform: string): string {
-  const labels: Record<string, string> = {
-    weibo: '微博',
-    zhihu: '知乎',
-    xiaohongshu: '小红书',
-    douyin: '抖音',
-    wechat: '微信公众号'
+  loading.value = true;
+  try {
+    select((await brandProfiles.get(id)).data);
+  } catch (error) {
+    ElMessage.error((error as Error).message || "加载品牌失败");
+  } finally {
+    loading.value = false;
   }
-  return labels[platform] || platform
 }
 
-// 选择变化
-function handleChange(value: number | null) {
-  localValue.value = value
-  emit('update:modelValue', value)
-}
-
-// 创建品牌
-function handleCreate() {
-  if (!newBrandForm.name) {
-    ElMessage.warning('请输入品牌名称')
-    return
+async function handleCreate() {
+  const name = newBrandForm.name.trim();
+  if (!name) return ElMessage.warning("请输入品牌名称");
+  if (creating.value) return;
+  creating.value = true;
+  try {
+    const { data } = await brandProfiles.create({
+      name,
+      target_audience: newBrandForm.target_audience.trim(),
+      brand_voice: {
+        tone: newBrandForm.tone,
+        forbidden_words: newBrandForm.forbidden_words.trim(),
+      },
+    });
+    select(data);
+    brands.value.unshift({
+      ...data,
+      current_version: data.content?.version_no ?? null,
+    });
+    showAddDialog.value = false;
+    Object.assign(newBrandForm, {
+      name: "",
+      tone: "",
+      target_audience: "",
+      forbidden_words: "",
+    });
+    ElMessage.success("品牌档案已保存");
+  } catch (error) {
+    ElMessage.error((error as Error).message || "保存品牌失败");
+  } finally {
+    creating.value = false;
   }
-  // TODO: 调用 API 创建
-  ElMessage.success('品牌创建成功')
-  showAddDialog.value = false
 }
 
-// 加载数据
-onMounted(() => {
-  // TODO: 加载品牌列表
-})
+onMounted(async () => {
+  loading.value = true;
+  try {
+    const { data } = await brandProfiles.list();
+    brands.value = data.filter(
+      (brand: BrandProfileListItem) => brand.status === "active",
+    );
+  } catch (error) {
+    ElMessage.error((error as Error).message || "获取品牌列表失败");
+  } finally {
+    loading.value = false;
+  }
+});
 </script>
 
 <style scoped>
@@ -252,11 +261,6 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.brand-tone {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
 /* A-G7：徽标不被裁切 —— 不收缩、不换行、完整显示 */
 .brand-option .el-tag {
   flex-shrink: 0;
@@ -267,43 +271,5 @@ onMounted(() => {
   padding: 12px;
   background: var(--el-fill-color-light);
   border-radius: 8px;
-}
-
-.prompt-preview {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.preview-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.preview-title {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--el-text-color-secondary);
-}
-
-.prompt-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.prompt-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 10px;
-  background: var(--el-fill-color-light);
-  border-radius: 6px;
-  font-size: 13px;
-}
-
-.prompt-platform {
-  color: var(--el-text-color-primary);
 }
 </style>

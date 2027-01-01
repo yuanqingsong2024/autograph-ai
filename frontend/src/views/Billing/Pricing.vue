@@ -6,14 +6,39 @@
         <h1 class="pricing-title">选择适合您的方案</h1>
         <p class="pricing-subtitle">灵活的定价方案，满足不同规模团队的需求</p>
 
+        <router-link to="/diagnosis">查看脱敏样报，预约品牌诊断 →</router-link>
+
         <!-- 货币切换 -->
         <div class="currency-switch">
           <el-radio-group v-model="currency" size="large">
             <el-radio-button label="CNY">¥ 人民币</el-radio-button>
-            <el-radio-button label="USD">$ 美元</el-radio-button>
+            <el-radio-button label="USD">$ 美元估算</el-radio-button>
           </el-radio-group>
         </div>
       </div>
+
+      <section class="billing-overview" aria-label="订阅管理" data-testid="billing-overview">
+        <div aria-live="polite">
+          <strong>当前方案：{{ plans.find(p => p.id === currentPlan)?.name || "待确认" }}</strong>
+          <p v-if="!account?.can_manage || account.configured || !account.pilot_reason || account.status !== 'none'">{{ billingNotice }}</p>
+          <p v-if="account?.can_manage && account.pilot_reason" data-testid="pilot-reason">
+            {{ account.pilot_reason }}。{{ account.configured ? "存量订阅仍可管理。" : "如需协助，请联系管理员。" }}
+          </p>
+          <p v-if="account?.paid_until">已付费至 {{ new Date(account.paid_until * 1000).toLocaleString() }}</p>
+        </div>
+        <div>
+          <el-button @click="refreshBilling">刷新账单</el-button>
+          <el-button v-if="account?.portal && account.can_manage" @click="openPortal">账单与发票</el-button>
+          <el-button v-if="account?.subscribed && account.can_manage && !account.cancel_pending"
+                     @click="cancelAtEnd">到期取消</el-button>
+        </div>
+      </section>
+
+      <details class="pilot-scope">
+        <summary>自助试点与高级权益交付说明</summary>
+        <p>仅受邀组织可试点专业版。代理版和企业版在签约前需逐项核对席位、白标、API、批量生成及支持时段，具体以方案和合同为准。既有合同不变。</p>
+        <p>已验证代理版 10 个成员席位和企业版不限席位的加入、移除与补位，所有者不占席位。代理版与企业版支持 HTML 报告白标与每批最多 20 项草稿。仅代理版含项目开放 API，可读取题目、报告和草稿，并按授权提交批次。支持时段按合同确认。</p>
+      </details>
 
       <!-- 加载骨架 -->
       <div
@@ -190,6 +215,7 @@
                   :type="plan.featured ? 'primary' : 'default'"
                   size="large"
                   :loading="loadingPlan === plan.id"
+                  :disabled="isPilotClosed(plan)"
                   @click="handleSelectPlan(plan)"
                 >
                   {{
@@ -197,7 +223,9 @@
                       ? "当前方案"
                       : plan.id === "enterprise"
                         ? "联系销售"
-                        : "立即开通"
+                        : isPilotClosed(plan) ? "暂未开放"
+                          : isFreePlan(plan) ? "管理当前方案"
+                            : account?.subscribed ? "管理订阅" : "立即开通"
                   }}
                 </el-button>
                 <p v-if="currentPlan === plan.id" class="current-plan-text">
@@ -335,7 +363,7 @@
             <div class="summary-item">
               <span>价格</span>
               <span class="summary-price">
-                {{ currencySymbol }}{{ getPrice(selectedPlan.price) }} /
+                ¥{{ selectedPlan.price }} /
                 {{ selectedPlan.period }}
               </span>
             </div>
@@ -343,11 +371,12 @@
             <div class="summary-item total">
               <span>总计</span>
               <span class="summary-price">
-                {{ currencySymbol }}{{ getPrice(selectedPlan.price) }}
+                ¥{{ selectedPlan.price }}
               </span>
             </div>
           </div>
 
+          <p>按人民币月费自动续订。跳转至托管结账页后再确认付款，到账后生效，可选择到期取消。</p>
           <el-divider>支付方式</el-divider>
 
           <div class="payment-methods">
@@ -373,7 +402,7 @@
             :loading="isProcessing"
             @click="handlePayment"
           >
-            确认支付
+            前往结账
           </el-button>
         </template>
       </el-dialog>
@@ -415,7 +444,7 @@ import {
   ArrowDown,
   ArrowUp,
 } from "@element-plus/icons-vue";
-import { billing } from "@/api/modules/billing";
+import { billing, type BillingState } from "@/api/modules/billing";
 import type {
   BillingPlan,
   BillingPlanFeatureItem,
@@ -440,7 +469,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  currentPlan: "free",
+  currentPlan: "",
   userOrgId: "",
 });
 
@@ -509,6 +538,7 @@ onMounted(() => {
   handleResize();
   window.addEventListener("resize", handleResize);
   fetchPlans();
+  void refreshBilling();
 });
 
 onBeforeUnmount(() => {
@@ -595,7 +625,7 @@ async function submitContact() {
     // 故弹窗常驻复制按钮作兜底（见 §9A.8）。
     window.location.href = mailto;
     ElMessage.success(
-      "已为您打开邮件客户端，提交后销售将在 1 个工作日内联系您",
+      "已尝试打开邮件客户端，请自行发送；此操作不代表预约成功",
     );
     showContactDialog.value = false;
   } finally {
@@ -624,7 +654,7 @@ const faqs = ref([
     id: "1",
     question: "套餐可以随时更换吗？",
     answer:
-      "是的，您可以随时升级或降级套餐。升级立即生效，降级将在当前计费周期结束后生效。",
+      "新订阅在到账确认后生效。已有订阅请在账单门户管理，变更前请核对账单。",
   },
   {
     id: "2",
@@ -636,7 +666,7 @@ const faqs = ref([
     id: "3",
     question: "如何取消订阅？",
     answer:
-      '您可以随时在"设置 > 订阅管理"中取消订阅。取消后，您仍可以使用已付费期间的服务。',
+      '您可以随时在本页的订阅管理区选择到期取消。取消后，您仍可以使用已付费期间的服务。',
   },
   {
     id: "4",
@@ -647,7 +677,7 @@ const faqs = ref([
     id: "5",
     question: "可以开具发票吗？",
     answer:
-      "是的，我们支持开具增值税普通发票和专用发票。请在支付后联系客服申请。",
+      "可在账单门户查看付款凭证。如需特定类型的发票，请在付款前与销售确认。",
   },
 ]);
 
@@ -713,53 +743,100 @@ async function fetchPlans() {
   }
 }
 
+const account = ref<BillingState | null>(null);
+const currentPlan = computed(() => account.value ? account.value.plan : props.currentPlan);
+const returned = new URLSearchParams(window.location.search).get("checkout");
+const billingNotice = computed(() => {
+  const state = account.value;
+  if (!state) return "暂未取得组织账单，请刷新后再操作。";
+  if (!state.organization_id) return "请先加入组织，再由管理员开通。";
+  if (state.cancel_pending) return "已安排到期取消，当前权益保留至已付周期结束。";
+  if (state.status === "failed") return "付款失败，未开通新权益，请检查账单。";
+  if (state.status === "past_due") return "续费失败，权益仅保留至已付周期结束。";
+  if (state.status === "overdue" || state.status === "expired") return "已付周期结束或订单过期，请核对账单。";
+  if (state.status === "pending") return returned === "cancel" ? "已退出结账，尚未开通。可重新选择原方案继续。" : "正在等待到账确认，当前方案不变，请稍后刷新。";
+  if (!state.can_manage) return "由组织管理员管理账单。";
+  if (!state.configured) return "在线支付暂未配置。";
+  return state.status === "active" ? "已确认到账，权益已生效。" : "付款到账后生效。";
+});
+
+let billingRequest = 0;
+async function refreshBilling() {
+  const request = ++billingRequest;
+  try {
+    const latest = await billing.status();
+    if (request === billingRequest) account.value = latest;
+  } catch {
+    if (request === billingRequest) account.value = null;
+  }
+}
+
+async function openPortal() {
+  try {
+    const { url } = await billing.portal();
+    if (!url) throw new Error();
+    window.location.assign(url);
+  } catch {
+    ElMessage.error("暂时无法打开账单门户，请稍后重试");
+  }
+}
+
+async function cancelAtEnd() {
+  if (!window.confirm("确认在当前付费周期结束时取消订阅？")) return;
+  try {
+    if ((await billing.cancel()).status !== "cancel_pending") throw new Error();
+    await refreshBilling();
+  } catch {
+    ElMessage.error("未能确认到期取消，请刷新账单");
+  }
+}
+
+function isPilotClosed(plan: PlanView): boolean {
+  if (isFreePlan(plan) || currentPlan.value === plan.id || plan.id === "enterprise" || account.value?.subscribed) return false;
+  return !account.value?.configured || !account.value.can_manage || !account.value.pilot_plans?.includes(plan.id);
+}
+
 function handleSelectPlan(plan: PlanView) {
   if (plan.id === "enterprise") {
     handleContactSales();
     return;
   }
 
-  if (plan.id === props.currentPlan) {
+  if (plan.id === currentPlan.value) return;
+  if (!account.value?.can_manage || !account.value.configured) {
+    ElMessage.warning(billingNotice.value);
     return;
   }
-
   if (isFreePlan(plan)) {
-    // 免费版直接切换，不走 checkout
-    loadingPlan.value = plan.id;
-    setTimeout(() => {
-      emit("select", plan.id);
-      ElMessage.success(`已切换到 ${plan.name}`);
-      loadingPlan.value = null;
-    }, 500);
+    if (account.value.subscribed && !account.value.cancel_pending) void cancelAtEnd();
+    else ElMessage.info("请核对组织账单或联系管理员，当前权益不会立即变更");
+    return;
+  }
+  if (account.value.subscribed) {
+    void openPortal();
     return;
   }
 
+  if (isPilotClosed(plan)) return;
   // 付费版显示支付对话框
   selectedPlan.value = plan;
   showPaymentDialog.value = true;
 }
 
 async function handlePayment() {
-  if (!selectedPlan.value) return;
+  if (!selectedPlan.value || isProcessing.value || isPilotClosed(selectedPlan.value)
+      || account.value?.subscribed || currentPlan.value === selectedPlan.value.id) return;
 
   isProcessing.value = true;
 
   try {
     const res = await billing.checkout(selectedPlan.value.id);
 
-    // 仅当后端返回 client_secret 时才视为已创建支付会话
-    // 响应拦截器已解包 body，兼容 { client_secret } 与 { data: { client_secret } }
-    if (res?.client_secret || res?.data?.client_secret) {
-      emit("select", selectedPlan.value.id);
-      ElMessage.success(
-        `已创建 ${selectedPlan.value.name} 支付会话，请完成支付`,
-      );
-      showPaymentDialog.value = false;
+    if (!res?.url) {
+      ElMessage.error("未获得结账地址，当前权益不变");
       return;
     }
-
-    // 无 client_secret：支付未配置，绝不能假装开通成功
-    ElMessage.error("支付渠道未配置，暂时无法完成支付。请联系客服协助开通。");
+    window.location.assign(res.url);
   } catch (err: any) {
     const detail = err?.response?.data?.detail;
     const message =
@@ -778,10 +855,19 @@ function handleContactSales() {
 }
 
 // 挂载时从后端获取套餐数据
-onMounted(fetchPlans);
+
 </script>
 
 <style scoped>
+.pilot-scope {
+  margin: 0 auto 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+.pilot-scope summary { cursor: pointer; color: var(--el-color-primary); }
+
+.billing-overview { padding: 16px; margin-bottom: 20px; border: 1px solid var(--el-border-color); border-radius: 12px; }
 .pricing-page {
   width: 100%;
   /* width/padding owned by .page-track */

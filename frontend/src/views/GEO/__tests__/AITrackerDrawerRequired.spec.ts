@@ -86,7 +86,8 @@ describe("AITrackerDrawer 必填项判定与提交链路", () => {
     await flushPromises();
     expect(createTracker).not.toHaveBeenCalled();
     // 前端必填校验规则存在：name/campaign_id/question_set_id 均声明 required
-    const rules = (wrapper.vm as unknown as { rules: Record<string, unknown> }).rules;
+    const rules = (wrapper.vm as unknown as { rules: Record<string, unknown> })
+      .rules;
     expect(rules.name).toBeDefined();
     expect(rules.campaign_id).toBeDefined();
     expect(rules.question_set_id).toBeDefined();
@@ -173,7 +174,8 @@ const realOptionSelectHost = defineComponent({
       // option2.mjs onBeforeUnmount 调 select.onOptionDestroy(key, vm)
       onOptionDestroy: () => {},
     } as never);
-    return () => h("div", { class: "question-set-select-host" }, slots.default?.());
+    return () =>
+      h("div", { class: "question-set-select-host" }, slots.default?.());
   },
 });
 
@@ -209,7 +211,9 @@ describe("N7-FE 问题集下拉只允许选已冻结集", () => {
 
   it("已冻结项可选中、未冻结项置灰不可选（disabled 选项不进入可选集）", async () => {
     const wrapper = mountWithMixedSets();
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     // 未冻结项保留展示但标注「需先冻结」原因
@@ -224,10 +228,17 @@ describe("N7-FE 问题集下拉只允许选已冻结集", () => {
       questionSetOptions: Array<{ id: number; disabled: boolean }>;
       rules: Record<
         string,
-        Array<{ validator?: (r: unknown, v: number | null, cb: (e?: Error) => void) => void }>
+        Array<{
+          validator?: (
+            _r: unknown,
+            _v: number | null,
+            _cb: (_e?: Error) => void,
+          ) => void;
+        }>
       >;
     };
-    const submit = (wrapper.vm as unknown as { submit: () => Promise<void> }).submit;
+    const submit = (wrapper.vm as unknown as { submit: () => Promise<void> })
+      .submit;
     const unfrozen = vm.questionSetOptions.find((q) => q.id === 2);
     const frozen = vm.questionSetOptions.find((q) => q.id === 1);
     expect(unfrozen?.disabled).toBe(true);
@@ -253,7 +264,9 @@ describe("N7-FE 问题集下拉只允许选已冻结集", () => {
     ).toBe(true);
 
     // 选中未冻结 id=2：校验规则必须拦截（不产生 createTracker 请求）
-    const validator = vm.rules.question_set_id.find((r) => r.validator)?.validator;
+    const validator = vm.rules.question_set_id.find(
+      (r) => r.validator,
+    )?.validator;
     expect(validator).toBeDefined();
     vm.form.name = "R5校验追踪器";
     vm.form.campaign_id = 1;
@@ -274,9 +287,7 @@ describe("N7-FE 问题集下拉只允许选已冻结集", () => {
     await submit();
     await flushPromises();
     expect(createTracker).toHaveBeenCalledTimes(1);
-    expect(
-      vi.mocked(createTracker).mock.calls[0][0].question_set_id,
-    ).toBe(1);
+    expect(vi.mocked(createTracker).mock.calls[0][0].question_set_id).toBe(1);
   });
 
   it("变异护栏：仅未冻结集时仍显示「均未冻结」提示（不得回退 R5-1）", async () => {
@@ -290,7 +301,9 @@ describe("N7-FE 问题集下拉只允许选已冻结集", () => {
       },
       global: { plugins: [createPinia()], stubs: { ...pageStubs } },
     });
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     expect(html).toContain("question-set-none-frozen");
@@ -323,7 +336,9 @@ describe("R5-1 问题集缺失提示动态判定", () => {
       global: { plugins: [createPinia()], stubs: { ...pageStubs } },
     });
     // 选定 Campaign（触发缺失判定的前置条件 campaign_id !== null）
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     // 不应出现任何缺失提示
@@ -347,7 +362,9 @@ describe("R5-1 问题集缺失提示动态判定", () => {
       global: { plugins: [createPinia()], stubs: { ...pageStubs } },
     });
     // 选定 Campaign（触发缺失判定的前置条件 campaign_id !== null）
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     // 命中「均未冻结」态，使用专用 testid
@@ -370,7 +387,9 @@ describe("R5-1 问题集缺失提示动态判定", () => {
       },
       global: { plugins: [createPinia()], stubs: { ...pageStubs } },
     });
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     expect(html).toContain("no-question-set");
@@ -389,7 +408,9 @@ describe("R5-1 问题集缺失提示动态判定", () => {
       },
       global: { plugins: [createPinia()], stubs: { ...pageStubs } },
     });
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     // 加载中不应闪出缺失提示
@@ -450,7 +471,8 @@ describe("N7 未冻结问题集置灰不可选", () => {
     await flushPromises();
     const html = wrapper.html();
     // 抽取每个 el-option 完整标签（属性顺序不定，按 testid 定位其所在标签）
-    const optionTags = (html.match(/<div[^>]*class="el-option"[^>]*>[^<]*<\/div>/g) ?? []);
+    const optionTags =
+      html.match(/<div[^>]*class="el-option"[^>]*>[^<]*<\/div>/g) ?? [];
     const byId = (id: number) =>
       optionTags.find((tag) => tag.includes(`question-set-option-${id}`));
     const unfrozen = byId(20);
@@ -475,7 +497,9 @@ describe("N7 未冻结问题集置灰不可选", () => {
       },
       global: { plugins: [createPinia()], stubs: { ...pageStubs } },
     });
-    (wrapper.vm as unknown as { form: Record<string, unknown> }).form.campaign_id = 1;
+    (
+      wrapper.vm as unknown as { form: Record<string, unknown> }
+    ).form.campaign_id = 1;
     await flushPromises();
     const html = wrapper.html();
     expect(html).toContain("question-set-unfrozen-disabled");

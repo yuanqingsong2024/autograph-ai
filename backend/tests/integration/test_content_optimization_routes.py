@@ -56,6 +56,9 @@ class TestContentOptimizationRoutesIntegration:
                                        user_id=1, save_history=True):
                 return optimize_result
 
+            async def count_history(self, user_id):
+                return 1
+
             async def get_history(self, user_id, limit=20, offset=0):
                 return [
                     {

@@ -80,12 +80,17 @@ class GEOSamplingRepository:
             GEOSamplingRun.import_batch_id == import_batch_id,
         ).first()
 
-    def list_runs(self, user_id: int, *, status: str | None = None, limit: int = 100, offset: int = 0) -> tuple[list[GEOSamplingRun], int]:
+    def list_runs(
+        self, user_id: int, *, status: str | None = None, campaign_id: int | None = None,
+        source_type: str | None = None, purpose: str | None = None, limit: int = 100, offset: int = 0,
+    ) -> tuple[list[GEOSamplingRun], int]:
         query = self.db.query(GEOSamplingRun).filter(GEOSamplingRun.user_id == user_id)
-        if status is not None:
-            query = query.filter(GEOSamplingRun.status == status)
+        for field, value in (("status", status), ("campaign_id", campaign_id),
+                             ("source_type", source_type), ("purpose", purpose)):
+            if value is not None:
+                query = query.filter(getattr(GEOSamplingRun, field) == value)
         total = query.count()
-        items = query.order_by(GEOSamplingRun.created_at.desc()).offset(offset).limit(limit).all()
+        items = query.order_by(GEOSamplingRun.created_at.desc(), GEOSamplingRun.id.desc()).offset(offset).limit(limit).all()
         return items, total
 
     def update_run_status(
@@ -184,14 +189,16 @@ class GEOSamplingRepository:
         - 结果/证据的「不可变」守卫是防篡改用的，运行级清理必须绕过它，
           因此这里用 Core DELETE 而非 ORM flush（同一事务内按从属顺序删除）。
         """
-        run = self.get_run(user_id, run_id)
+        run = self.db.query(GEOSamplingRun).filter(
+            GEOSamplingRun.id == run_id, GEOSamplingRun.user_id == user_id,
+        ).with_for_update().populate_existing().first()
         if run is None:
             return
         if run.status not in DELETABLE_RUN_STATUSES:
             raise RunNotDeletableError(
                 f"运行当前状态 {run.status} 不允许删除（仅终态运行可删除）"
             )
-        self._assert_run_not_referenced(user_id, run_id)
+        self._assert_run_not_referenced(user_id, run_id, run.campaign_id)
         self.db.execute(
             delete(GEOEvidenceAttachment).where(
                 GEOEvidenceAttachment.user_id == user_id,
@@ -216,13 +223,30 @@ class GEOSamplingRepository:
             self.db.rollback()
             raise
 
-    def _assert_run_not_referenced(self, user_id: int, run_id: int) -> None:
+    def _assert_run_not_referenced(self, user_id: int, run_id: int, campaign_id: int) -> None:
         """删除前置校验：被其他业务对象引用的运行不得删除（给出可读原因）。"""
         from backend.models.geo_trusted_models import (
             GEOAIObservation,
             GEOAITracker,
             GEOMonitoringSchedule,
+            GEOMonthlyIssue,
+            GEOReportJob,
         )
+
+        if self.db.query(GEOMonthlyIssue.id).filter_by(user_id=user_id, campaign_id=campaign_id, run_id=run_id).first():
+            raise RunReferencedError("该运行已关联月报，不能删除")
+        # 下载授权过期不表示报告从未交付。仅查 ID 列，避免读取报告正文。
+        reports = self.db.query(GEOReportJob.run_ids).filter(
+            GEOReportJob.user_id == user_id, GEOReportJob.campaign_id == campaign_id,
+            GEOReportJob.status != "failed",
+        )
+        if any(run_id in ids for (ids,) in reports):
+            raise RunReferencedError("该运行已被报告引用，不能删除；下载链接过期后仍保留历史证据")
+        if self.db.query(GEOSamplingRun.id).filter(
+            GEOSamplingRun.user_id == user_id, GEOSamplingRun.campaign_id == campaign_id,
+            GEOSamplingRun.config_snapshot["baseline_run_id"].as_integer() == run_id,
+        ).first():
+            raise RunReferencedError("该运行是已有复测的基线，不能删除")
 
         schedule = self.db.query(GEOMonitoringSchedule.id).filter(
             GEOMonitoringSchedule.user_id == user_id,

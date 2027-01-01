@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from typing import ClassVar
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -58,10 +59,15 @@ def calculate_content_hash(content: str, title: str, structured_fields: dict[str
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def ready_at(now):
+    """Apply the same admission time to queue selection and atomic claim."""
+    return func.coalesce(GEOGenerationJob.input_params["_not_before"].as_integer(), 0) <= int(now.timestamp())
+
+
 class GEOGenerationRepository:
     """生成任务的持久化、状态迁移和租约领取。"""
 
-    transitions: dict[str, set[str]] = {
+    transitions: ClassVar[dict[str, set[str]]] = {
         "queued": {"running", "cancelled"},
         "running": {"succeeded", "failed", "cancelled", "needs_user_action", "queued"},
         "succeeded": set(),
@@ -73,7 +79,7 @@ class GEOGenerationRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
-    def create_job(self, user_id: int, **fields: object) -> GEOGenerationJob:
+    def create_job(self, user_id: int, *, commit=True, **fields: object) -> GEOGenerationJob:
         """创建或复用相同请求哈希的生成任务。"""
         request_hash = str(fields["request_hash"])
         existing = self.db.query(GEOGenerationJob).filter(
@@ -87,6 +93,9 @@ class GEOGenerationRepository:
             return existing
         job = GEOGenerationJob(user_id=user_id, **fields)
         self.db.add(job)
+        if not commit:
+            self.db.flush()
+            return job
         try:
             self.db.commit()
             self.db.refresh(job)
@@ -166,12 +175,13 @@ class GEOGenerationRepository:
         now: datetime | None = None,
     ) -> GEOGenerationJob | None:
         """领取排队任务或租约已过期的运行任务。"""
-        current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        current = (now or datetime.now(UTC)).astimezone(UTC)
         expires = current + timedelta(seconds=lease_seconds)
         updated = self.db.query(GEOGenerationJob).filter(
             GEOGenerationJob.id == job_id,
             GEOGenerationJob.user_id == user_id,
             GEOGenerationJob.status.in_(["queued", "running"]),
+            ready_at(current),
             or_(GEOGenerationJob.lease_expires_at.is_(None), GEOGenerationJob.lease_expires_at <= current),
         ).update(
             {
@@ -180,6 +190,9 @@ class GEOGenerationRepository:
                 "lease_expires_at": expires,
                 "attempt_count": GEOGenerationJob.attempt_count + 1,
                 "started_at": current,
+                "completed_at": None,
+                "error_code": None,
+                "error_summary": None,
             },
             synchronize_session=False,
         )
@@ -192,7 +205,7 @@ class GEOGenerationRepository:
 
     def recover_expired_leases(self, now: datetime | None = None) -> int:
         """将过期运行任务重新放回队列。"""
-        current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        current = (now or datetime.now(UTC)).astimezone(UTC)
         count = self.db.query(GEOGenerationJob).filter(
             GEOGenerationJob.status == "running",
             GEOGenerationJob.lease_expires_at.is_not(None),

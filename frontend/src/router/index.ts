@@ -102,6 +102,12 @@ const ResetPassword = defineLazyView(() => import("@/views/ResetPassword.vue"));
 
 const routes = [
   {
+    path: "/diagnosis",
+    name: "Diagnosis",
+    component: defineLazyView(() => import("@/views/Diagnosis.vue")),
+    meta: { title: "预约品牌诊断", requiresAuth: false, hideInMenu: true },
+  },
+  {
     path: "/login",
     name: "Login",
     component: Login,

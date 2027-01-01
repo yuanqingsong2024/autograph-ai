@@ -58,7 +58,8 @@ const unconfiguredResponse = {
 };
 
 function extractNotification() {
-  const call = (ElNotification as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+  const call = (ElNotification as unknown as ReturnType<typeof vi.fn>).mock
+    .calls[0]?.[0];
   return call ?? null;
 }
 
@@ -95,7 +96,7 @@ describe("N-C · 全局错误提示：未配置 ≠ 服务器错误", () => {
     const n = extractNotification();
     // ⛔ 变异鉴别：删掉 extractDetailMessage ⇒ 本条打红
     expect(n?.message).not.toContain('{"error_code"');
-    expect(n?.message).not.toContain("CITATION_PROVIDER_UNAVAILABLE\",\"message");
+    expect(n?.message).not.toContain('CITATION_PROVIDER_UNAVAILABLE","message');
     expect(n?.message).toContain("未配置 Jina 检索服务");
   });
 
@@ -106,7 +107,10 @@ describe("N-C · 全局错误提示：未配置 ≠ 服务器错误", () => {
         data: {
           error_code: "OBSERVATION_PROVIDER_UNAVAILABLE",
           message: "未配置 Jina 检索服务",
-          detail: { error_code: "OBSERVATION_PROVIDER_UNAVAILABLE", message: "未配置 Jina 检索服务" },
+          detail: {
+            error_code: "OBSERVATION_PROVIDER_UNAVAILABLE",
+            message: "未配置 Jina 检索服务",
+          },
         },
       },
     });
@@ -120,7 +124,10 @@ describe("N-C · 全局错误提示：未配置 ≠ 服务器错误", () => {
         data: {
           error_code: "CITATION_PROVIDER_ERROR",
           message: "检索服务暂时不可用，请稍后重试",
-          detail: { error_code: "CITATION_PROVIDER_ERROR", message: "检索服务暂时不可用，请稍后重试" },
+          detail: {
+            error_code: "CITATION_PROVIDER_ERROR",
+            message: "检索服务暂时不可用，请稍后重试",
+          },
         },
       },
     });
@@ -152,7 +159,10 @@ describe("N-C · 页面局部文案（CitationTracker）", () => {
         status: 502,
         data: {
           error_code: "CITATION_PROVIDER_AUTH_FAILED",
-          detail: { error_code: "CITATION_PROVIDER_AUTH_FAILED", message: "Jina 鉴权失败" },
+          detail: {
+            error_code: "CITATION_PROVIDER_AUTH_FAILED",
+            message: "Jina 鉴权失败",
+          },
         },
       },
     });
@@ -164,33 +174,50 @@ describe("N-C · 页面局部文案（CitationTracker）", () => {
   it("上游故障 / 其它错误 ⇒ 返回 null（走原有路径）", () => {
     expect(
       describeProviderConfigIssue({
-        response: { status: 502, data: { error_code: "CITATION_PROVIDER_ERROR" } },
+        response: {
+          status: 502,
+          data: { error_code: "CITATION_PROVIDER_ERROR" },
+        },
       }),
     ).toBeNull();
     expect(describeProviderConfigIssue(new Error("network"))).toBeNull();
   });
 
   it("extractProviderErrorCode 顶层与 detail 内都能取到", () => {
-    expect(extractProviderErrorCode(unconfiguredResponse)).toBe("CITATION_PROVIDER_UNAVAILABLE");
+    expect(extractProviderErrorCode(unconfiguredResponse)).toBe(
+      "CITATION_PROVIDER_UNAVAILABLE",
+    );
     expect(
       extractProviderErrorCode({
-        response: { data: { detail: { error_code: "CITATION_PROVIDER_AUTH_FAILED" } } },
+        response: {
+          data: { detail: { error_code: "CITATION_PROVIDER_AUTH_FAILED" } },
+        },
       }),
     ).toBe("CITATION_PROVIDER_AUTH_FAILED");
     expect(extractProviderErrorCode({})).toBe("");
   });
 
   it("受控错误码清单包含引用与观察两套路由", () => {
-    expect(PROVIDER_UNCONFIGURED_CODES).toContain("CITATION_PROVIDER_UNAVAILABLE");
-    expect(PROVIDER_UNCONFIGURED_CODES).toContain("OBSERVATION_PROVIDER_UNAVAILABLE");
-    expect(PROVIDER_AUTH_FAILED_CODES).toContain("CITATION_PROVIDER_AUTH_FAILED");
-    expect(PROVIDER_AUTH_FAILED_CODES).toContain("OBSERVATION_PROVIDER_AUTH_FAILED");
+    expect(PROVIDER_UNCONFIGURED_CODES).toContain(
+      "CITATION_PROVIDER_UNAVAILABLE",
+    );
+    expect(PROVIDER_UNCONFIGURED_CODES).toContain(
+      "OBSERVATION_PROVIDER_UNAVAILABLE",
+    );
+    expect(PROVIDER_AUTH_FAILED_CODES).toContain(
+      "CITATION_PROVIDER_AUTH_FAILED",
+    );
+    expect(PROVIDER_AUTH_FAILED_CODES).toContain(
+      "OBSERVATION_PROVIDER_AUTH_FAILED",
+    );
   });
 });
 
 describe("N-C · extractDetailMessage 行为", () => {
   it("字典形态 detail 取 message 字段", () => {
-    expect(extractDetailMessage({ error_code: "X", message: "可读中文" })).toBe("可读中文");
+    expect(extractDetailMessage({ error_code: "X", message: "可读中文" })).toBe(
+      "可读中文",
+    );
   });
 
   it("字符串形态返回 null（既有行为不变，仍走 serializeErrorDetail）", () => {
@@ -205,7 +232,11 @@ describe("N-C · extractDetailMessage 行为", () => {
   });
 
   it("对象形态但无 message 字段 ⇒ null（回落到序列化，不丢信息）", () => {
-    expect(extractDetailMessage({ task: "audit", reason: "审计任务已失败" })).toBeNull();
-    expect(serializeErrorDetail({ task: "audit", reason: "审计任务已失败" })).toContain("审计任务已失败");
+    expect(
+      extractDetailMessage({ task: "audit", reason: "审计任务已失败" }),
+    ).toBeNull();
+    expect(
+      serializeErrorDetail({ task: "audit", reason: "审计任务已失败" }),
+    ).toContain("审计任务已失败");
   });
 });

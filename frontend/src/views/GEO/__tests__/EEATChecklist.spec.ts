@@ -4,8 +4,7 @@
  * F1 E-E-A-T 真清单与 Dashboard 去假 [AG-OPT-004]
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { nextTick } from "vue";
-import { mount, flushPromises } from "@vue/test-utils";
+import { mount } from "@vue/test-utils";
 
 // 使用全局 mock 配置
 vi.mock("@/api/modules/geoEeat", () => ({
@@ -70,13 +69,15 @@ describe("EEATChecklist.vue", () => {
             "el-pagination": true,
           },
         },
-      }
+      },
     );
 
     // 验证空状态提示
     const emptyState = wrapper.find(".result-empty");
     expect(emptyState.exists()).toBe(true);
-    expect(emptyState.text()).toContain("输入内容后点击「开始检测」查看分析结果");
+    expect(emptyState.text()).toContain(
+      "输入内容后点击「开始检测」查看分析结果",
+    );
   });
 
   it("disables analyze button when content < 200 chars", async () => {
@@ -87,7 +88,8 @@ describe("EEATChecklist.vue", () => {
     expect(isDisabled).toBe(true);
 
     // 确保内容超过 200 字
-    const longContent = "这是一段足够长的测试内容，用于验证 E-E-A-T 检测功能。" +
+    const longContent =
+      "这是一段足够长的测试内容，用于验证 E-E-A-T 检测功能。" +
       "内容需要超过 200 个字符才能通过验证。" +
       "让我们添加更多字符来确保满足要求。" +
       "继续添加一些额外的内容以确保总字符数超过 200。" +
@@ -146,15 +148,48 @@ describe("EEATChecklist.vue", () => {
           score: 80,
           level: "High",
           evidence: [],
-          suggestions: [{ priority: "high", title: "添加更多经验细节", action: "建议" }],
+          suggestions: [
+            { priority: "high", title: "添加更多经验细节", action: "建议" },
+          ],
         },
-        expertise: { score: 70, level: "Medium", evidence: [], suggestions: [] },
-        authoritativeness: { score: 75, level: "Medium", evidence: [], suggestions: [] },
-        trustworthiness: { score: 80, level: "High", evidence: [], suggestions: [] },
+        expertise: {
+          score: 70,
+          level: "Medium",
+          evidence: [],
+          suggestions: [],
+        },
+        authoritativeness: {
+          score: 75,
+          level: "Medium",
+          evidence: [],
+          suggestions: [],
+        },
+        trustworthiness: {
+          score: 80,
+          level: "High",
+          evidence: [],
+          suggestions: [],
+        },
       },
       items: [
-        { key: "experience.first_person", dimension: "experience", label: "第一人称经验", kind: "auto", sub_score: 80, auto_status: "pass", hint: "hint" },
-        { key: "manual.author_page", dimension: "authoritativeness", label: "作者介绍页", kind: "manual", sub_score: null, auto_status: "unknown", hint: "hint" },
+        {
+          key: "experience.first_person",
+          dimension: "experience",
+          label: "第一人称经验",
+          kind: "auto",
+          sub_score: 80,
+          auto_status: "pass",
+          hint: "hint",
+        },
+        {
+          key: "manual.author_page",
+          dimension: "authoritativeness",
+          label: "作者介绍页",
+          kind: "manual",
+          sub_score: null,
+          auto_status: "unknown",
+          hint: "hint",
+        },
       ],
       threshold: 60,
       disclaimer: "规则检测结果，不代表 Google 实际评估",
@@ -168,9 +203,8 @@ describe("EEATChecklist.vue", () => {
     expect(mockResult.items.length).toBe(2);
 
     // 验证分数显示
-    const wrapper = mount(
-      {
-        template: `
+    const wrapper = mount({
+      template: `
           <div class="result-card">
             <div class="score-circle">
               <span class="score-value">{{ score }}</span>
@@ -183,14 +217,13 @@ describe("EEATChecklist.vue", () => {
             </div>
           </div>
         `,
-        data() {
-          return {
-            score: mockResult.overall_score,
-            dimensions: mockResult.dimensions,
-          };
-        },
-      }
-    );
+      data() {
+        return {
+          score: mockResult.overall_score,
+          dimensions: mockResult.dimensions,
+        };
+      },
+    });
 
     // 验证分数显示
     const scoreValue = wrapper.find(".score-value");

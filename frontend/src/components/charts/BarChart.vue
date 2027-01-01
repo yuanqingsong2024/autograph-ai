@@ -1,20 +1,11 @@
 <template>
   <div class="bar-chart">
-    <div v-if="!data || data.length === 0" class="empty">
-      暂无数据
-    </div>
+    <div v-if="!data || data.length === 0" class="empty">暂无数据</div>
     <div v-else class="chart-container">
-      <div
-        v-for="(item, index) in data"
-        :key="index"
-        class="bar-item"
-      >
+      <div v-for="(item, index) in data" :key="index" class="bar-item">
         <div class="bar-label">{{ item.label || item.name }}</div>
         <div class="bar-wrapper">
-          <div
-            class="bar-fill"
-            :style="{ width: getPercentage(item) + '%' }"
-          />
+          <div class="bar-fill" :style="{ width: getPercentage(item) + '%' }" />
           <div class="bar-value">{{ item.value || item.score }}</div>
         </div>
       </div>
@@ -24,24 +15,29 @@
 
 <script setup lang="ts">
 interface BarChartProps {
-  data?: Array<{ label?: string; name?: string; value?: number; score?: number }>
-  maxValue?: number
-  title?: string
+  data?: Array<{
+    label?: string;
+    name?: string;
+    value?: number;
+    score?: number;
+  }>;
+  maxValue?: number;
+  title?: string;
 }
 
 const props = withDefaults(defineProps<BarChartProps>(), {
   data: () => [],
   maxValue: undefined,
-  title: ''
-})
+  title: "",
+});
 
 function getPercentage(item: { value?: number; score?: number }): number {
-  const value = item.value || item.score || 0
+  const value = item.value || item.score || 0;
   if (props.maxValue) {
-    return Math.min((value / props.maxValue) * 100, 100)
+    return Math.min((value / props.maxValue) * 100, 100);
   }
-  const max = Math.max(...(props.data.map(d => d.value || d.score || 0)))
-  return max > 0 ? (value / max) * 100 : 0
+  const max = Math.max(...props.data.map((d) => d.value || d.score || 0));
+  return max > 0 ? (value / max) * 100 : 0;
 }
 </script>
 

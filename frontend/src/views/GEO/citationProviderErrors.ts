@@ -14,14 +14,14 @@
 
 /** 后端「服务未配置」错误码（引用检测 / 引用观察两套路由） */
 export const PROVIDER_UNCONFIGURED_CODES: readonly string[] = [
-  'CITATION_PROVIDER_UNAVAILABLE',
-  'OBSERVATION_PROVIDER_UNAVAILABLE',
+  "CITATION_PROVIDER_UNAVAILABLE",
+  "OBSERVATION_PROVIDER_UNAVAILABLE",
 ];
 
 /** 后端「鉴权失败」错误码（key 已配置但被拒） */
 export const PROVIDER_AUTH_FAILED_CODES: readonly string[] = [
-  'CITATION_PROVIDER_AUTH_FAILED',
-  'OBSERVATION_PROVIDER_AUTH_FAILED',
+  "CITATION_PROVIDER_AUTH_FAILED",
+  "OBSERVATION_PROVIDER_AUTH_FAILED",
 ];
 
 const UNCONFIGURED_SET = new Set(PROVIDER_UNCONFIGURED_CODES);
@@ -37,11 +37,11 @@ export function extractProviderErrorCode(error: unknown): string {
   const data = e?.response?.data;
   if (data?.error_code) return String(data.error_code);
   const detail = data?.detail;
-  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
     const code = (detail as { error_code?: string }).error_code;
     if (code) return String(code);
   }
-  return '';
+  return "";
 }
 
 /**
@@ -51,10 +51,10 @@ export function extractProviderErrorCode(error: unknown): string {
 export function describeProviderConfigIssue(error: unknown): string | null {
   const code = extractProviderErrorCode(error);
   if (UNCONFIGURED_SET.has(code)) {
-    return '未配置 Jina 检索服务，无法进行引用检测。请到「设置 → API 服务」配置 JINA_READER_API_KEY 后重试';
+    return "未配置 Jina 检索服务，无法进行引用检测。请到「设置 → API 服务」配置 JINA_READER_API_KEY 后重试";
   }
   if (AUTH_FAILED_SET.has(code)) {
-    return 'Jina 检索服务鉴权失败，请到「设置 → API 服务」检查 JINA_READER_API_KEY 是否有效';
+    return "Jina 检索服务鉴权失败，请到「设置 → API 服务」检查 JINA_READER_API_KEY 是否有效";
   }
   return null;
 }

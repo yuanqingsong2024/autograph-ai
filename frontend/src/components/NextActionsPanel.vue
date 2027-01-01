@@ -37,7 +37,9 @@
             <h4 class="action-title">{{ action.title }}</h4>
             <p class="action-reason">{{ action.reason }}</p>
             <!-- CI-28-03：有信号时展示一行证据摘要；无 evidence 时不渲染，避免空白占位 -->
-            <p v-if="action.evidence" class="action-evidence">{{ action.evidence }}</p>
+            <p v-if="action.evidence" class="action-evidence">
+              {{ action.evidence }}
+            </p>
           </div>
           <div class="action-arrow">
             <el-icon><ArrowRight /></el-icon>
@@ -78,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, computed } from 'vue'
+import { onMounted, computed } from "vue";
 import {
   Guide,
   ArrowRight,
@@ -89,25 +91,20 @@ import {
   Document,
   TrendCharts,
   List,
-} from '@element-plus/icons-vue'
-import { useNextActions, type NextAction } from '@/composables/useNextActions'
+} from "@element-plus/icons-vue";
+import { useNextActions, type NextAction } from "@/composables/useNextActions";
 
-const {
-  loading,
-  actions,
-  signals,
-  loadSignals,
-  navigateToAction,
-} = useNextActions()
+const { loading, actions, signals, loadSignals, navigateToAction } =
+  useNextActions();
 
 // A-S4 / N-D：审计报告探测失败的如实说明（只在确实失败时出现，成功时为空）
 // ⚠️ 对 signals 做防御性访问：面板挂载在仪表盘首屏，composable 形状漂移时
 //    绝不能把整个仪表盘搞崩（那是比缺一条提示严重得多的回退）。
 const auditNotice = computed(() => {
-  const s = signals?.value
-  if (!s?.auditReportUnavailable) return ''
-  return s.auditReportNotice || '最近一次审计没有可用报告，暂时只显示问题数量'
-})
+  const s = signals?.value;
+  if (!s?.auditReportUnavailable) return "";
+  return s.auditReportNotice || "最近一次审计没有可用报告，暂时只显示问题数量";
+});
 
 // 图标映射
 const iconMap: Record<string, any> = {
@@ -117,20 +114,20 @@ const iconMap: Record<string, any> = {
   Document,
   TrendCharts,
   List,
-}
+};
 
 function getIcon(iconName: string) {
-  return iconMap[iconName] || List
+  return iconMap[iconName] || List;
 }
 
 function handleActionClick(action: NextAction) {
-  navigateToAction(action)
+  navigateToAction(action);
 }
 
 // 挂载时加载信号
 onMounted(() => {
-  loadSignals()
-})
+  loadSignals();
+});
 </script>
 
 <style scoped lang="scss">
@@ -220,7 +217,8 @@ onMounted(() => {
     border-color: var(--action-primary);
     background: var(--surface-sunken);
     transform: translateX(4px);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--action-primary) 10%, transparent);
+    box-shadow: 0 2px 8px
+      color-mix(in srgb, var(--action-primary) 10%, transparent);
 
     .action-arrow {
       opacity: 1;
@@ -239,7 +237,11 @@ onMounted(() => {
   justify-content: center;
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, var(--action-primary), var(--action-primary-active));
+  background: linear-gradient(
+    135deg,
+    var(--action-primary),
+    var(--action-primary-active)
+  );
   border-radius: 10px;
   flex-shrink: 0;
 

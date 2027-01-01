@@ -102,11 +102,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import type { SourceRow } from "@/api/modules/aiVisibility";
 import { OWNERSHIP_LABELS } from "@/views/GEO/aiVisibilityConstants";
 
-const props = defineProps<{
+defineProps<{
   rows: SourceRow[];
   loading?: boolean;
   error?: string | null;
@@ -115,9 +114,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "update:group-by", value: "url" | "domain"): void;
-  (e: "update:ownership", value: "all" | "own" | "competitor" | "other"): void;
-  (e: "retry"): void;
+  "update:group-by": [value: "url" | "domain"];
+  "update:ownership": [value: "all" | "own" | "competitor" | "other"];
+  retry: [];
 }>();
 
 function pathOf(url: string): string {

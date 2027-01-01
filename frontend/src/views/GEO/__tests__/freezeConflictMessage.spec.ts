@@ -37,7 +37,10 @@ function hashConflictError() {
 }
 
 function notificationOf() {
-  return (ElNotification as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] ?? null;
+  return (
+    (ElNotification as unknown as ReturnType<typeof vi.fn>).mock
+      .calls[0]?.[0] ?? null
+  );
 }
 
 beforeEach(() => {
@@ -46,7 +49,10 @@ beforeEach(() => {
 
 describe("N5-2 冻结冲突 · 前端展示后端中文全文", () => {
   it("409 哈希冲突 → 通知渲染后端 message 全文（含冲突集名称 + 版本）", () => {
-    showFriendlyError(hashConflictError(), { context: "请求", showActions: true });
+    showFriendlyError(hashConflictError(), {
+      context: "请求",
+      showActions: true,
+    });
     const n = notificationOf();
     expect(n).not.toBeNull();
     const rendered = String(n?.message ?? "");
@@ -56,7 +62,10 @@ describe("N5-2 冻结冲突 · 前端展示后端中文全文", () => {
   });
 
   it("不回退成 axios 英文或「服务器错误」", () => {
-    showFriendlyError(hashConflictError(), { context: "请求", showActions: true });
+    showFriendlyError(hashConflictError(), {
+      context: "请求",
+      showActions: true,
+    });
     const rendered = String(notificationOf()?.message ?? "");
     expect(rendered).not.toContain("Request failed with status code");
     expect(rendered).not.toContain("服务器内部错误");
@@ -64,7 +73,10 @@ describe("N5-2 冻结冲突 · 前端展示后端中文全文", () => {
   });
 
   it("set_hash 不整串出现在用户可见文案中", () => {
-    showFriendlyError(hashConflictError(), { context: "请求", showActions: true });
+    showFriendlyError(hashConflictError(), {
+      context: "请求",
+      showActions: true,
+    });
     const rendered = String(notificationOf()?.message ?? "");
     // 64 位 sha256 整串不应进入通知（避免泄露内部内容身份）
     expect(rendered).not.toMatch(/[0-9a-f]{64}/);
@@ -74,10 +86,13 @@ describe("N5-2 冻结冲突 · 前端展示后端中文全文", () => {
     // 组件内 extractBackendMessage 的等价逻辑：能取到后端 message 时，
     // 应原样用于展示（此处验证其提取行为而非真实挂载组件，避免范围膨胀）。
     const err = hashConflictError();
-    const payload = (err as { response?: { data?: { message?: string; detail?: string } } })
-      ?.response?.data;
+    const payload = (
+      err as { response?: { data?: { message?: string; detail?: string } } }
+    )?.response?.data;
     const msg = payload?.message || payload?.detail;
-    expect(typeof msg === "string" && msg.trim() ? msg.trim() : null).toBe(NEW_CONFLICT_MESSAGE);
+    expect(typeof msg === "string" && msg.trim() ? msg.trim() : null).toBe(
+      NEW_CONFLICT_MESSAGE,
+    );
     // ElMessage 未被错误分支调用（展示由拦截器承载）
     expect(ElMessage).not.toHaveBeenCalled();
   });

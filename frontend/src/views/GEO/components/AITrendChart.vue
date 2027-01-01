@@ -16,6 +16,10 @@
       </el-select>
     </div>
 
+    <p class="ai-trend-chart__scope">
+      仅统计自有模型接口回答，不代表消费端收录。引用率按自有域名来源及人工复核结果计算，不等于带来源回答占比；网页搜索仅提供线索。
+      旧版提示采样保留历史，不参与本次趋势对比。
+    </p>
     <!-- comparison 五态状态条 -->
     <div
       v-if="trend && comparisonView"
@@ -170,8 +174,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "update:days", days: number): void;
-  (e: "retry"): void;
+  "update:days": [days: number];
+  retry: [];
 }>();
 
 const comparisonView = computed(() => {
@@ -352,6 +356,12 @@ const chartOption = computed(() => {
 </script>
 
 <style scoped lang="scss">
+.ai-trend-chart__scope {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .ai-trend-chart {
   display: flex;
   flex-direction: column;

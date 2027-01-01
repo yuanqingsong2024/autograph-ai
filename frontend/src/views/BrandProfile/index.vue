@@ -1,352 +1,550 @@
 <template>
   <div class="brand-profile page-background">
-
     <div class="page-track">
-
-    <div class="page-container">
-      <div class="main-content-area">
-        <PageHeader
-          title="品牌档案"
-          subtitle="沉淀品牌定位、受众与顾客原话，营销生成与 AI 内容将自动注入品牌上下文"
-          :icon="PriceTag"
-          :stats="headerStats"
-          :compact="true"
-        />
-
-        <!-- 档案列表 -->
-        <el-card class="profiles-card" shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span>我的品牌档案</span>
-              <el-button type="primary" @click="openCreateDialog">
-                <el-icon><Plus /></el-icon>
-                新建品牌档案
-              </el-button>
-            </div>
-          </template>
-
-          <!-- N3：加载中只显示加载态——数据未回来前不判空，避免先闪「暂无品牌档案」
-               再跳表格（首帧 profiles=[] 且 loading 未收敛 ⇒ 命中 v-else 空态）。 -->
-          <el-skeleton
-            v-if="loading"
-            :rows="5"
-            animated
-            class="profiles-loading"
-            data-testid="profiles-loading"
+      <div class="page-container">
+        <div class="main-content-area">
+          <PageHeader
+            title="品牌档案"
+            subtitle="沉淀品牌定位、受众与顾客原话，营销生成与 AI 内容将自动注入品牌上下文"
+            :icon="PriceTag"
+            :stats="headerStats"
+            :compact="true"
           />
 
-          <el-table
-            v-else-if="profiles.length"
-            :data="profiles"
-            highlight-current-row
-            @current-change="handleSelectProfile"
-          >
-            <el-table-column label="名称" prop="name" min-width="180">
-              <template #default="{ row }">
-                <span class="profile-name">{{ row.name || '未命名档案' }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" width="100">
-              <template #default="{ row }">
-                <el-tag size="small" :type="row.status === 'active' ? 'success' : 'info'">
-                  {{ row.status === 'active' ? '启用中' : '已归档' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="当前版本" width="110" align="center">
-              <template #default="{ row }">
-                <span>v{{ row.current_version ?? '-' }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="更新时间" prop="updated_at" width="170">
-              <template #default="{ row }">
-                <span class="update-time">{{ formatTime(row.updated_at) }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
-
-          <!-- 空态（D-G9）：重复的「创建第一个品牌档案」入口只留一个——顶部页眉已有「新建品牌档案」主按钮，
-               空态不再重复放一个同级入口，只补一句指引说明。 -->
-          <el-empty
-            v-else
-            description="暂无品牌档案，点击右上角「新建品牌档案」开始创建"
-          />
-        </el-card>
-
-        <!-- 详情 + 版本时间线 -->
-        <template v-if="selectedProfile">
-          <el-card class="detail-card" shadow="never">
+          <!-- 档案列表 -->
+          <el-card class="profiles-card" shadow="never">
             <template #header>
               <div class="card-header">
-                <span class="detail-title">
-                  {{ selectedProfile.name || '未命名档案' }}
+                <span>我的品牌档案</span>
+                <el-button type="primary" @click="openCreateDialog">
+                  <el-icon><Plus /></el-icon>
+                  新建品牌档案
+                </el-button>
+              </div>
+            </template>
+
+            <!-- N3：加载中只显示加载态——数据未回来前不判空，避免先闪「暂无品牌档案」
+               再跳表格（首帧 profiles=[] 且 loading 未收敛 ⇒ 命中 v-else 空态）。 -->
+            <el-skeleton
+              v-if="loading"
+              :rows="5"
+              animated
+              class="profiles-loading"
+              data-testid="profiles-loading"
+            />
+
+            <el-table
+              v-else-if="profiles.length"
+              :data="profiles"
+              highlight-current-row
+              @current-change="handleSelectProfile"
+            >
+              <el-table-column label="名称" prop="name" min-width="180">
+                <template #default="{ row }">
+                  <span class="profile-name">{{
+                    row.name || "未命名档案"
+                  }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="状态" width="100">
+                <template #default="{ row }">
                   <el-tag
                     size="small"
-                    :type="selectedProfile.status === 'active' ? 'success' : 'info'"
-                    class="status-tag"
+                    :type="row.status === 'active' ? 'success' : 'info'"
                   >
-                    {{ selectedProfile.status === 'active' ? '启用中' : '已归档' }}
+                    {{ row.status === "active" ? "启用中" : "已归档" }}
                   </el-tag>
-                  <el-tag size="small" type="info" class="version-tag">
-                    v{{ selectedProfile.content?.version_no ?? 1 }}
-                  </el-tag>
-                </span>
-                <div class="card-actions">
-                  <el-button type="primary" :disabled="selectedProfile.status !== 'active'" @click="openEditDialog">
-                    <el-icon><Edit /></el-icon>
-                    提交新版本
-                  </el-button>
-                  <!-- D-M4：EP 的 el-popconfirm 默认 width=150px，装不下 20 字中文标题
+                </template>
+              </el-table-column>
+              <el-table-column label="当前版本" width="110" align="center">
+                <template #default="{ row }">
+                  <span>v{{ row.current_version ?? "-" }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="更新时间" prop="updated_at" width="170">
+                <template #default="{ row }">
+                  <span class="update-time">{{
+                    formatTime(row.updated_at)
+                  }}</span>
+                </template>
+              </el-table-column>
+            </el-table>
+
+            <!-- 空态（D-G9）：重复的「创建第一个品牌档案」入口只留一个——顶部页眉已有「新建品牌档案」主按钮，
+               空态不再重复放一个同级入口，只补一句指引说明。 -->
+            <el-empty
+              v-else
+              description="暂无品牌档案，点击右上角「新建品牌档案」开始创建"
+            />
+          </el-card>
+
+          <!-- 详情 + 版本时间线 -->
+          <template v-if="selectedProfile">
+            <el-card class="detail-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span class="detail-title">
+                    {{ selectedProfile.name || "未命名档案" }}
+                    <el-tag
+                      size="small"
+                      :type="
+                        selectedProfile.status === 'active' ? 'success' : 'info'
+                      "
+                      class="status-tag"
+                    >
+                      {{
+                        selectedProfile.status === "active"
+                          ? "启用中"
+                          : "已归档"
+                      }}
+                    </el-tag>
+                    <el-tag size="small" type="info" class="version-tag">
+                      v{{ selectedProfile.content?.version_no ?? 1 }}
+                    </el-tag>
+                  </span>
+                  <div class="card-actions">
+                    <el-button
+                      type="primary"
+                      :disabled="selectedProfile.status !== 'active'"
+                      @click="openEditDialog"
+                    >
+                      <el-icon><Edit /></el-icon>
+                      提交新版本
+                    </el-button>
+                    <!-- D-M4：EP 的 el-popconfirm 默认 width=150px，装不下 20 字中文标题
                        ⇒ 会断在「注/入」「确/定」中间。显式加宽到 320px，
                        并配合下方 :deep() 的 word-break 规则禁止 CJK 逐字断行。 -->
-                  <el-popconfirm
-                    title="归档后将不再注入营销生成，确定归档？"
-                    :width="320"
-                    confirm-button-text="归档"
-                    cancel-button-text="取消"
-                    popper-class="archive-confirm-popper"
-                    :disabled="selectedProfile.status !== 'active'"
-                    @confirm="handleArchive"
+                    <el-popconfirm
+                      title="归档后将不再注入营销生成，确定归档？"
+                      :width="320"
+                      confirm-button-text="归档"
+                      cancel-button-text="取消"
+                      popper-class="archive-confirm-popper"
+                      :disabled="selectedProfile.status !== 'active'"
+                      @confirm="handleArchive"
+                    >
+                      <template #reference>
+                        <el-button
+                          type="danger"
+                          plain
+                          :disabled="selectedProfile.status !== 'active'"
+                        >
+                          <el-icon><Delete /></el-icon>
+                          归档
+                        </el-button>
+                      </template>
+                    </el-popconfirm>
+                  </div>
+                </div>
+              </template>
+
+              <el-descriptions v-if="content" :column="2" border>
+                <el-descriptions-item label="一句话定位" :span="2">
+                  {{ content.one_liner || "-" }}
+                </el-descriptions-item>
+                <el-descriptions-item label="产品做什么" :span="2">
+                  {{ content.what_it_does || "-" }}
+                </el-descriptions-item>
+                <el-descriptions-item label="品类">
+                  {{ content.category || "-" }}
+                </el-descriptions-item>
+                <el-descriptions-item label="商业模式">
+                  {{ content.business_model || "-" }}
+                </el-descriptions-item>
+                <el-descriptions-item label="目标受众" :span="2">
+                  {{ content.target_audience || "-" }}
+                </el-descriptions-item>
+                <el-descriptions-item label="用户画像" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(p, i) in content.personas"
+                      :key="i"
+                      size="small"
+                      >{{ p }}</el-tag
+                    >
+                    <span v-if="!content.personas.length" class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="痛点" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(p, i) in content.pain_points"
+                      :key="i"
+                      size="small"
+                      type="warning"
+                      >{{ p }}</el-tag
+                    >
+                    <span v-if="!content.pain_points.length" class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="竞品" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(c, i) in content.competitors"
+                      :key="i"
+                      size="small"
+                      type="info"
+                      >{{ c }}</el-tag
+                    >
+                    <span v-if="!content.competitors.length" class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="差异化" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(d, i) in content.differentiators"
+                      :key="i"
+                      size="small"
+                      type="success"
+                      >{{ d }}</el-tag
+                    >
+                    <span
+                      v-if="!content.differentiators.length"
+                      class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="常见异议" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(o, i) in content.objections"
+                      :key="i"
+                      size="small"
+                      type="danger"
+                      >{{ o }}</el-tag
+                    >
+                    <span v-if="!content.objections.length" class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="顾客原话" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(l, i) in content.customer_language"
+                      :key="i"
+                      size="small"
+                      type="warning"
+                      effect="plain"
+                      >{{ l }}</el-tag
+                    >
+                    <span
+                      v-if="!content.customer_language.length"
+                      class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="品牌语气" :span="2">
+                  <div
+                    v-if="Object.keys(content.brand_voice || {}).length"
+                    class="kv-list"
                   >
-                    <template #reference>
-                      <el-button type="danger" plain :disabled="selectedProfile.status !== 'active'">
-                        <el-icon><Delete /></el-icon>
-                        归档
-                      </el-button>
-                    </template>
-                  </el-popconfirm>
-                </div>
-              </div>
-            </template>
+                    <el-tag
+                      v-for="(val, key) in content.brand_voice"
+                      :key="key"
+                      size="small"
+                      effect="plain"
+                      class="kv-tag"
+                      >{{ key }}：{{ val }}</el-tag
+                    >
+                  </div>
+                  <span v-else class="empty-hint">-</span>
+                </el-descriptions-item>
+                <el-descriptions-item label="佐证点" :span="2">
+                  <div class="tag-list">
+                    <el-tag
+                      v-for="(p, i) in content.proof_points"
+                      :key="i"
+                      size="small"
+                      type="success"
+                      effect="plain"
+                      >{{ p }}</el-tag
+                    >
+                    <span v-if="!content.proof_points.length" class="empty-hint"
+                      >-</span
+                    >
+                  </div>
+                </el-descriptions-item>
+                <el-descriptions-item label="目标" :span="2">
+                  <div
+                    v-if="Object.keys(content.goals || {}).length"
+                    class="kv-list"
+                  >
+                    <el-tag
+                      v-for="(val, key) in content.goals"
+                      :key="key"
+                      size="small"
+                      effect="plain"
+                      class="kv-tag"
+                      >{{ key }}：{{ val }}</el-tag
+                    >
+                  </div>
+                  <span v-else class="empty-hint">-</span>
+                </el-descriptions-item>
+              </el-descriptions>
+              <el-empty
+                v-else
+                description="该档案暂无版本内容"
+                :image-size="60"
+              />
+            </el-card>
 
-            <el-descriptions v-if="content" :column="2" border>
-              <el-descriptions-item label="一句话定位" :span="2">
-                {{ content.one_liner || '-' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="产品做什么" :span="2">
-                {{ content.what_it_does || '-' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="品类">
-                {{ content.category || '-' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="商业模式">
-                {{ content.business_model || '-' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="目标受众" :span="2">
-                {{ content.target_audience || '-' }}
-              </el-descriptions-item>
-              <el-descriptions-item label="用户画像" :span="2">
-                <div class="tag-list">
-                  <el-tag v-for="(p, i) in content.personas" :key="i" size="small">{{ p }}</el-tag>
-                  <span v-if="!content.personas.length" class="empty-hint">-</span>
+            <!-- 版本时间线 -->
+            <el-card class="timeline-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span>版本历史</span>
                 </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="痛点" :span="2">
-                <div class="tag-list">
-                  <el-tag v-for="(p, i) in content.pain_points" :key="i" size="small" type="warning">{{ p }}</el-tag>
-                  <span v-if="!content.pain_points.length" class="empty-hint">-</span>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="竞品" :span="2">
-                <div class="tag-list">
-                  <el-tag v-for="(c, i) in content.competitors" :key="i" size="small" type="info">{{ c }}</el-tag>
-                  <span v-if="!content.competitors.length" class="empty-hint">-</span>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="差异化" :span="2">
-                <div class="tag-list">
-                  <el-tag v-for="(d, i) in content.differentiators" :key="i" size="small" type="success">{{ d }}</el-tag>
-                  <span v-if="!content.differentiators.length" class="empty-hint">-</span>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="常见异议" :span="2">
-                <div class="tag-list">
-                  <el-tag v-for="(o, i) in content.objections" :key="i" size="small" type="danger">{{ o }}</el-tag>
-                  <span v-if="!content.objections.length" class="empty-hint">-</span>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="顾客原话" :span="2">
-                <div class="tag-list">
-                  <el-tag
-                    v-for="(l, i) in content.customer_language"
-                    :key="i"
-                    size="small"
-                    type="warning"
-                    effect="plain"
-                  >{{ l }}</el-tag>
-                  <span v-if="!content.customer_language.length" class="empty-hint">-</span>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="品牌语气" :span="2">
-                <div v-if="Object.keys(content.brand_voice || {}).length" class="kv-list">
-                  <el-tag
-                    v-for="(val, key) in content.brand_voice"
-                    :key="key"
-                    size="small"
-                    effect="plain"
-                    class="kv-tag"
-                  >{{ key }}：{{ val }}</el-tag>
-                </div>
-                <span v-else class="empty-hint">-</span>
-              </el-descriptions-item>
-              <el-descriptions-item label="佐证点" :span="2">
-                <div class="tag-list">
-                  <el-tag v-for="(p, i) in content.proof_points" :key="i" size="small" type="success" effect="plain">{{ p }}</el-tag>
-                  <span v-if="!content.proof_points.length" class="empty-hint">-</span>
-                </div>
-              </el-descriptions-item>
-              <el-descriptions-item label="目标" :span="2">
-                <div v-if="Object.keys(content.goals || {}).length" class="kv-list">
-                  <el-tag
-                    v-for="(val, key) in content.goals"
-                    :key="key"
-                    size="small"
-                    effect="plain"
-                    class="kv-tag"
-                  >{{ key }}：{{ val }}</el-tag>
-                </div>
-                <span v-else class="empty-hint">-</span>
-              </el-descriptions-item>
-            </el-descriptions>
-            <el-empty v-else description="该档案暂无版本内容" :image-size="60" />
-          </el-card>
-
-          <!-- 版本时间线 -->
-          <el-card class="timeline-card" shadow="never">
-            <template #header>
-              <div class="card-header">
-                <span>版本历史</span>
-              </div>
-            </template>
-            <el-timeline v-if="versions.length">
-              <el-timeline-item
-                v-for="v in versions"
-                :key="v.version_no"
-                :timestamp="formatTime(v.created_at)"
-                :type="v.version_no === (selectedProfile.content?.version_no ?? 0) ? 'success' : 'primary'"
-                placement="top"
-              >
-                <div class="version-item">
-                  <span class="version-no">v{{ v.version_no }}</span>
-                  <span class="version-note">{{ v.change_note || '（无变更说明）' }}</span>
-                </div>
-              </el-timeline-item>
-            </el-timeline>
-            <el-empty v-else description="暂无版本记录" :image-size="60" />
-          </el-card>
-        </template>
-      </div>
-    </div>
-
-    <!-- 新建 / 提交新版本 共用的档案内容表单 -->
-    <el-dialog
-      v-model="dialogVisible"
-      :title="dialogMode === 'create' ? '新建品牌档案' : `提交新版本 v${nextVersionNo}`"
-      width="860px"
-      top="4vh"
-      destroy-on-close
-    >
-      <el-form :model="form" label-position="top">
-        <div class="form-section-title">基本信息</div>
-        <el-row :gutter="16">
-          <el-col :span="8">
-            <el-form-item label="档案名称">
-              <el-input v-model="form.name" placeholder="如：Autograph.ai" clearable />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="品类">
-              <el-input v-model="form.category" placeholder="如：AI 内容创作 SaaS" clearable />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item label="商业模式">
-              <el-input v-model="form.business_model" placeholder="如：订阅制 SaaS" clearable />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="一句话定位">
-          <el-input v-model="form.one_liner" placeholder="用一句话说明你是谁、给谁带来什么价值" clearable />
-        </el-form-item>
-        <el-form-item label="产品做什么">
-          <el-input v-model="form.what_it_does" type="textarea" :rows="2" placeholder="清晰描述产品的核心功能与价值" />
-        </el-form-item>
-        <el-form-item label="目标受众">
-          <el-input v-model="form.target_audience" type="textarea" :rows="2" placeholder="描述你的目标用户人群" />
-        </el-form-item>
-
-        <div class="form-section-title">受众与差异化</div>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="用户画像">
-              <el-select v-model="form.personas" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加" class="tag-select" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="痛点">
-              <el-select v-model="form.pain_points" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加" class="tag-select" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="竞品">
-              <el-select v-model="form.competitors" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加" class="tag-select" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="差异化">
-              <el-select v-model="form.differentiators" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加" class="tag-select" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item label="常见异议">
-          <el-select v-model="form.objections" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加" class="tag-select" />
-        </el-form-item>
-        <el-form-item label="顾客原话">
-          <template #label>
-            <span class="customer-language-label">顾客原话 <span class="label-note">（填顾客真实说过的原话，不要润色）</span></span>
+              </template>
+              <el-timeline v-if="versions.length">
+                <el-timeline-item
+                  v-for="v in versions"
+                  :key="v.version_no"
+                  :timestamp="formatTime(v.created_at)"
+                  :type="
+                    v.version_no === (selectedProfile.content?.version_no ?? 0)
+                      ? 'success'
+                      : 'primary'
+                  "
+                  placement="top"
+                >
+                  <div class="version-item">
+                    <span class="version-no">v{{ v.version_no }}</span>
+                    <span class="version-note">{{
+                      v.change_note || "（无变更说明）"
+                    }}</span>
+                  </div>
+                </el-timeline-item>
+              </el-timeline>
+              <el-empty v-else description="暂无版本记录" :image-size="60" />
+            </el-card>
           </template>
-          <el-select v-model="form.customer_language" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加，尽量记录顾客原话" class="tag-select" />
-        </el-form-item>
+        </div>
+      </div>
 
-        <div class="form-section-title">品牌语气 / 佐证 / 目标</div>
-        <el-form-item label="品牌语气（键：值，回车添加）">
-          <KVEditor v-model="form.brand_voice" />
-        </el-form-item>
-        <el-form-item label="佐证点">
-          <el-select v-model="form.proof_points" multiple filterable allow-create default-first-option :reserve-keyword="false" placeholder="输入后回车添加" class="tag-select" />
-        </el-form-item>
-        <el-form-item label="目标（键：值，回车添加）">
-          <KVEditor v-model="form.goals" />
-        </el-form-item>
+      <!-- 新建 / 提交新版本 共用的档案内容表单 -->
+      <el-dialog
+        v-model="dialogVisible"
+        :title="
+          dialogMode === 'create'
+            ? '新建品牌档案'
+            : `提交新版本 v${nextVersionNo}`
+        "
+        width="860px"
+        top="4vh"
+        destroy-on-close
+      >
+        <el-form :model="form" label-position="top">
+          <div class="form-section-title">基本信息</div>
+          <el-row :gutter="16">
+            <el-col :span="8">
+              <el-form-item label="档案名称">
+                <el-input
+                  v-model="form.name"
+                  placeholder="如：Autograph.ai"
+                  clearable
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="品类">
+                <el-input
+                  v-model="form.category"
+                  placeholder="如：AI 内容创作 SaaS"
+                  clearable
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="商业模式">
+                <el-input
+                  v-model="form.business_model"
+                  placeholder="如：订阅制 SaaS"
+                  clearable
+                />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-form-item label="一句话定位">
+            <el-input
+              v-model="form.one_liner"
+              placeholder="用一句话说明你是谁、给谁带来什么价值"
+              clearable
+            />
+          </el-form-item>
+          <el-form-item label="产品做什么">
+            <el-input
+              v-model="form.what_it_does"
+              type="textarea"
+              :rows="2"
+              placeholder="清晰描述产品的核心功能与价值"
+            />
+          </el-form-item>
+          <el-form-item label="目标受众">
+            <el-input
+              v-model="form.target_audience"
+              type="textarea"
+              :rows="2"
+              placeholder="描述你的目标用户人群"
+            />
+          </el-form-item>
 
-        <el-form-item :label="dialogMode === 'create' ? '变更说明（可选）' : '变更说明（必填）'">
-          <el-input
-            v-model="form.change_note"
-            type="textarea"
-            :rows="2"
-            :placeholder="dialogMode === 'create' ? '说明本次填写的版本变更，如：首次填写完整档案' : '请说明本次版本改了什么，方便追溯'"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSubmit">
-          {{ dialogMode === 'create' ? '创建档案' : '提交新版本' }}
-        </el-button>
-      </template>
-    </el-dialog>
-  
+          <div class="form-section-title">受众与差异化</div>
+          <el-row :gutter="16">
+            <el-col :span="12">
+              <el-form-item label="用户画像">
+                <el-select
+                  v-model="form.personas"
+                  multiple
+                  filterable
+                  allow-create
+                  default-first-option
+                  :reserve-keyword="false"
+                  placeholder="输入后回车添加"
+                  class="tag-select"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="痛点">
+                <el-select
+                  v-model="form.pain_points"
+                  multiple
+                  filterable
+                  allow-create
+                  default-first-option
+                  :reserve-keyword="false"
+                  placeholder="输入后回车添加"
+                  class="tag-select"
+                />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-row :gutter="16">
+            <el-col :span="12">
+              <el-form-item label="竞品">
+                <el-select
+                  v-model="form.competitors"
+                  multiple
+                  filterable
+                  allow-create
+                  default-first-option
+                  :reserve-keyword="false"
+                  placeholder="输入后回车添加"
+                  class="tag-select"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="12">
+              <el-form-item label="差异化">
+                <el-select
+                  v-model="form.differentiators"
+                  multiple
+                  filterable
+                  allow-create
+                  default-first-option
+                  :reserve-keyword="false"
+                  placeholder="输入后回车添加"
+                  class="tag-select"
+                />
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <el-form-item label="常见异议">
+            <el-select
+              v-model="form.objections"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              :reserve-keyword="false"
+              placeholder="输入后回车添加"
+              class="tag-select"
+            />
+          </el-form-item>
+          <el-form-item label="顾客原话">
+            <template #label>
+              <span class="customer-language-label"
+                >顾客原话
+                <span class="label-note"
+                  >（填顾客真实说过的原话，不要润色）</span
+                ></span
+              >
+            </template>
+            <el-select
+              v-model="form.customer_language"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              :reserve-keyword="false"
+              placeholder="输入后回车添加，尽量记录顾客原话"
+              class="tag-select"
+            />
+          </el-form-item>
+
+          <div class="form-section-title">品牌语气 / 佐证 / 目标</div>
+          <el-form-item label="品牌语气（键：值，回车添加）">
+            <KVEditor v-model="form.brand_voice" />
+          </el-form-item>
+          <el-form-item label="佐证点">
+            <el-select
+              v-model="form.proof_points"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              :reserve-keyword="false"
+              placeholder="输入后回车添加"
+              class="tag-select"
+            />
+          </el-form-item>
+          <el-form-item label="目标（键：值，回车添加）">
+            <KVEditor v-model="form.goals" />
+          </el-form-item>
+
+          <el-form-item
+            :label="
+              dialogMode === 'create' ? '变更说明（可选）' : '变更说明（必填）'
+            "
+          >
+            <el-input
+              v-model="form.change_note"
+              type="textarea"
+              :rows="2"
+              :placeholder="
+                dialogMode === 'create'
+                  ? '说明本次填写的版本变更，如：首次填写完整档案'
+                  : '请说明本次版本改了什么，方便追溯'
+              "
+            />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="handleSubmit">
+            {{ dialogMode === "create" ? "创建档案" : "提交新版本" }}
+          </el-button>
+        </template>
+      </el-dialog>
     </div>
-</div>
+  </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { ElMessage } from "element-plus";
 import { PriceTag, Plus, Edit, Delete } from "@element-plus/icons-vue";
-import PageHeader from "@/components/PageHeader.vue";import {
+import PageHeader from "@/components/PageHeader.vue";
+import {
   brandProfiles,
   type BrandProfileListItem,
   type BrandProfileDetail,
@@ -584,7 +782,10 @@ onMounted(() => {
  * 声明于普通 script 块，供 <script setup> 模板直接引用。
  */
 import { defineComponent, reactive, watch } from "vue";
-import { Delete as IconDelete, Plus as IconPlus } from "@element-plus/icons-vue";
+import {
+  Delete as IconDelete,
+  Plus as IconPlus,
+} from "@element-plus/icons-vue";
 
 const KVEditor = defineComponent({
   name: "KVEditor",
@@ -598,7 +799,10 @@ const KVEditor = defineComponent({
     const syncFrom = (obj: Record<string, unknown>) => {
       rows.length = 0;
       for (const [k, v] of Object.entries(obj)) {
-        rows.push({ key: k, value: typeof v === "string" ? v : JSON.stringify(v) });
+        rows.push({
+          key: k,
+          value: typeof v === "string" ? v : JSON.stringify(v),
+        });
       }
     };
     const syncTo = () => {

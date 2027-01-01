@@ -121,8 +121,8 @@ describe("GEO1 · 新建追踪器弹窗可见性（teleport 到 body）", () => 
     await flushPromises();
 
     // with-header=false，标题由组件自带 header 渲染
-    const title = Array.from(document.body.querySelectorAll("*")).find((el) =>
-      el.textContent?.trim() === "新建追踪器",
+    const title = Array.from(document.body.querySelectorAll("*")).find(
+      (el) => el.textContent?.trim() === "新建追踪器",
     );
     expect(title).toBeDefined();
 

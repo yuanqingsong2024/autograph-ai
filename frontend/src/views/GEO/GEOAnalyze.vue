@@ -1,264 +1,283 @@
 <template>
   <div class="geo-analyze page-background">
-
     <div class="page-track page-track--wide">
-
-    <div class="geo-analyze-container">
-      <div class="main-content-area">
-        <PageHeader
-          title="GEO 内容分析"
-          subtitle="评估内容在 AI 搜索/对话平台（豆包、ChatGPT、Claude 等）中的引用潜力"
-          :stats="headerStats"
-          :compact="true"
-        />
-      </div>
-
-      <!-- 主内容区域 -->
-      <div class="main-content">
-        <!-- 左侧：输入区域 -->
-        <div class="input-section">
-          <el-card class="input-card" shadow="never">
-            <el-form :model="form" label-position="top">
-              <el-form-item label="标题（可选）">
-                <el-input
-                  v-model="form.title"
-                  placeholder="输入内容标题"
-                  clearable
-                />
-              </el-form-item>
-              <el-form-item label="内容文本">
-                <el-input
-                  v-model="form.content"
-                  type="textarea"
-                  :rows="12"
-                  placeholder="粘贴或输入要分析的内容文本..."
-                  resize="vertical"
-                />
-              </el-form-item>
-              <el-form-item label="内容类型">
-                <el-select
-                  v-model="form.content_type"
-                  placeholder="选择内容类型"
-                  clearable
-                  style="width: 100%"
-                >
-                  <el-option label="博客文章" value="blog" />
-                  <el-option label="产品文档" value="documentation" />
-                  <el-option label="技术教程" value="tutorial" />
-                  <el-option label="新闻报道" value="news" />
-                  <el-option label="社交媒体" value="social" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="目标平台（可选）">
-                <el-select
-                  v-model="form.platform"
-                  placeholder="不指定则分析所有平台"
-                  clearable
-                  style="width: 100%"
-                >
-                  <el-option
-                    v-for="p in geoStore.platforms"
-                    :key="p.id"
-                    :label="`${p.name} (${p.provider})`"
-                    :value="p.id"
-                  />
-                </el-select>
-              </el-form-item>
-              <el-form-item>
-                <el-button
-                  type="primary"
-                  :loading="geoStore.loadingAnalyze"
-                  :disabled="!form.content.trim()"
-                  @click="handleAnalyze"
-                >
-                  <el-icon><Cpu /></el-icon>
-                  开始分析
-                </el-button>
-                <el-button @click="handleReset">重置</el-button>
-              </el-form-item>
-            </el-form>
-          </el-card>
+      <div class="geo-analyze-container">
+        <div class="main-content-area">
+          <PageHeader
+            title="GEO 内容分析"
+            subtitle="评估内容在 AI 搜索/对话平台（豆包、ChatGPT、Claude 等）中的引用潜力"
+            :stats="headerStats"
+            :compact="true"
+          />
         </div>
 
-        <!-- 右侧：结果区域 -->
-        <div class="result-section">
-          <!-- 骨架屏 -->
-          <SkeletonGrid
-            v-if="geoStore.loadingAnalyze && !geoStore.hasAnalyzeResult"
-            :count="4"
-            :columns="2"
-            :lines="4"
-            show-header
-          />
-
-          <!-- 空状态 -->
-          <el-empty
-            v-else-if="!geoStore.hasAnalyzeResult"
-            description="输入内容后点击「开始分析」查看 GEO 评分"
-          />
-
-          <!-- 分析结果 -->
-          <div v-else class="result-grid">
-            <!-- 总分卡片 -->
-            <el-card class="overall-card" shadow="hover">
-              <div class="overall-score-wrap">
-                <div class="score-ring" :style="scoreRingStyle(result.score)">
-                  <span class="score-value">{{ result.score }}</span>
-                </div>
-                <div class="overall-meta">
-                  <div class="grade-label">{{ result.grade }} 级</div>
-                  <div class="overall-summary">{{ result.summary }}</div>
-                </div>
-              </div>
+        <!-- 主内容区域 -->
+        <div class="main-content">
+          <!-- 左侧：输入区域 -->
+          <div class="input-section">
+            <el-card class="input-card" shadow="never">
+              <el-form :model="form" label-position="top">
+                <el-form-item label="标题（可选）">
+                  <el-input
+                    v-model="form.title"
+                    placeholder="输入内容标题"
+                    clearable
+                  />
+                </el-form-item>
+                <el-form-item label="内容文本">
+                  <el-input
+                    v-model="form.content"
+                    type="textarea"
+                    :rows="12"
+                    placeholder="粘贴或输入要分析的内容文本..."
+                    resize="vertical"
+                  />
+                </el-form-item>
+                <el-form-item label="内容类型">
+                  <el-select
+                    v-model="form.content_type"
+                    placeholder="选择内容类型"
+                    clearable
+                    style="width: 100%"
+                  >
+                    <el-option label="博客文章" value="blog" />
+                    <el-option label="产品文档" value="documentation" />
+                    <el-option label="技术教程" value="tutorial" />
+                    <el-option label="新闻报道" value="news" />
+                    <el-option label="社交媒体" value="social" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="目标平台（可选）">
+                  <el-select
+                    v-model="form.platform"
+                    placeholder="不指定则分析所有平台"
+                    clearable
+                    style="width: 100%"
+                  >
+                    <el-option
+                      v-for="p in geoStore.platforms"
+                      :key="p.id"
+                      :label="`${p.name} (${p.provider})`"
+                      :value="p.id"
+                    />
+                  </el-select>
+                </el-form-item>
+                <el-form-item>
+                  <el-button
+                    type="primary"
+                    :loading="geoStore.loadingAnalyze"
+                    :disabled="!form.content.trim()"
+                    @click="handleAnalyze"
+                  >
+                    <el-icon><Cpu /></el-icon>
+                    开始分析
+                  </el-button>
+                  <el-button @click="handleReset">重置</el-button>
+                </el-form-item>
+              </el-form>
             </el-card>
+          </div>
 
-            <!-- 分项得分卡片 -->
-            <el-card class="sub-card" shadow="hover">
-              <template #header>
-                <div class="sub-header">
-                  <span class="sub-title">分项得分</span>
-                </div>
-              </template>
-              <div class="score-items">
-                <div class="score-item">
-                  <div class="score-item-header">
-                    <span class="score-item-label">实体识别</span>
-                    <span class="score-item-value">{{ result.entity_score.score }} 分</span>
-                  </div>
-                  <el-progress
-                    :percentage="result.entity_score.score"
-                    :color="progressColor(result.entity_score.score)"
-                    :stroke-width="6"
-                  />
-                  <div class="score-item-meta">
-                    识别到 {{ result.entity_score.total_entities }} 个实体
-                  </div>
-                </div>
+          <!-- 右侧：结果区域 -->
+          <div class="result-section">
+            <!-- 骨架屏 -->
+            <SkeletonGrid
+              v-if="geoStore.loadingAnalyze && !geoStore.hasAnalyzeResult"
+              :count="4"
+              :columns="2"
+              :lines="4"
+              show-header
+            />
 
-                <div class="score-item">
-                  <div class="score-item-header">
-                    <span class="score-item-label">引用友好度</span>
-                    <span class="score-item-value">{{ result.citation_score.score }} 分</span>
-                  </div>
-                  <el-progress
-                    :percentage="result.citation_score.score"
-                    :color="progressColor(result.citation_score.score)"
-                    :stroke-width="6"
-                  />
-                  <div class="score-item-meta">
-                    FAQ {{ result.citation_score.faq_count }} 个，数据引用 {{ result.citation_score.data_references }} 处
-                  </div>
-                </div>
+            <!-- 空状态 -->
+            <el-empty
+              v-else-if="!geoStore.hasAnalyzeResult"
+              description="输入内容后点击「开始分析」查看 GEO 评分"
+            />
 
-                <div class="score-item">
-                  <div class="score-item-header">
-                    <span class="score-item-label">结构化程度</span>
-                    <span class="score-item-value">{{ result.structure_score.score }} 分</span>
+            <!-- 分析结果 -->
+            <div v-else class="result-grid">
+              <!-- 总分卡片 -->
+              <el-card class="overall-card" shadow="hover">
+                <div class="overall-score-wrap">
+                  <div class="score-ring" :style="scoreRingStyle(result.score)">
+                    <span class="score-value">{{ result.score }}</span>
                   </div>
-                  <el-progress
-                    :percentage="result.structure_score.score"
-                    :color="progressColor(result.structure_score.score)"
-                    :stroke-width="6"
-                  />
-                  <div class="score-item-meta">
-                    H2 标题 {{ result.structure_score.headings?.h2 || 0 }} 个，列表 {{ result.structure_score.lists || 0 }} 处
+                  <div class="overall-meta">
+                    <div class="grade-label">{{ result.grade }} 级</div>
+                    <div class="overall-summary">{{ result.summary }}</div>
                   </div>
                 </div>
+              </el-card>
 
-                <div class="score-item">
-                  <div class="score-item-header">
-                    <span class="score-item-label">可读性</span>
-                    <span class="score-item-value">{{ result.readability_score.score }} 分</span>
+              <!-- 分项得分卡片 -->
+              <el-card class="sub-card" shadow="hover">
+                <template #header>
+                  <div class="sub-header">
+                    <span class="sub-title">分项得分</span>
                   </div>
-                  <el-progress
-                    :percentage="result.readability_score.score"
-                    :color="progressColor(result.readability_score.score)"
-                    :stroke-width="6"
-                  />
-                  <div class="score-item-meta">
-                    {{ result.readability_score.word_count }} 字，平均句子长度 {{ result.readability_score.avg_sentence_length }}
+                </template>
+                <div class="score-items">
+                  <div class="score-item">
+                    <div class="score-item-header">
+                      <span class="score-item-label">实体识别</span>
+                      <span class="score-item-value"
+                        >{{ result.entity_score.score }} 分</span
+                      >
+                    </div>
+                    <el-progress
+                      :percentage="result.entity_score.score"
+                      :color="progressColor(result.entity_score.score)"
+                      :stroke-width="6"
+                    />
+                    <div class="score-item-meta">
+                      识别到 {{ result.entity_score.total_entities }} 个实体
+                    </div>
                   </div>
-                </div>
-              </div>
-            </el-card>
 
-            <!-- 平台适配得分 -->
-            <el-card class="platform-card" shadow="hover">
-              <template #header>
-                <div class="sub-header">
-                  <span class="sub-title">平台适配得分</span>
-                </div>
-              </template>
-              <div class="platform-grid">
-                <div
-                  v-for="(info, platformId) in result.platform_scores"
-                  :key="platformId"
-                  class="platform-item"
-                >
-                  <div class="platform-name">{{ info.name }}</div>
-                  <div class="platform-score" :class="`fit-${info.fit}`">
-                    {{ info.score }} 分
+                  <div class="score-item">
+                    <div class="score-item-header">
+                      <span class="score-item-label">引用友好度</span>
+                      <span class="score-item-value"
+                        >{{ result.citation_score.score }} 分</span
+                      >
+                    </div>
+                    <el-progress
+                      :percentage="result.citation_score.score"
+                      :color="progressColor(result.citation_score.score)"
+                      :stroke-width="6"
+                    />
+                    <div class="score-item-meta">
+                      FAQ {{ result.citation_score.faq_count }} 个，数据引用
+                      {{ result.citation_score.data_references }} 处
+                    </div>
                   </div>
-                  <div class="platform-fit">
-                    <el-tag
-                      :type="fitTagType(info.fit)"
-                      size="small"
-                    >
-                      {{ fitLabel(info.fit) }}
-                    </el-tag>
+
+                  <div class="score-item">
+                    <div class="score-item-header">
+                      <span class="score-item-label">结构化程度</span>
+                      <span class="score-item-value"
+                        >{{ result.structure_score.score }} 分</span
+                      >
+                    </div>
+                    <el-progress
+                      :percentage="result.structure_score.score"
+                      :color="progressColor(result.structure_score.score)"
+                      :stroke-width="6"
+                    />
+                    <div class="score-item-meta">
+                      H2 标题
+                      {{ result.structure_score.headings?.h2 || 0 }} 个，列表
+                      {{ result.structure_score.lists || 0 }} 处
+                    </div>
+                  </div>
+
+                  <div class="score-item">
+                    <div class="score-item-header">
+                      <span class="score-item-label">可读性</span>
+                      <span class="score-item-value"
+                        >{{ result.readability_score.score }} 分</span
+                      >
+                    </div>
+                    <el-progress
+                      :percentage="result.readability_score.score"
+                      :color="progressColor(result.readability_score.score)"
+                      :stroke-width="6"
+                    />
+                    <div class="score-item-meta">
+                      {{ result.readability_score.word_count }} 字，平均句子长度
+                      {{ result.readability_score.avg_sentence_length }}
+                    </div>
                   </div>
                 </div>
-                <!-- C-M3：平台分区分度说明——后端仅分高/中/低三档，阈值较粗，
+              </el-card>
+
+              <!-- 平台适配得分 -->
+              <el-card class="platform-card" shadow="hover">
+                <template #header>
+                  <div class="sub-header">
+                    <span class="sub-title">平台适配得分</span>
+                  </div>
+                </template>
+                <div class="platform-grid">
+                  <div
+                    v-for="(info, platformId) in result.platform_scores"
+                    :key="platformId"
+                    class="platform-item"
+                  >
+                    <div class="platform-name">{{ info.name }}</div>
+                    <div class="platform-score" :class="`fit-${info.fit}`">
+                      {{ info.score }} 分
+                    </div>
+                    <div class="platform-fit">
+                      <el-tag :type="fitTagType(info.fit)" size="small">
+                        {{ fitLabel(info.fit) }}
+                      </el-tag>
+                    </div>
+                  </div>
+                  <!-- C-M3：平台分区分度说明——后端仅分高/中/低三档，阈值较粗，
                      同档内分数差异请以具体分值为准 -->
-                <div class="platform-tier-note" data-testid="platform-tier-note">
-                  等级为粗分档（高 ≥85 / 中 ≥70 / 低 &lt;70）；同档内以具体分数区分优劣。
+                  <div
+                    class="platform-tier-note"
+                    data-testid="platform-tier-note"
+                  >
+                    等级为粗分档（高 ≥85 / 中 ≥70 / 低
+                    &lt;70）；同档内以具体分数区分优劣。
+                  </div>
                 </div>
-              </div>
-            </el-card>
+              </el-card>
 
-            <!-- 优化建议 -->
-            <el-card class="suggestions-card" shadow="hover">
-              <template #header>
-                <div class="sub-header">
-                  <span class="sub-title">优化建议</span>
-                  <span class="suggestion-count">{{ dedupedSuggestions.length }} 条建议</span>
+              <!-- 优化建议 -->
+              <el-card class="suggestions-card" shadow="hover">
+                <template #header>
+                  <div class="sub-header">
+                    <span class="sub-title">优化建议</span>
+                    <span class="suggestion-count"
+                      >{{ dedupedSuggestions.length }} 条建议</span
+                    >
+                  </div>
+                </template>
+                <div class="suggestions-list">
+                  <div
+                    v-for="(suggestion, index) in dedupedSuggestions"
+                    :key="index"
+                    class="suggestion-item"
+                    :class="`priority-${suggestion.priority}`"
+                  >
+                    <div class="suggestion-header">
+                      <el-tag
+                        :type="priorityTagType(suggestion.priority)"
+                        size="small"
+                      >
+                        {{ priorityLabel(suggestion.priority) }}
+                      </el-tag>
+                      <span class="suggestion-category">{{
+                        suggestion.category
+                      }}</span>
+                    </div>
+                    <div class="suggestion-message">
+                      {{ suggestion.message }}
+                    </div>
+                    <div class="suggestion-action">
+                      <el-icon><Star /></el-icon>
+                      {{ suggestion.action }}
+                    </div>
+                    <div class="suggestion-impact">
+                      <el-icon><InfoFilled /></el-icon>
+                      {{ suggestion.impact }}
+                    </div>
+                  </div>
                 </div>
-              </template>
-              <div class="suggestions-list">
-                <div
-                  v-for="(suggestion, index) in dedupedSuggestions"
-                  :key="index"
-                  class="suggestion-item"
-                  :class="`priority-${suggestion.priority}`"
-                >
-                  <div class="suggestion-header">
-                    <el-tag :type="priorityTagType(suggestion.priority)" size="small">
-                      {{ priorityLabel(suggestion.priority) }}
-                    </el-tag>
-                    <span class="suggestion-category">{{ suggestion.category }}</span>
-                  </div>
-                  <div class="suggestion-message">{{ suggestion.message }}</div>
-                  <div class="suggestion-action">
-                    <el-icon><Star /></el-icon>
-                    {{ suggestion.action }}
-                  </div>
-                  <div class="suggestion-impact">
-                    <el-icon><InfoFilled /></el-icon>
-                    {{ suggestion.impact }}
-                  </div>
-                </div>
-              </div>
-            </el-card>
+              </el-card>
 
-            <!-- 报告生成 -->
-            <ReportCard />
+              <!-- 报告生成 -->
+              <ReportCard />
+            </div>
           </div>
         </div>
       </div>
     </div>
-  
-    </div>
-</div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -275,8 +294,8 @@ const geoStore = useGeoStore();
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: geoStore.platforms.length, label: '支持平台', type: 'primary' },
-  { value: result.value?.score || '-', label: 'GEO 得分', type: 'success' },
+  { value: geoStore.platforms.length, label: "支持平台", type: "primary" },
+  { value: result.value?.score || "-", label: "GEO 得分", type: "success" },
 ]);
 
 // 安全的结果引用（避免模板中 null 检查）
@@ -322,7 +341,9 @@ function handleReset() {
 // 前端原样渲染就成了「[ARTICLE] 建议增加 FAQ 结构」。这里两件事一起做：
 //   1. 把占位符映射成中文内容类型定语（⛔ 不是删掉该条建议）
 //   2. 按语义签名去重（同一占位符产生的两种表述合并）
-const dedupedSuggestions = computed(() => normalizeSuggestions(result.value?.suggestions || []))
+const dedupedSuggestions = computed(() =>
+  normalizeSuggestions(result.value?.suggestions || []),
+);
 
 // 得分环样式
 function scoreRingStyle(score: number) {
@@ -354,38 +375,54 @@ function progressColor(score: number): string {
 // 适配度标签类型
 function fitTagType(fit: string): "" | "success" | "warning" | "info" {
   switch (fit) {
-    case "high": return "success";
-    case "medium": return "warning";
-    case "low": return "info";
-    default: return "";
+    case "high":
+      return "success";
+    case "medium":
+      return "warning";
+    case "low":
+      return "info";
+    default:
+      return "";
   }
 }
 
 function fitLabel(fit: string): string {
   switch (fit) {
-    case "high": return "高适配";
-    case "medium": return "中适配";
-    case "low": return "低适配";
-    default: return fit;
+    case "high":
+      return "高适配";
+    case "medium":
+      return "中适配";
+    case "low":
+      return "低适配";
+    default:
+      return fit;
   }
 }
 
 // 优先级标签
 function priorityTagType(priority: string): "" | "danger" | "warning" | "info" {
   switch (priority) {
-    case "high": return "danger";
-    case "medium": return "warning";
-    case "low": return "info";
-    default: return "";
+    case "high":
+      return "danger";
+    case "medium":
+      return "warning";
+    case "low":
+      return "info";
+    default:
+      return "";
   }
 }
 
 function priorityLabel(priority: string): string {
   switch (priority) {
-    case "high": return "高优";
-    case "medium": return "中优";
-    case "low": return "低优";
-    default: return priority;
+    case "high":
+      return "高优";
+    case "medium":
+      return "中优";
+    case "low":
+      return "低优";
+    default:
+      return priority;
   }
 }
 </script>

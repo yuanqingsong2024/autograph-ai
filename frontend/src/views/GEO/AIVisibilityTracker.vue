@@ -102,9 +102,9 @@
 
           <el-table
             v-else
+            v-loading="togglingId !== null"
             :data="filteredTrackers"
             size="default"
-            v-loading="togglingId !== null"
             data-testid="tracker-table"
           >
             <el-table-column label="名称" min-width="200">
@@ -221,7 +221,8 @@
                     class="ai-visibility-tracker__switch-label"
                     :class="row.enabled ? 'is-enabled' : 'is-paused'"
                     data-testid="toggle-enabled-label"
-                  >{{ row.enabled ? "启用中" : "已暂停" }}</span>
+                    >{{ row.enabled ? "启用中" : "已暂停" }}</span
+                  >
                 </div>
               </template>
             </el-table-column>
@@ -266,7 +267,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { DataAnalysis, Plus, WarningFilled } from "@element-plus/icons-vue";
@@ -285,7 +286,6 @@ import {
 import { listBrands, listQuestionSets } from "@/api/modules/geo_trusted";
 import { resolveTrackerTotal } from "@/utils/tracker-count";
 import {
-  ENABLED_LABELS,
   ENGINE_LABELS,
   SCHEDULE_LABELS,
   formatShortTime,

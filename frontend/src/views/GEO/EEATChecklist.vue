@@ -12,7 +12,10 @@
         <!-- 说明文字 -->
         <div class="eeat-notice">
           <el-icon><InfoFilled /></el-icon>
-          <span>规则检测结果，≠ Google 评分，≠ 可引用性评分中的「来源权威性」维度</span>
+          <span
+            >规则检测结果，≠ Google 评分，≠
+            可引用性评分中的「来源权威性」维度</span
+          >
         </div>
 
         <!-- Tab 切换 -->
@@ -26,7 +29,9 @@
                   <template #header>
                     <div class="panel-header">
                       <span>待检测内容</span>
-                      <el-tooltip content="支持粘贴网页内容、博客文章或产品描述">
+                      <el-tooltip
+                        content="支持粘贴网页内容、博客文章或产品描述"
+                      >
                         <el-icon><QuestionFilled /></el-icon>
                       </el-tooltip>
                     </div>
@@ -55,13 +60,16 @@
 
                     <!-- 页面 HTML（可选，用于解析 JSON-LD 机构/作者信号） -->
                     <el-collapse class="metadata-collapse">
-                      <el-collapse-item title="页面 HTML（可选 · 解析 JSON-LD 机构/作者信号）" name="html">
+                      <el-collapse-item
+                        title="页面 HTML（可选 · 解析 JSON-LD 机构/作者信号）"
+                        name="html"
+                      >
                         <el-form-item>
                           <el-input
                             v-model="form.html"
                             type="textarea"
                             :rows="6"
-                            placeholder="粘贴网页源码（含 &lt;script type=&quot;application/ld+json&quot;&gt;）。填写后优先用 HTML 解析机构/作者信号；否则若填了来源 URL 会尝试抓取。仅作信号展示，不影响评分。"
+                            placeholder='粘贴网页源码（含 &lt;script type="application/ld+json"&gt;）。填写后优先用 HTML 解析机构/作者信号；否则若填了来源 URL 会尝试抓取。仅作信号展示，不影响评分。'
                             :disabled="analyzing"
                           />
                         </el-form-item>
@@ -72,7 +80,12 @@
                     <el-collapse class="metadata-collapse">
                       <el-collapse-item title="元数据（可选）" name="metadata">
                         <el-form-item label="作者">
-                          <el-input v-model="form.metadata.author" placeholder="作者姓名" clearable :disabled="analyzing" />
+                          <el-input
+                            v-model="form.metadata.author"
+                            placeholder="作者姓名"
+                            clearable
+                            :disabled="analyzing"
+                          />
                         </el-form-item>
                         <el-form-item label="作者简介">
                           <el-input
@@ -96,7 +109,12 @@
                           />
                         </el-form-item>
                         <el-form-item label="所属机构">
-                          <el-input v-model="form.metadata.organization" placeholder="机构名称" clearable :disabled="analyzing" />
+                          <el-input
+                            v-model="form.metadata.organization"
+                            placeholder="机构名称"
+                            clearable
+                            :disabled="analyzing"
+                          />
                         </el-form-item>
                       </el-collapse-item>
                     </el-collapse>
@@ -127,11 +145,16 @@
                         :disabled="form.content.trim().length < 200"
                         @click="handleAnalyze"
                       >
-                        {{ analyzing ? '检测中...' : '开始检测' }}
+                        {{ analyzing ? "检测中..." : "开始检测" }}
                       </el-button>
                     </el-tooltip>
-                    <el-button :disabled="analyzing" @click="resetForm">重置</el-button>
-                    <el-button :disabled="analyzing || !form.content.trim()" @click="handleCreateChecklist">
+                    <el-button :disabled="analyzing" @click="resetForm"
+                      >重置</el-button
+                    >
+                    <el-button
+                      :disabled="analyzing || !form.content.trim()"
+                      @click="handleCreateChecklist"
+                    >
                       <el-icon><FolderAdd /></el-icon>
                       保存到清单
                     </el-button>
@@ -153,7 +176,10 @@
                     <template #header>
                       <div class="result-header">
                         <span>检测结果</span>
-                        <el-tag :type="getGradeType(analysisResult.grade)" size="small">
+                        <el-tag
+                          :type="getGradeType(analysisResult.grade)"
+                          size="small"
+                        >
                           {{ analysisResult.grade }}
                         </el-tag>
                       </div>
@@ -161,13 +187,21 @@
 
                     <!-- 总分 -->
                     <div class="overall-score">
-                      <div class="score-circle" :class="getScoreClass(analysisResult.overall_score)">
-                        <span class="score-value">{{ analysisResult.overall_score.toFixed(1) }}</span>
+                      <div
+                        class="score-circle"
+                        :class="getScoreClass(analysisResult.overall_score)"
+                      >
+                        <span class="score-value">{{
+                          analysisResult.overall_score.toFixed(1)
+                        }}</span>
                         <span class="score-unit">/100</span>
                       </div>
                       <div class="score-info">
                         <div class="score-label">E-E-A-T 综合评分</div>
-                        <div class="score-engine">引擎: {{ analysisResult.engine }} {{ analysisResult.engine_version }}</div>
+                        <div class="score-engine">
+                          引擎: {{ analysisResult.engine }}
+                          {{ analysisResult.engine_version }}
+                        </div>
                       </div>
                     </div>
 
@@ -180,8 +214,14 @@
                         :class="`dimension-${key}`"
                       >
                         <div class="dim-header">
-                          <span class="dim-label">{{ getDimensionLabel(key) }}</span>
-                          <el-tag size="small" :type="getLevelType(dim.level)">{{ dim.level }}</el-tag>
+                          <span class="dim-label">{{
+                            getDimensionLabel(key)
+                          }}</span>
+                          <el-tag
+                            size="small"
+                            :type="getLevelType(dim.level)"
+                            >{{ dim.level }}</el-tag
+                          >
                         </div>
                         <div class="dim-score">{{ dim.score }}</div>
                         <el-progress
@@ -191,15 +231,17 @@
                           :color="getDimColor(dim.score)"
                         />
                         <!-- 证据预览 -->
-                        <div class="dim-evidence" v-if="dim.evidence.length">
+                        <div v-if="dim.evidence.length" class="dim-evidence">
                           <span class="evidence-label">证据片段:</span>
-                          <span class="evidence-text">{{ dim.evidence[0]?.text }}</span>
+                          <span class="evidence-text">{{
+                            dim.evidence[0]?.text
+                          }}</span>
                         </div>
                       </div>
                     </div>
 
                     <!-- 改进建议 -->
-                    <div class="suggestions-section" v-if="suggestions.length">
+                    <div v-if="suggestions.length" class="suggestions-section">
                       <h4>改进建议</h4>
                       <div class="suggestion-list">
                         <div
@@ -208,57 +250,98 @@
                           class="suggestion-item"
                           :class="`priority-${s.priority}`"
                         >
-                          <el-tag size="small" :type="getPriorityType(s.priority)" class="priority-tag">
-                            {{ s.priority === 'high' ? '高' : s.priority === 'medium' ? '中' : '低' }}
+                          <el-tag
+                            size="small"
+                            :type="getPriorityType(s.priority)"
+                            class="priority-tag"
+                          >
+                            {{
+                              s.priority === "high"
+                                ? "高"
+                                : s.priority === "medium"
+                                  ? "中"
+                                  : "低"
+                            }}
                           </el-tag>
                           <div class="suggestion-content">
                             <div class="suggestion-title">{{ s.title }}</div>
                             <div class="suggestion-action">{{ s.action }}</div>
-                            <div class="suggestion-example" v-if="s.example">示例: {{ s.example }}</div>
+                            <div v-if="s.example" class="suggestion-example">
+                              示例: {{ s.example }}
+                            </div>
                           </div>
                         </div>
                       </div>
                     </div>
 
                     <!-- JSON-LD 机构/作者信号（仅展示，不影响评分） -->
-                    <div class="jsonld-signals" v-if="analysisResult.jsonld_signals">
+                    <div
+                      v-if="analysisResult.jsonld_signals"
+                      class="jsonld-signals"
+                    >
                       <h4>机构 / 作者信号（来自页面 JSON-LD）</h4>
-                      <div v-if="analysisResult.jsonld_signals.status === 'ok'" class="signals-body">
+                      <div
+                        v-if="analysisResult.jsonld_signals.status === 'ok'"
+                        class="signals-body"
+                      >
                         <div
+                          v-if="
+                            analysisResult.jsonld_signals.organizations?.length
+                          "
                           class="signal-group"
-                          v-if="analysisResult.jsonld_signals.organizations?.length"
                         >
-                          <div class="signal-group-label">机构（Organization）</div>
+                          <div class="signal-group-label">
+                            机构（Organization）
+                          </div>
                           <div
-                            class="signal-item"
-                            v-for="(org, i) in analysisResult.jsonld_signals.organizations"
+                            v-for="(org, i) in analysisResult.jsonld_signals
+                              .organizations"
                             :key="`org-${i}`"
+                            class="signal-item"
                           >
-                            <div class="signal-name" v-if="org.name">{{ org.name }}</div>
-                            <div class="signal-field" v-if="org.url">URL: {{ org.url }}</div>
-                            <div class="signal-field" v-if="org.logo">Logo: {{ org.logo }}</div>
+                            <div v-if="org.name" class="signal-name">
+                              {{ org.name }}
+                            </div>
+                            <div v-if="org.url" class="signal-field">
+                              URL: {{ org.url }}
+                            </div>
+                            <div v-if="org.logo" class="signal-field">
+                              Logo: {{ org.logo }}
+                            </div>
                           </div>
                         </div>
                         <div
-                          class="signal-group"
                           v-if="analysisResult.jsonld_signals.persons?.length"
+                          class="signal-group"
                         >
                           <div class="signal-group-label">作者（Person）</div>
                           <div
-                            class="signal-item"
-                            v-for="(p, i) in analysisResult.jsonld_signals.persons"
+                            v-for="(p, i) in analysisResult.jsonld_signals
+                              .persons"
                             :key="`person-${i}`"
+                            class="signal-item"
                           >
-                            <div class="signal-name" v-if="p.name">{{ p.name }}</div>
-                            <div class="signal-field" v-if="p.jobTitle">职位: {{ p.jobTitle }}</div>
-                            <div class="signal-field" v-if="p.url">URL: {{ p.url }}</div>
-                            <div class="signal-field" v-if="p.worksFor">所属: {{ p.worksFor }}</div>
+                            <div v-if="p.name" class="signal-name">
+                              {{ p.name }}
+                            </div>
+                            <div v-if="p.jobTitle" class="signal-field">
+                              职位: {{ p.jobTitle }}
+                            </div>
+                            <div v-if="p.url" class="signal-field">
+                              URL: {{ p.url }}
+                            </div>
+                            <div v-if="p.worksFor" class="signal-field">
+                              所属: {{ p.worksFor }}
+                            </div>
                           </div>
                         </div>
                       </div>
                       <div v-else class="signals-empty">
                         未检出结构化机构信息
-                        <span v-if="analysisResult.jsonld_signals.reason" class="signals-reason">
+                        <span
+                          v-if="analysisResult.jsonld_signals.reason"
+                          class="signals-reason"
+                        >
                           （{{ analysisResult.jsonld_signals.reason }}）
                         </span>
                       </div>
@@ -268,17 +351,26 @@
                     </div>
 
                     <!-- 声明 -->
-                    <div class="disclaimer" v-if="analysisResult.disclaimer">
+                    <div v-if="analysisResult.disclaimer" class="disclaimer">
                       {{ analysisResult.disclaimer }}
                     </div>
                   </el-card>
 
                   <!-- 清单项状态（点击"保存到清单"后显示） -->
-                  <el-card v-if="savedChecklistId" shadow="never" class="checklist-card">
+                  <el-card
+                    v-if="savedChecklistId"
+                    shadow="never"
+                    class="checklist-card"
+                  >
                     <template #header>
                       <div class="panel-header">
                         <span>清单追踪</span>
-                        <el-button size="small" text type="primary" @click="viewChecklist">
+                        <el-button
+                          size="small"
+                          text
+                          type="primary"
+                          @click="viewChecklist"
+                        >
                           查看完整清单 →
                         </el-button>
                       </div>
@@ -292,7 +384,9 @@
                       />
                     </div>
                     <div class="checklist-actions">
-                      <el-button size="small" @click="goToMyChecklists">在清单视图中继续</el-button>
+                      <el-button size="small" @click="goToMyChecklists"
+                        >在清单视图中继续</el-button
+                      >
                     </div>
                   </el-card>
                 </template>
@@ -301,11 +395,19 @@
                      两套用例口径并存（重复实现，按「两份断言都要成立」落地）：
                      外层 data-testid="eeat-result-empty" + .result-empty__steps 分步指引（FE-R1a），
                      内层 data-testid="eeat-empty-guide" 维度说明（FE-R2b）。 -->
-                <div v-else class="result-empty" data-testid="eeat-result-empty">
-                  <el-empty description="输入内容后点击「开始检测」查看分析结果" :image-size="80">
+                <div
+                  v-else
+                  class="result-empty"
+                  data-testid="eeat-result-empty"
+                >
+                  <el-empty
+                    description="输入内容后点击「开始检测」查看分析结果"
+                    :image-size="80"
+                  >
                     <div class="empty-guide" data-testid="eeat-empty-guide">
                       <p class="empty-guide__desc">
-                        E-E-A-T 会从经验（Experience）、专业（Expertise）、权威（Authoritativeness）、
+                        E-E-A-T
+                        会从经验（Experience）、专业（Expertise）、权威（Authoritativeness）、
                         可信（Trustworthiness）四个维度评估内容，并给出可执行的改进建议。
                       </p>
                       <p class="empty-guide__hint">
@@ -314,7 +416,10 @@
                     </div>
                   </el-empty>
                   <ul class="result-empty__steps">
-                    <li>在左侧粘贴正文（建议 ≥ 200 字），按需补充标题、URL 与元数据</li>
+                    <li>
+                      在左侧粘贴正文（建议 ≥ 200 字），按需补充标题、URL
+                      与元数据
+                    </li>
                     <li>点「开始检测」，得到四维度评分、等级与改进建议</li>
                     <li>点「保存到清单」可把结果纳入清单追踪</li>
                   </ul>
@@ -338,14 +443,23 @@
                   <el-icon><Search /></el-icon>
                 </template>
               </el-input>
-              <el-select v-model="filterSource" placeholder="来源" clearable style="width: 140px" @change="loadChecklists">
+              <el-select
+                v-model="filterSource"
+                placeholder="来源"
+                clearable
+                style="width: 140px"
+                @change="loadChecklists"
+              >
                 <el-option label="手动创建" value="manual" />
                 <el-option label="内容库" value="content" />
               </el-select>
             </div>
 
             <!-- 清单列表 -->
-            <div class="checklist-grid" v-if="!loadingChecklists && checklists.length">
+            <div
+              v-if="!loadingChecklists && checklists.length"
+              class="checklist-grid"
+            >
               <el-card
                 v-for="item in checklists"
                 :key="item.id"
@@ -355,23 +469,46 @@
               >
                 <template #header>
                   <div class="checklist-item-header">
-                    <span class="checklist-title">{{ item.title || item.url || '未命名清单' }}</span>
-                    <el-tag size="small" :type="item.done_count === item.total_items ? 'success' : 'info'">
+                    <span class="checklist-title">{{
+                      item.title || item.url || "未命名清单"
+                    }}</span>
+                    <el-tag
+                      size="small"
+                      :type="
+                        item.done_count === item.total_items
+                          ? 'success'
+                          : 'info'
+                      "
+                    >
                       {{ item.done_count }}/{{ item.total_items }}
                     </el-tag>
                   </div>
                 </template>
                 <div class="checklist-meta">
                   <span v-if="item.url" class="meta-url">{{ item.url }}</span>
-                  <span v-else-if="item.source" class="meta-source">来源: {{ item.source }}</span>
+                  <span v-else-if="item.source" class="meta-source"
+                    >来源: {{ item.source }}</span
+                  >
                 </div>
                 <!-- 评分预览 -->
-                <div class="score-preview" v-if="item.overall_score">
+                <div v-if="item.overall_score" class="score-preview">
                   <div class="mini-scores">
-                    <span class="mini-score" title="Experience">E: {{ item.experience_score?.toFixed(0) || '-' }}</span>
-                    <span class="mini-score" title="Expertise">X: {{ item.expertise_score?.toFixed(0) || '-' }}</span>
-                    <span class="mini-score" title="Authoritativeness">A: {{ item.authoritativeness_score?.toFixed(0) || '-' }}</span>
-                    <span class="mini-score" title="Trustworthiness">T: {{ item.trustworthiness_score?.toFixed(0) || '-' }}</span>
+                    <span class="mini-score" title="Experience"
+                      >E: {{ item.experience_score?.toFixed(0) || "-" }}</span
+                    >
+                    <span class="mini-score" title="Expertise"
+                      >X: {{ item.expertise_score?.toFixed(0) || "-" }}</span
+                    >
+                    <span class="mini-score" title="Authoritativeness"
+                      >A:
+                      {{
+                        item.authoritativeness_score?.toFixed(0) || "-"
+                      }}</span
+                    >
+                    <span class="mini-score" title="Trustworthiness"
+                      >T:
+                      {{ item.trustworthiness_score?.toFixed(0) || "-" }}</span
+                    >
                   </div>
                   <el-progress
                     :percentage="item.overall_score"
@@ -385,7 +522,12 @@
                     <el-icon><Clock /></el-icon>
                     {{ formatTime(item.updated_at || item.created_at) }}
                   </span>
-                  <el-button size="small" text type="danger" @click.stop="handleDelete(item.id)">
+                  <el-button
+                    size="small"
+                    text
+                    type="danger"
+                    @click.stop="handleDelete(item.id)"
+                  >
                     删除
                   </el-button>
                 </div>
@@ -399,10 +541,14 @@
             </div>
 
             <!-- 空态 -->
-            <el-empty v-else description="暂无清单，点击「新建检测」创建" :image-size="80" />
+            <el-empty
+              v-else
+              description="暂无清单，点击「新建检测」创建"
+              :image-size="80"
+            />
 
             <!-- 分页 -->
-            <div class="pagination-wrapper" v-if="totalItems > pageSize">
+            <div v-if="totalItems > pageSize" class="pagination-wrapper">
               <el-pagination
                 v-model:current-page="currentPage"
                 :page-size="pageSize"
@@ -419,47 +565,63 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
-import { Checked, QuestionFilled, FolderAdd, Loading, Search, Clock, InfoFilled } from '@element-plus/icons-vue'
-import PageHeader from '@/components/PageHeader.vue'
-import { analyzeEEAT, listChecklists, createChecklist, deleteChecklist, type EEATAnalysis, type EEATChecklist, type AnalyzeParams } from '@/api/modules/geoEeat'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter, useRoute } from 'vue-router'
+import { ref, reactive, computed, onMounted, watch, onUnmounted } from "vue";
+import {
+  Checked,
+  QuestionFilled,
+  FolderAdd,
+  Loading,
+  Search,
+  Clock,
+  InfoFilled,
+} from "@element-plus/icons-vue";
+import PageHeader from "@/components/PageHeader.vue";
+import {
+  analyzeEEAT,
+  listChecklists,
+  createChecklist,
+  deleteChecklist,
+  type EEATAnalysis,
+  type EEATChecklist,
+  type AnalyzeParams,
+} from "@/api/modules/geoEeat";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { useRouter, useRoute } from "vue-router";
 
-const router = useRouter()
-const route = useRoute()
+const router = useRouter();
+const route = useRoute();
 
 // Tab 状态
-const activeTab = ref('analyze')
+const activeTab = ref("analyze");
 
 // 表单状态
 const form = reactive({
-  title: '',
-  url: '',
-  html: '',
-  content: '',
+  title: "",
+  url: "",
+  html: "",
+  content: "",
   metadata: {
-    author: '',
-    author_bio: '',
-    publish_date: '',
-    organization: '',
+    author: "",
+    author_bio: "",
+    publish_date: "",
+    organization: "",
   },
-})
+});
 
 // 分析状态
-const analyzing = ref(false)
-const analysisResult = ref<EEATAnalysis | null>(null)
-const savedChecklistId = ref<number | null>(null)
-const doneCount = ref(0)
-const totalItems = ref(0)
+const analyzing = ref(false);
+const analysisResult = ref<EEATAnalysis | null>(null);
+const savedChecklistId = ref<number | null>(null);
+const doneCount = ref(0);
+const totalItems = ref(0);
 
 // 清单列表状态
-const loadingChecklists = ref(true)
-const checklists = ref<EEATChecklist[]>([])
-const searchQuery = ref('')
-const filterSource = ref('')
-const currentPage = ref(1)
-const pageSize = ref(12)
+const loadingChecklists = ref(true);
+const checklists = ref<EEATChecklist[]>([]);
+const searchQuery = ref("");
+const filterSource = ref("");
+const currentPage = ref(1);
+const pageSize = ref(12);
 
 // 合并建议（去重 + 优先级排序）
 //
@@ -467,12 +629,21 @@ const pageSize = ref(12)
 // 产出 suggestions，experience 条目在两个维度里都挂了一份）。这里按
 // 「维度 + 标题 + 动作」归一化签名去重，并保留首次出现的那条（顺序稳定）。
 const suggestions = computed(() => {
-  if (!analysisResult.value) return []
-  const all: Array<{ dimension: string; priority: string; title: string; action: string; example?: string }> = []
+  if (!analysisResult.value) return [];
+  const all: Array<{
+    dimension: string;
+    priority: string;
+    title: string;
+    action: string;
+    example?: string;
+  }> = [];
   for (const [dimKey, dim] of Object.entries(analysisResult.value.dimensions)) {
     for (const s of dim?.suggestions ?? []) {
       // 用维度内实际归属补齐 dimension，便于签名区分「同文案不同维度」
-      all.push({ ...s, dimension: (s as { dimension?: string }).dimension || dimKey })
+      all.push({
+        ...s,
+        dimension: (s as { dimension?: string }).dimension || dimKey,
+      });
     }
   }
 
@@ -484,92 +655,100 @@ const suggestions = computed(() => {
   // 展示维度取首次出现的那条，避免同一建议在列表里重复占位。
   const signatureOf = (s: { title: string; action: string }) =>
     `${s.title}|${s.action}`
-      .replace(/[\s，,。.、：:；;！!？?（）()【】]+/g, '')
-      .toLowerCase()
+      .replace(/[\s，,。.、：:；;！!？?（）()【】]+/g, "")
+      .toLowerCase();
 
-  const seen = new Set<string>()
+  const seen = new Set<string>();
   const deduped = all.filter((s) => {
-    const sig = signatureOf(s)
-    if (seen.has(sig)) return false
-    seen.add(sig)
-    return true
-  })
+    const sig = signatureOf(s);
+    if (seen.has(sig)) return false;
+    seen.add(sig);
+    return true;
+  });
 
   // 按优先级排序
-  const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 }
+  const priorityOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
   return deduped
-    .sort((a, b) => (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3))
-    .slice(0, 6)
-})
+    .sort(
+      (a, b) =>
+        (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3),
+    )
+    .slice(0, 6);
+});
 
 // 维度标签映射
 function getDimensionLabel(key: string): string {
   const labels: Record<string, string> = {
-    experience: 'Experience 经验',
-    expertise: 'Expertise 专业',
-    authoritativeness: 'Authoritativeness 权威',
-    trustworthiness: 'Trustworthiness 可信',
-  }
-  return labels[key] || key
+    experience: "Experience 经验",
+    expertise: "Expertise 专业",
+    authoritativeness: "Authoritativeness 权威",
+    trustworthiness: "Trustworthiness 可信",
+  };
+  return labels[key] || key;
 }
 
 // 等级类型映射
 function getLevelType(level: string): string {
-  if (level.includes('High')) return 'success'
-  if (level.includes('Medium')) return 'warning'
-  return 'info'
+  if (level.includes("High")) return "success";
+  if (level.includes("Medium")) return "warning";
+  return "info";
 }
 
 // 评分颜色
 function getDimColor(score: number): string {
-  if (score >= 80) return 'var(--el-color-success)'
-  if (score >= 60) return 'var(--el-color-warning)'
-  return 'var(--el-color-danger)'
+  if (score >= 80) return "var(--el-color-success)";
+  if (score >= 60) return "var(--el-color-warning)";
+  return "var(--el-color-danger)";
 }
 
 // 等级标签颜色
 function getGradeType(grade: string): string {
-  if (grade.startsWith('A')) return 'success'
-  if (grade.startsWith('B')) return 'warning'
-  if (grade.startsWith('C')) return 'info'
-  return 'danger'
+  if (grade.startsWith("A")) return "success";
+  if (grade.startsWith("B")) return "warning";
+  if (grade.startsWith("C")) return "info";
+  return "danger";
 }
 
 // 分数样式类
 function getScoreClass(score: number): string {
-  if (score >= 80) return 'score-high'
-  if (score >= 60) return 'score-medium'
-  return 'score-low'
+  if (score >= 80) return "score-high";
+  if (score >= 60) return "score-medium";
+  return "score-low";
 }
 
 // 优先级类型
 function getPriorityType(priority: string): string {
-  if (priority === 'high') return 'danger'
-  if (priority === 'medium') return 'warning'
-  return 'info'
+  if (priority === "high") return "danger";
+  if (priority === "medium") return "warning";
+  return "info";
 }
 
 // 重置表单
 function resetForm() {
-  form.title = ''
-  form.url = ''
-  form.html = ''
-  form.content = ''
-  form.metadata = { author: '', author_bio: '', publish_date: '', organization: '' }
-  analysisResult.value = null
-  savedChecklistId.value = null
+  form.title = "";
+  form.url = "";
+  form.html = "";
+  form.content = "";
+  form.metadata = {
+    author: "",
+    author_bio: "",
+    publish_date: "",
+    organization: "",
+  };
+  analysisResult.value = null;
+  savedChecklistId.value = null;
 }
 
 // 执行检测
 async function handleAnalyze() {
   if (!form.content.trim()) {
-    ElMessage.warning('请输入待检测内容')
-    return
+    ElMessage.warning("请输入待检测内容");
+    return;
   }
 
-  analyzing.value = true
-  analysisResult.value = null
-  savedChecklistId.value = null
+  analyzing.value = true;
+  analysisResult.value = null;
+  savedChecklistId.value = null;
 
   try {
     const params: AnalyzeParams = {
@@ -577,25 +756,30 @@ async function handleAnalyze() {
       title: form.title || undefined,
       url: form.url || undefined,
       html: form.html.trim() || undefined,
-    }
-    if (form.metadata.author || form.metadata.author_bio || form.metadata.publish_date || form.metadata.organization) {
-      params.metadata = { ...form.metadata }
+    };
+    if (
+      form.metadata.author ||
+      form.metadata.author_bio ||
+      form.metadata.publish_date ||
+      form.metadata.organization
+    ) {
+      params.metadata = { ...form.metadata };
     }
 
-    analysisResult.value = await analyzeEEAT(params)
+    analysisResult.value = await analyzeEEAT(params);
   } catch (error: any) {
-    console.error('E-E-A-T 检测失败:', error)
-    ElMessage.error(error?.message || '检测失败，请重试')
+    console.error("E-E-A-T 检测失败:", error);
+    ElMessage.error(error?.message || "检测失败，请重试");
   } finally {
-    analyzing.value = false
+    analyzing.value = false;
   }
 }
 
 // 保存到清单
 async function handleCreateChecklist() {
   if (!form.content.trim()) {
-    ElMessage.warning('请输入待检测内容')
-    return
+    ElMessage.warning("请输入待检测内容");
+    return;
   }
 
   try {
@@ -603,117 +787,129 @@ async function handleCreateChecklist() {
       content: form.content,
       title: form.title || undefined,
       url: form.url || undefined,
-      source: 'manual',
-    }
-    if (form.metadata.author || form.metadata.author_bio || form.metadata.publish_date || form.metadata.organization) {
-      params.metadata = { ...form.metadata }
+      source: "manual",
+    };
+    if (
+      form.metadata.author ||
+      form.metadata.author_bio ||
+      form.metadata.publish_date ||
+      form.metadata.organization
+    ) {
+      params.metadata = { ...form.metadata };
     }
 
-    const result = await createChecklist(params)
-    savedChecklistId.value = result.id
-    doneCount.value = result.done_count
-    totalItems.value = result.total_items
-    ElMessage.success('已保存到清单')
+    const result = await createChecklist(params);
+    savedChecklistId.value = result.id;
+    doneCount.value = result.done_count;
+    totalItems.value = result.total_items;
+    ElMessage.success("已保存到清单");
   } catch (error: any) {
-    console.error('保存清单失败:', error)
-    ElMessage.error(error?.message || '保存失败，请重试')
+    console.error("保存清单失败:", error);
+    ElMessage.error(error?.message || "保存失败，请重试");
   }
 }
 
 // 跳转到清单视图
 function goToMyChecklists() {
-  activeTab.value = 'checklists'
-  loadChecklists()
+  activeTab.value = "checklists";
 }
 
 // 查看清单详情
 function openChecklist(id: number) {
-  router.push({ path: '/geo/eeat/checklist', query: { id: String(id) } })
+  router.push({ path: "/geo/eeat/checklist", query: { id: String(id) } });
 }
 
 // 查看清单
 function viewChecklist() {
   if (savedChecklistId.value) {
-    openChecklist(savedChecklistId.value)
+    openChecklist(savedChecklistId.value);
   }
 }
 
 // 搜索防抖
-let searchTimer: ReturnType<typeof setTimeout> | null = null
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
 function handleSearch() {
-  if (searchTimer) clearTimeout(searchTimer)
+  if (searchTimer) clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
-    currentPage.value = 1
-    loadChecklists()
-  }, 300)
+    currentPage.value = 1;
+    loadChecklists();
+  }, 300);
 }
 
 // 加载清单列表
 async function loadChecklists() {
-  loadingChecklists.value = true
+  loadingChecklists.value = true;
   try {
     const result = await listChecklists({
       page: currentPage.value,
       page_size: pageSize.value,
       q: searchQuery.value || undefined,
-    })
-    let items = result.items
+    });
+    let items = result.items;
     if (filterSource.value) {
-      items = items.filter(i => i.source === filterSource.value)
+      items = items.filter((i) => i.source === filterSource.value);
     }
-    checklists.value = items
-    totalItems.value = result.total
+    checklists.value = items;
+    totalItems.value = result.total;
   } catch (error: any) {
-    console.error('加载清单失败:', error)
-    ElMessage.error(error?.message || '加载失败')
+    console.error("加载清单失败:", error);
+    ElMessage.error(error?.message || "加载失败");
   } finally {
-    loadingChecklists.value = false
+    loadingChecklists.value = false;
   }
 }
 
 // 删除清单
 async function handleDelete(id: number) {
   try {
-    await ElMessageBox.confirm('确定要删除这条清单吗？', '删除确认', {
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-    await deleteChecklist(id)
-    ElMessage.success('已删除')
-    loadChecklists()
+    await ElMessageBox.confirm("确定要删除这条清单吗？", "删除确认", {
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+      type: "warning",
+    });
+    await deleteChecklist(id);
+    ElMessage.success("已删除");
+    loadChecklists();
   } catch (error: any) {
-    if (error !== 'cancel') {
-      console.error('删除失败:', error)
-      ElMessage.error('删除失败')
+    if (error !== "cancel") {
+      console.error("删除失败:", error);
+      ElMessage.error("删除失败");
     }
   }
 }
 
 // 格式化时间
 function formatTime(time?: string): string {
-  if (!time) return '-'
-  const date = new Date(time)
-  return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  if (!time) return "-";
+  const date = new Date(time);
+  return date.toLocaleDateString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 // Tab 切换时加载清单
-function handleTabChange(tab: string) {
-  if (tab === 'checklists') {
-    loadChecklists()
+watch(activeTab, (tab) => {
+  if (tab === "checklists") {
+    loadChecklists();
   }
-}
+});
+onUnmounted(() => {
+  if (searchTimer) clearTimeout(searchTimer);
+});
 
 onMounted(() => {
   // 接收来自 GEOOptimize 的预填内容
-  const { content, title } = route.query
-  if (content && typeof content === 'string') {
-    form.content = content
+  const { content, title } = route.query;
+  if (content && typeof content === "string") {
+    form.content = content;
   }
-  if (title && typeof title === 'string') {
-    form.title = title
+  if (title && typeof title === "string") {
+    form.title = title;
   }
-})
+});
 </script>
 
 <style scoped lang="scss">
@@ -874,17 +1070,23 @@ onMounted(() => {
 
   &.score-high {
     border-color: var(--el-color-success);
-    .score-value { color: var(--el-color-success); }
+    .score-value {
+      color: var(--el-color-success);
+    }
   }
 
   &.score-medium {
     border-color: var(--el-color-warning);
-    .score-value { color: var(--el-color-warning); }
+    .score-value {
+      color: var(--el-color-warning);
+    }
   }
 
   &.score-low {
     border-color: var(--el-color-danger);
-    .score-value { color: var(--el-color-danger); }
+    .score-value {
+      color: var(--el-color-danger);
+    }
   }
 }
 
@@ -926,10 +1128,18 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   border-left: 3px solid;
 
-  &.dimension-experience { border-left-color: #409eff; }
-  &.dimension-expertise { border-left-color: #67c23a; }
-  &.dimension-authoritativeness { border-left-color: #e6a23c; }
-  &.dimension-trustworthiness { border-left-color: #f56c6c; }
+  &.dimension-experience {
+    border-left-color: #409eff;
+  }
+  &.dimension-expertise {
+    border-left-color: #67c23a;
+  }
+  &.dimension-authoritativeness {
+    border-left-color: #e6a23c;
+  }
+  &.dimension-trustworthiness {
+    border-left-color: #f56c6c;
+  }
 }
 
 .dim-header {

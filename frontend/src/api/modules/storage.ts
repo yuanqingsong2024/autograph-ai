@@ -35,20 +35,51 @@ export interface StorageInfo {
 
 export const storage = {
   /** 存储健康状态 */
-  health: () => service.get<{ success: boolean; health_status: StorageHealthStatus; timestamp: string }>("/storage/health"),
+  health: () =>
+    service.get<{
+      success: boolean;
+      health_status: StorageHealthStatus;
+      timestamp: string;
+    }>("/storage/health"),
 
   /** 存储使用统计 */
-  stats: () => service.get<{ success: boolean; stats: { strategy: string; storages: Record<string, StorageBackendStats> }; timestamp: string }>("/storage/stats"),
+  stats: () =>
+    service.get<{
+      success: boolean;
+      stats: {
+        strategy: string;
+        storages: Record<string, StorageBackendStats>;
+      };
+      timestamp: string;
+    }>("/storage/stats"),
 
   /** 存储配置信息 */
-  info: () => service.get<{ success: boolean; info: StorageInfo; timestamp: string }>("/storage/info"),
+  info: () =>
+    service.get<{ success: boolean; info: StorageInfo; timestamp: string }>(
+      "/storage/info",
+    ),
 
   /** 缓存信息 */
-  cacheInfo: () => service.get<{ success: boolean; cache: Record<string, unknown>; timestamp: string }>("/storage/cache-info"),
+  cacheInfo: () =>
+    service.get<{
+      success: boolean;
+      cache: Record<string, unknown>;
+      timestamp: string;
+    }>("/storage/cache-info"),
 
   /** 文件列表 */
-  files: () => service.get<{ success: boolean; files: Array<Record<string, unknown>>; timestamp: string }>("/storage/files"),
+  files: () =>
+    service.get<{
+      success: boolean;
+      files: Array<Record<string, unknown>>;
+      timestamp: string;
+    }>("/storage/files"),
 
   /** 强制刷新健康检查 */
-  refreshHealth: () => service.post<{ success: boolean; health_status: StorageHealthStatus; timestamp: string }>("/storage/health/refresh"),
+  refreshHealth: () =>
+    service.post<{
+      success: boolean;
+      health_status: StorageHealthStatus;
+      timestamp: string;
+    }>("/storage/health/refresh"),
 };

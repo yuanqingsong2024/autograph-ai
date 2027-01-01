@@ -23,7 +23,9 @@
         </el-table-column>
         <el-table-column prop="set_hash" label="集合哈希" min-width="160">
           <template #default="{ row }">
-            <span v-if="row.set_hash" class="mono">{{ row.set_hash.slice(0, 16) }}...</span>
+            <span v-if="row.set_hash" class="mono"
+              >{{ row.set_hash.slice(0, 16) }}...</span
+            >
             <span v-else class="text-muted">未冻结</span>
           </template>
         </el-table-column>
@@ -116,7 +118,10 @@
           >
             新增问题
           </el-button>
-          <span v-if="currentSet.status === 'frozen'" class="text-muted frozen-hint">
+          <span
+            v-if="currentSet.status === 'frozen'"
+            class="text-muted frozen-hint"
+          >
             已冻结，不可新增或编辑问题
           </span>
         </div>
@@ -128,7 +133,9 @@
         <el-table-column prop="intent" label="意图" width="120">
           <template #default="{ row }">
             <!-- C-M2：意图是后端代码（brand_fact / comparison …），不得原样上屏 -->
-            <span :title="row.intent">{{ questionIntentLabel(row.intent) }}</span>
+            <span :title="row.intent">{{
+              questionIntentLabel(row.intent)
+            }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="target_entity" label="目标实体" width="120">
@@ -172,7 +179,9 @@
         <el-table-column label="来源" width="140">
           <template #default="{ row }">
             <el-tag :type="sourceTypeTag(row.source_type)" size="small">
-              {{ SOURCE_LABELS[row.source_type as SourceType] ?? row.source_type }}
+              {{
+                SOURCE_LABELS[row.source_type as SourceType] ?? row.source_type
+              }}
             </el-tag>
           </template>
         </el-table-column>
@@ -188,6 +197,11 @@
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column
+          prop="error_summary"
+          label="失败原因"
+          min-width="180"
+        />
         <el-table-column label="成功/总数" width="100">
           <template #default="{ row }">
             {{ row.succeeded_count }}/{{ row.total_count }}
@@ -209,25 +223,22 @@
             >
               取消
             </el-button>
-            <!-- C-G2：终态采样运行删除入口。
-                 后端目前**没有** DELETE /sampling-runs/{id}（归 BE-R2d 补），
-                 直接可点必然落到 405 Method Not Allowed。按「禁用态要给出原因」的
-                 规范：按钮置灰，原因写成按钮旁的可见文字（不能只靠 tooltip/弹窗）。 -->
             <span
-              v-if="['cancelled', 'failed', 'succeeded', 'partial_failed'].includes(row.status)"
+              v-if="deletableStatuses.includes(row.status)"
               class="run-delete-slot"
             >
               <el-button
                 link
                 type="danger"
                 size="small"
-                disabled
                 data-testid="delete-run"
                 @click.stop="deleteRun(row)"
               >
                 删除
               </el-button>
-              <span class="run-delete-hint" data-testid="delete-run-hint">接口待后端补齐</span>
+              <span class="run-delete-hint" data-testid="delete-run-hint"
+                >被报告、监测或复测引用时不可删</span
+              >
             </span>
           </template>
         </el-table-column>
@@ -242,7 +253,10 @@
           <el-button size="small" @click="refreshResults">刷新</el-button>
         </div>
       </template>
-      <el-empty v-if="results.length === 0" description="暂无结果（worker 未消费或采样未完成）" />
+      <el-empty
+        v-if="results.length === 0"
+        description="暂无结果（worker 未消费或采样未完成）"
+      />
       <el-table v-else :data="results" size="small">
         <el-table-column prop="id" label="#" width="50" />
         <el-table-column prop="question_id" label="问题 ID" width="90" />
@@ -253,16 +267,27 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="answer_text" label="回答" min-width="200" show-overflow-tooltip>
+        <el-table-column
+          prop="answer_text"
+          label="回答"
+          min-width="200"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
             <span v-if="row.answer_text">{{ row.answer_text }}</span>
-            <span v-else class="text-muted">无回答</span>
+            <span v-else class="text-muted">{{
+              row.error_summary || "无回答"
+            }}</span>
           </template>
         </el-table-column>
         <el-table-column label="品牌提及" width="90">
           <template #default="{ row }">
-            <span v-if="row.brand_mentioned === true" class="text-success">是</span>
-            <span v-else-if="row.brand_mentioned === false" class="text-muted">否</span>
+            <span v-if="row.brand_mentioned === true" class="text-success"
+              >是</span
+            >
+            <span v-else-if="row.brand_mentioned === false" class="text-muted"
+              >否</span
+            >
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
@@ -278,7 +303,11 @@
     </el-card>
 
     <!-- 新建问题集对话框 -->
-    <el-dialog v-model="questionSetDialogVisible" title="新建问题集" width="420px">
+    <el-dialog
+      v-model="questionSetDialogVisible"
+      title="新建问题集"
+      width="420px"
+    >
       <el-form :model="questionSetForm" label-width="60px">
         <el-form-item label="名称" required>
           <el-input v-model="questionSetForm.name" placeholder="问题集名称" />
@@ -331,12 +360,22 @@
     </el-dialog>
 
     <!-- 发起采样对话框 -->
-    <el-dialog v-model="samplingDialogVisible" title="发起采样运行" width="480px">
+    <el-dialog
+      v-model="samplingDialogVisible"
+      title="发起采样运行"
+      width="480px"
+    >
       <el-form :model="samplingForm" label-width="90px">
         <el-form-item label="问题集" required>
-          <el-select v-model="samplingForm.question_set_id" class="w-full" placeholder="选择冻结的问题集">
+          <el-select
+            v-model="samplingForm.question_set_id"
+            class="w-full"
+            placeholder="选择冻结的问题集"
+          >
             <el-option
-              v-for="qs in store.questionSets.filter((q) => q.status === 'frozen')"
+              v-for="qs in store.questionSets.filter(
+                (q) => q.status === 'frozen',
+              )"
               :key="qs.id"
               :label="qs.name"
               :value="qs.id"
@@ -354,7 +393,10 @@
           </el-select>
         </el-form-item>
         <el-form-item label="配置引用">
-          <el-input v-model="samplingForm.adapter_config_ref" placeholder="可选" />
+          <el-input
+            v-model="samplingForm.adapter_config_ref"
+            placeholder="可选"
+          />
         </el-form-item>
         <el-form-item label="用途">
           <el-select v-model="samplingForm.purpose" class="w-full">
@@ -412,7 +454,7 @@ const samplingForm = ref({
 });
 
 const campaignId = computed(() => store.currentCampaignId);
-const brandId = computed(() => store.currentBrand?.campaign.id ?? null);
+const brandId = computed(() => store.currentBrand?.brand.id ?? null);
 
 const filteredRuns = computed(() => {
   if (!sourceFilter.value) return store.samplingRuns;
@@ -427,7 +469,11 @@ function questionSetStatusLabel(s: string): string {
   return { draft: "草稿", frozen: "已冻结", archived: "已归档" }[s] ?? s;
 }
 function questionSetStatusTag(s: string): "info" | "success" | "warning" {
-  const map: Record<string, "info" | "success" | "warning"> = { draft: "info", frozen: "success", archived: "warning" };
+  const map: Record<string, "info" | "success" | "warning"> = {
+    draft: "info",
+    frozen: "success",
+    archived: "warning",
+  };
   return map[s] ?? "info";
 }
 
@@ -448,8 +494,13 @@ function runStatusLabel(s: string): string {
   return map[s] ?? s;
 }
 
-function runStatusTag(s: string): "info" | "warning" | "success" | "danger" | "primary" {
-  const map: Record<string, "info" | "warning" | "success" | "danger" | "primary"> = {
+function runStatusTag(
+  s: string,
+): "info" | "warning" | "success" | "danger" | "primary" {
+  const map: Record<
+    string,
+    "info" | "warning" | "success" | "danger" | "primary"
+  > = {
     queued: "info",
     running: "warning",
     succeeded: "success",
@@ -483,7 +534,9 @@ function resultStatusTag(s: string): "success" | "danger" | "info" | "primary" {
   return map[s] ?? "info";
 }
 
-function sourceTypeTag(s: SourceType): "primary" | "success" | "warning" | "info" {
+function sourceTypeTag(
+  s: SourceType,
+): "primary" | "success" | "warning" | "info" {
   const map: Record<SourceType, "primary" | "success" | "warning" | "info"> = {
     model_api: "primary",
     manual_import: "success",
@@ -565,7 +618,9 @@ async function saveQuestion(): Promise<void> {
     });
     ElMessage.success("问题创建成功");
     questionDialogVisible.value = false;
-    currentQuestions.value = await store.fetchQuestionSetDetail(currentSet.value.id);
+    currentQuestions.value = await store.fetchQuestionSetDetail(
+      currentSet.value.id,
+    );
   } catch (err) {
     ElMessage.error((err as Error).message || "创建问题失败");
   }
@@ -573,8 +628,9 @@ async function saveQuestion(): Promise<void> {
 
 /** 从 axios 错误中提取后端返回的中文 message（N5-2：409 业务提示）。 */
 function extractBackendMessage(err: unknown): string | null {
-  const payload = (err as { response?: { data?: { message?: string; detail?: string } } })
-    ?.response?.data;
+  const payload = (
+    err as { response?: { data?: { message?: string; detail?: string } } }
+  )?.response?.data;
   const msg = payload?.message || payload?.detail;
   return typeof msg === "string" && msg.trim() ? msg.trim() : null;
 }
@@ -597,7 +653,8 @@ async function freezeQuestionSet(set: QuestionSet): Promise<void> {
 
 function openSamplingDialog(): void {
   samplingForm.value = {
-    question_set_id: store.questionSets.find((q) => q.status === "frozen")?.id ?? null,
+    question_set_id:
+      store.questionSets.find((q) => q.status === "frozen")?.id ?? null,
     source_type: "model_api",
     adapter_config_ref: "",
     purpose: "baseline",
@@ -675,7 +732,8 @@ async function deleteQuestionSet(set: QuestionSet): Promise<void> {
     if (currentSet.value?.id === set.id) currentSet.value = null;
     await store.fetchQuestionSets(campaignId.value as number);
   } catch (err) {
-    const status = (err as { response?: { status?: number } })?.response?.status;
+    const status = (err as { response?: { status?: number } })?.response
+      ?.status;
     const backendMsg = extractBackendMessage(err);
     if (status === 404) {
       ElMessage.warning("后端尚未提供草稿问题集删除接口，请联系开发");
@@ -709,7 +767,8 @@ async function archiveQuestionSet(set: QuestionSet): Promise<void> {
     if (currentSet.value?.id === set.id) currentSet.value = null;
     await store.fetchQuestionSets(campaignId.value as number);
   } catch (err) {
-    const status = (err as { response?: { status?: number } })?.response?.status;
+    const status = (err as { response?: { status?: number } })?.response
+      ?.status;
     const backendMsg = extractBackendMessage(err);
     if (status === 404) {
       ElMessage.warning("后端尚未提供问题集归档接口，请联系开发");
@@ -721,16 +780,21 @@ async function archiveQuestionSet(set: QuestionSet): Promise<void> {
   }
 }
 
-/** C-G2：删除终态采样运行入口。 */
+const deletableStatuses = [
+  "cancelled",
+  "failed",
+  "succeeded",
+  "partial_failed",
+  "needs_user_action",
+];
 async function deleteRun(run: SamplingRun): Promise<void> {
-  const deletable = ["cancelled", "failed", "succeeded", "partial_failed"];
-  if (!deletable.includes(run.status)) {
+  if (!deletableStatuses.includes(run.status)) {
     ElMessage.warning("仅终态采样运行可删除");
     return;
   }
   try {
     await ElMessageBox.confirm(
-      `确定删除采样运行 #${run.id}（${runStatusLabel(run.status)}）？`,
+      `确定删除采样运行 #${run.id}（${runStatusLabel(run.status)}）及其全部结果与证据？此操作不可撤销。`,
       "删除采样运行",
       { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning" },
     );
@@ -740,17 +804,28 @@ async function deleteRun(run: SamplingRun): Promise<void> {
   try {
     await geoTrustedApi.deleteSamplingRun(run.id);
     ElMessage.success(`采样运行 #${run.id} 已删除`);
-    if (selectedRun.value?.id === run.id) selectedRun.value = null;
-    await store.fetchSamplingRuns(campaignId.value as number);
   } catch (err) {
-    const status = (err as { response?: { status?: number } })?.response?.status;
+    const status = (err as { response?: { status?: number } })?.response
+      ?.status;
     if (status === 404) {
-      ElMessage.warning("后端尚未提供删除接口，请联系开发");
+      ElMessage.warning("运行不存在或已被删除");
     } else if (status === 405) {
       // 405 = 路径存在但方法不允许：说明前后端接口不一致，不能装作成功
       ElMessage.error("删除接口与后端不一致（405），请联系开发对齐接口");
     } else {
       ElMessage.error(extractBackendMessage(err) || "删除采样运行失败");
+    }
+    if (status !== 404) return;
+  }
+  if (selectedRun.value?.id === run.id) {
+    selectedRun.value = null;
+    results.value = [];
+  }
+  if (campaignId.value !== null) {
+    try {
+      await store.fetchSamplingRuns(campaignId.value);
+    } catch {
+      ElMessage.warning("列表刷新失败，请手动刷新采样");
     }
   }
 }

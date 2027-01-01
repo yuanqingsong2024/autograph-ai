@@ -19,15 +19,37 @@ vi.mock("@/stores/geo", () => ({
       entity_score: { score: 30, total_entities: 2 },
       citation_score: { score: 70, faq_count: 0, data_references: 0 },
       structure_score: { score: 60, headings: { h2: 1 }, lists: 0 },
-      readability_score: { score: 65, word_count: 110, avg_sentence_length: 18 },
+      readability_score: {
+        score: 65,
+        word_count: 110,
+        avg_sentence_length: 18,
+      },
       platform_scores: {
         chatgpt: { name: "ChatGPT", score: 72, fit: "medium" },
       },
       suggestions: [
-        { category: "实体识别", priority: "high", message: "实体数量偏少，建议增加", action: "a", impact: "i" },
+        {
+          category: "实体识别",
+          priority: "high",
+          message: "实体数量偏少，建议增加",
+          action: "a",
+          impact: "i",
+        },
         // 重复：同一建议第二种表述（去 [ARTICLE] 占位后签名相同）
-        { category: "实体识别", priority: "high", message: "实体数量偏少，建议增加 [ARTICLE]", action: "a", impact: "i" },
-        { category: "引用友好度", priority: "high", message: "缺少 FAQ 结构，建议添加问答", action: "b", impact: "i" },
+        {
+          category: "实体识别",
+          priority: "high",
+          message: "实体数量偏少，建议增加 [ARTICLE]",
+          action: "a",
+          impact: "i",
+        },
+        {
+          category: "引用友好度",
+          priority: "high",
+          message: "缺少 FAQ 结构，建议添加问答",
+          action: "b",
+          impact: "i",
+        },
       ],
     },
     fetchPlatforms: vi.fn(),

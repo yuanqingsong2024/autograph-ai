@@ -99,6 +99,8 @@ class GEOCampaign(Base):
     status = Column(String(20), nullable=False, default="draft")  # draft/active/paused/completed
     locale = Column(String(16), nullable=False)
     target_markets = Column(JSON, nullable=True)  # {"schema_version": 1, "region_codes": [...]}
+    sampling_budget = Column(JSON, nullable=True)
+    report_branding = Column(JSON)
     settings = Column(JSON, nullable=True)  # {"schema_version": 1, "feature_flags": {...}}
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
@@ -723,6 +725,45 @@ class GEOPublicationExecution(Base):
     asset_version = relationship("GEOAssetVersion")
 
 
+class GEOMonthlyIssue(Base):
+    """站内月报收件箱。一期一条，重试只替换处理中的运行，不重复投递。"""
+    __tablename__ = "geo_monthly_issues"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    campaign_id = Column(Integer, nullable=False)
+    schedule_id = Column(Integer, nullable=False)
+    period = Column(String(7), nullable=False)
+    run_id = Column(Integer, nullable=False, unique=True)
+    report_id = Column(Integer, unique=True)
+    status = Column(String(24), nullable=False)
+    attempts = Column(Integer, nullable=False, default=1)
+    reason = Column(String(255))
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    delivered_at = Column(DateTime(timezone=True))
+    __table_args__ = (
+        UniqueConstraint("schedule_id", "period", name="uq_geo_issue_period"),
+        Index("ix_geo_issue_owner", "user_id", "campaign_id"),
+        Index("ix_geo_issue_status", "status"),
+    )
+
+
+class GEOProjectEvent(Base):
+    """仅记录业务标识；回款必须关联已有到账记录。"""
+    __tablename__ = "geo_project_events"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    campaign_id = Column(Integer, nullable=False)
+    report_id = Column(Integer, nullable=False)
+    kind = Column(String(24), nullable=False)
+    receipt = Column(String(255), unique=True)
+    amount_cny_minor = Column(Integer)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        Index("ix_geo_event_owner", "user_id", "campaign_id", "created_at"),
+        UniqueConstraint("report_id", "kind", name="uq_geo_report_event"),
+    )
+
+
 class GEOMonitoringSchedule(Base):
     """监测计划 — 调度配置"""
     __tablename__ = "geo_monitoring_schedules"
@@ -734,6 +775,7 @@ class GEOMonitoringSchedule(Base):
     baseline_run_id = Column(Integer, ForeignKey("geo_sampling_runs.id", ondelete="RESTRICT"), nullable=False)
     question_set_id = Column(Integer, ForeignKey("geo_question_sets.id", ondelete="RESTRICT"), nullable=False)
     source_types = Column(JSON, nullable=False)  # 有序数组
+    monthly_scope = Column(JSON, nullable=True)
     interval_rule = Column(String(100), nullable=False)
     timezone = Column(String(64), nullable=False)
     next_run_at = Column(DateTime(timezone=True), nullable=True)
@@ -823,6 +865,7 @@ class GEOReportJob(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="RESTRICT"), nullable=False)
     request_hash = Column(String(64), nullable=False)
+    report_branding = Column(JSON)
     run_ids = Column(JSON, nullable=False)  # 有序 ID 数组
     filters = Column(JSON, nullable=True)  # {"schema_version": 1, ...}
     format = Column(String(8), nullable=False)  # csv/json
@@ -860,7 +903,7 @@ class GEOReportJob(Base):
 
 # AI Visibility 解析管线版本常量（§4.6）：与 GEOSamplingResult.parser_version 同值来源；
 # 升级提示词/解析逻辑 → v+1，旧行不改（不可变表），新 run 用新版本。
-AI_VISIBILITY_PARSER_VERSION = "ai-visibility-v1"
+AI_VISIBILITY_PARSER_VERSION = "ai-visibility-v2-neutral"
 
 AI_VISIBILITY_ENGINE_OWN_MODEL_API = "own_model_api"
 AI_VISIBILITY_SCHEDULE_INTERVALS = ("daily", "weekly", "monthly")
@@ -1110,3 +1153,206 @@ __all__ = [
     "GEOAIObservation",
     "GEOAISource",
 ]
+
+
+class GEOCostAttempt(Base):
+    """按外部调用记账，保留中断与重试；金额为十亿分之一美元。"""
+    __tablename__ = "geo_cost_attempts"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    campaign_id = Column(Integer, nullable=False)
+    period = Column(String(7), nullable=False)
+    run_id = Column(Integer, nullable=False)
+    question_id = Column(Integer, nullable=False)
+    held = Column(BigInteger, nullable=False)
+    actual = Column(BigInteger)
+    engine = Column(String(128))
+    requests = Column(BigInteger)
+    retries = Column(BigInteger)
+    state = Column(String(16), nullable=False)
+    __table_args__ = (Index("ix_geo_cost_period", "user_id", "campaign_id", "period"),)
+
+
+class GEOClientKey(Base):
+    __tablename__ = "geo_client_keys"
+    id = Column(Integer, primary_key=True)
+    campaign_id = Column(Integer, nullable=False, index=True)
+    org_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, nullable=False)
+    name = Column(String(60), nullable=False)
+    digest = Column(String(64), nullable=False, unique=True)
+    can_generate = Column(Boolean, nullable=False)
+    expires = Column(BigInteger, nullable=False)
+    revoked = Column(BigInteger)
+    last_used = Column(BigInteger)
+    window = Column(BigInteger, nullable=False, default=0)
+    calls = Column(Integer, nullable=False, default=0)
+
+
+class GEODraftBatch(Base):
+    __tablename__ = "geo_draft_batches"
+    id = Column(Integer, primary_key=True)
+    campaign_id = Column(Integer, nullable=False, index=True)
+    org_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, nullable=False)
+    request_id = Column(String(80), nullable=False)
+    fingerprint = Column(String(64), nullable=False)
+    job_ids = Column(JSON, nullable=False)
+    created = Column(BigInteger, nullable=False)
+    __table_args__ = (
+        Index("ix_geo_batch_owner_page", "user_id", "org_id", "id"),
+        UniqueConstraint("campaign_id", "request_id", name="uq_geo_draft_request"),
+    )
+
+
+class GEOReviewTask(Base):
+    __tablename__ = "geo_review_tasks"
+    id = Column(Integer, primary_key=True)
+    version_id = Column(Integer, ForeignKey("geo_asset_versions.id", ondelete="CASCADE"), nullable=False, unique=True)
+    batch_id = Column(Integer, ForeignKey("geo_draft_batches.id", ondelete="CASCADE"), nullable=False)
+    reviewer_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    decided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class GEOReviewComment(Base):
+    __tablename__ = "geo_review_comments"
+    id = Column(Integer, primary_key=True)
+    task_id = Column(Integer, ForeignKey("geo_review_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    message = Column(String(500), nullable=False)
+    created = Column(BigInteger, nullable=False)
+
+
+class GEOClientRelease(Base):
+    __tablename__ = "geo_client_releases"
+    id = Column(Integer, primary_key=True)
+    batch_id = Column(Integer, ForeignKey("geo_draft_batches.id", ondelete="CASCADE"), nullable=False, unique=True)
+    digest = Column(String(64), nullable=False, unique=True)
+    versions = Column(JSON, nullable=False)
+    label = Column(String(100), nullable=False)
+    expires = Column(BigInteger, nullable=False)
+
+
+class GEOHandoff(Base):
+    """One decision per customer link. Retain history independently of revocation."""
+    __tablename__ = "geo_handoffs"
+    id = Column(Integer, primary_key=True)
+    batch_id = Column(Integer, ForeignKey("geo_draft_batches.id", ondelete="CASCADE"), index=True, nullable=False)
+    digest = Column(String(64), unique=True, nullable=False)
+    versions = Column(JSON, nullable=False)
+    label = Column(String(100), nullable=False)
+    state = Column(String(16), nullable=False)
+    rating = Column(Integer)
+    note = Column(String(1000))
+    item = Column(Integer)
+    created = Column(BigInteger, nullable=False)
+    expires = Column(BigInteger, nullable=False)
+    decided = Column(BigInteger)
+    started = Column(BigInteger)
+    closed = Column(BigInteger)
+    named_only = Column(Integer, nullable=False, default=0, server_default="0")
+    reminder = Column(BigInteger)
+    __table_args__ = (
+        CheckConstraint("state IN ('pending','accepted','changes','revising','resubmitted','withdrawn','expired')", name="ck_geo_handoff_state"),
+        CheckConstraint("rating BETWEEN 1 AND 5", name="ck_geo_handoff_rating"),
+    )
+
+
+class GEOStudioProfile(Base):
+    __tablename__ = "geo_studio_profiles"
+    id = Column(Integer, primary_key=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False)
+    org_id = Column(Integer, nullable=False)
+    voice = Column(JSON, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("campaign_id", "org_id", name="uq_studio_brand"),
+    )
+
+
+class GEOClientSeat(Base):
+    __tablename__ = "geo_client_seats"
+    id = Column(Integer, primary_key=True)
+    handoff_id = Column(Integer, ForeignKey("geo_handoffs.id", ondelete="CASCADE"), nullable=False)
+    client_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    role = Column(String(12), nullable=False)
+    revoked = Column(BigInteger)
+    signed = Column(BigInteger)
+    summary = Column(JSON)
+    __table_args__ = (
+        UniqueConstraint("handoff_id", "client_id", name="uq_geo_client_access"),
+        CheckConstraint("role IN ('reader','approver')", name="ck_geo_client_role"),
+    )
+
+
+class GEOImprovement(Base):
+    __tablename__ = "geo_improvements"
+    id = Column(Integer, primary_key=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False)
+    org_id = Column(Integer, nullable=False)
+    issue_id = Column(Integer, ForeignKey("geo_monthly_issues.id", ondelete="CASCADE"), nullable=False)
+    metric = Column(String(32), nullable=False)
+    baseline = Column(JSON, nullable=False)
+    state = Column(String(16), nullable=False)
+    note = Column(String(500))
+    review = Column(JSON)
+    created = Column(BigInteger, nullable=False)
+    completed = Column(BigInteger)
+    __table_args__ = (
+        UniqueConstraint("issue_id", "org_id", "metric", name="uq_geo_improvement"),
+    )
+
+
+class GEOProductionPlan(Base):
+    __tablename__ = "geo_production_plans"
+    id = Column(Integer, primary_key=True)
+    campaign_id = Column(Integer, ForeignKey("geo_campaigns.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, nullable=False)
+    org_id = Column(Integer, nullable=False)
+    recipe = Column(JSON, nullable=False)
+    interval_days = Column(Integer, nullable=False)
+    due = Column(BigInteger, nullable=False, index=True)
+    state = Column(String(16), nullable=False)
+    remaining = Column(Integer, nullable=False)
+    last_batch = Column(Integer)
+    error = Column(String(200))
+    attempts = Column(Integer, nullable=False)
+    __table_args__ = (
+        CheckConstraint("state IN ('active','paused','blocked','finished')", name="ck_geo_plan_state"),
+    )
+
+
+class GEOSharedItem(Base):
+    __tablename__ = "geo_shared_items"
+    project_id = Column(Integer, nullable=False, server_default="0")
+    id = Column(Integer, primary_key=True)
+    org_id = Column(Integer, nullable=False)
+    user_id = Column(Integer, nullable=False)
+    kind = Column(String(16), nullable=False)
+    label = Column(String(100), nullable=False)
+    body = Column(Text, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("org_id", "project_id", "kind", "label", name="uq_geo_scoped_label"),
+    )
+
+
+class GEOEditorBuffer(Base):
+    __tablename__ = "geo_editor_buffers"
+    id = Column(Integer, primary_key=True)
+    version_id = Column(Integer, ForeignKey("geo_asset_versions.id", ondelete="CASCADE"), nullable=False, unique=True)
+    serial = Column(Integer, nullable=False)
+    payload = Column(JSON, nullable=False)
+
+
+class GEOClientAnnotation(Base):
+    __tablename__ = "geo_client_annotations"
+    id = Column(Integer, primary_key=True)
+    seat_id = Column(Integer, ForeignKey("geo_client_seats.id", ondelete="CASCADE"), index=True, nullable=False)
+    item = Column(Integer, nullable=False)
+    line = Column(Integer, nullable=False)
+    quote = Column(String(180), nullable=False)
+    message = Column(String(500), nullable=False)
+    created = Column(BigInteger, nullable=False)
+    answer = Column(String(500))
+    answered = Column(BigInteger)

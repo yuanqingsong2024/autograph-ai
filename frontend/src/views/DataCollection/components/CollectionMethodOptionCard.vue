@@ -25,8 +25,12 @@
       </div>
       <div class="method-status">
         <el-tag v-if="!available" type="info" size="small">未配置</el-tag>
-        <el-tag v-else-if="method.isFree" type="success" size="small">免费</el-tag>
-        <el-tag v-else-if="method.isRecommended" type="primary" size="small">推荐</el-tag>
+        <el-tag v-else-if="method.isFree" type="success" size="small"
+          >免费</el-tag
+        >
+        <el-tag v-else-if="method.isRecommended" type="primary" size="small"
+          >推荐</el-tag
+        >
       </div>
     </div>
 
@@ -35,11 +39,15 @@
     <div v-if="serviceStats" class="service-stats">
       <div class="stats-row">
         <span class="stats-label">调用次数</span>
-        <span class="stats-value">{{ formatNumber(serviceStats.totalCalls) }}</span>
+        <span class="stats-value">{{
+          formatNumber(serviceStats.totalCalls)
+        }}</span>
       </div>
       <div v-if="!method.isFree" class="stats-row">
         <span class="stats-label">累计成本</span>
-        <span class="stats-value">{{ formatCost(serviceStats.totalCost) }}</span>
+        <span class="stats-value">{{
+          formatCost(serviceStats.totalCost)
+        }}</span>
       </div>
       <div v-if="serviceStats.hasQuota" class="stats-row quota-row">
         <span class="stats-label">配额使用</span>
@@ -98,7 +106,12 @@
 
 <script setup>
 import { computed } from "vue";
-import { WarningFilled, CircleCloseFilled, Check, Setting } from "@element-plus/icons-vue";
+import {
+  WarningFilled,
+  CircleCloseFilled,
+  Check,
+  Setting,
+} from "@element-plus/icons-vue";
 
 const props = defineProps({
   method: { type: Object, required: true },
@@ -143,8 +156,13 @@ const quotaColor = computed(() => {
 
 .method-card.is-selected {
   border-color: var(--el-color-primary);
-  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--el-bg-color) 100%);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--el-color-primary) 15%, transparent);
+  background: linear-gradient(
+    135deg,
+    var(--el-color-primary-light-9) 0%,
+    var(--el-bg-color) 100%
+  );
+  box-shadow: 0 4px 16px
+    color-mix(in srgb, var(--el-color-primary) 15%, transparent);
 }
 
 .method-card.is-disabled {
@@ -286,7 +304,8 @@ const quotaColor = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--el-color-primary) 40%, transparent);
+  box-shadow: 0 2px 6px
+    color-mix(in srgb, var(--el-color-primary) 40%, transparent);
   animation: scaleIn 0.2s ease-out;
 }
 
@@ -307,7 +326,13 @@ const quotaColor = computed(() => {
 }
 
 @keyframes scaleIn {
-  from { transform: scale(0); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 </style>

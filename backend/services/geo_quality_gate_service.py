@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from datetime import datetime, timezone
 from typing import Any, TypedDict
@@ -34,15 +35,38 @@ class QualityReport(TypedDict, total=False):
     rule_version: str
     checked_at: str
     gates: dict[str, GateResult]
+    semantic_review: dict[str, list[str]]
+    scores: dict[str, int]
     overall_passed: bool
     status: str
     error_code: str
 
 
+def editorial_scores(content, facts, gates):
+    """Local diagnostics, not plagiarism detection or an approval decision."""
+    def grams(value):
+        text = re.sub(r"\W+", "", value.lower())
+        return [text[i:i+6] for i in range(len(text)-5)]
+
+    # Do not treat the join between two exact quotes as new writing.
+    known = {g for f in facts for g in grams(str(f.get("content", "")))}
+    chunks = [g for line in content.splitlines() for g in grams(line)]
+    sentences = [s.strip() for s in re.split(r"[。！？!?；\n]+", content) if s.strip()]
+    numbers = lambda text: set(re.findall(r"\d+(?:\.\d+)?", text))
+    supported = set().union(*(numbers(str(f.get("content", ""))) for f in facts))
+    checks = [gates[k]["passed"] for k in ("fact_consistency", "source_coverage", "prohibited_claim")]
+    checks.append(not numbers(content) - supported)
+    return {
+        "originality": round(100 * len(set(chunks) - known) / max(len(chunks), 1)),
+        "consistency": round(100 * sum(checks) / len(checks)) if content.strip() and facts else 0,
+        "readability": round(100 * len({s for s in sentences if 5 <= len(s) <= 55}) / max(len(sentences), 1)),
+    }
+
+
 class GEOQualityGateService:
     """执行事实、来源、禁用表述和结构四类质量门。"""
 
-    rule_version = "geo-quality-rules-v1"
+    rule_version = "geo-quality-rules-v3"
 
     def evaluate(
         self,
@@ -59,10 +83,17 @@ class GEOQualityGateService:
         prohibited = [member for member in members if member.get("entry_type") == "prohibited_claim"]
         structured_fields = generated.get("structured_fields", {})
         content = str(generated.get("content", ""))
+        checked_text = content
+        if structured_fields.get("requires_grounding"):
+            checked_text = "\n".join([str(generated.get("title", "")), content,
+                                      json.dumps({k:v for k,v in structured_fields.items() if k!="edition"}, ensure_ascii=False)])
+            if structured_fields.get("edition"):
+                from backend.services.geo_edition import text_fields
+                checked_text += "\n" + "\n".join(text_fields(structured_fields["edition"]))
         gates = {
             "fact_consistency": self._fact_consistency(content, structured_fields, facts),
             "source_coverage": self._source_coverage(structured_fields, facts),
-            "prohibited_claim": self._prohibited_claim(content, prohibited),
+            "prohibited_claim": self._prohibited_claim(checked_text, prohibited),
             "geo_structure": self._geo_structure(generated, generation_type),
         }
         overall_passed = all(gate["passed"] for gate in gates.values())
@@ -70,6 +101,7 @@ class GEOQualityGateService:
             "schema_version": 1,
             "rule_version": self.rule_version,
             "checked_at": timestamp.isoformat(),
+            "scores": editorial_scores(content, facts, gates),
             "gates": gates,
             "overall_passed": overall_passed,
         }
@@ -80,6 +112,25 @@ class GEOQualityGateService:
                 if not gates["source_coverage"]["passed"]
                 else "GEO_QUALITY_GATE_FAILED"
             )
+        if structured_fields.get("requires_grounding"):
+            from backend.services.geo_writing import audit
+            parts = [str(generated.get("title", "")), content, structured_fields.get("script", "")]
+            for key, field in (("faq", "answer"), ("storyboard", "voiceover")):
+                parts.extend(row.get(field, "") for row in structured_fields.get(key, []) if isinstance(row, dict))
+            audit(report, "\n".join(str(p) for p in parts), facts, structured_fields)
+        if structured_fields.get("edition"):
+            from backend.services.geo_edition import validate_edition
+            validate_edition(report, structured_fields, facts)
+        scores = report["scores"]
+        bindings = structured_fields.get("facts", [])
+        invalid = {hit["revision_id"] for key in ("fact_consistency", "source_coverage")
+                   for hit in gates[key]["hits"]}
+        scores["citation"] = round(100 * sum(b.get("revision_id") not in invalid
+                                for b in bindings) / max(1, len(bindings)))
+        penalty = min(15, 5*len(report.get("semantic_review", {}).get("uncertain", [])))
+        weighted = (4*scores["consistency"] + 3*scores["citation"] +
+                    2*scores["readability"] + scores["originality"])/10
+        scores["overall"] = max(0, min(100 if report["overall_passed"] else 59, round(weighted)-penalty))
         return report
 
     def _fact_consistency(
@@ -90,12 +141,18 @@ class GEOQualityGateService:
     ) -> GateResult:
         hits: list[QualityHit] = []
         declared_facts = structured_fields.get("facts", [])
+        if structured_fields.get("requires_grounding") and not declared_facts:
+            hits.append(self._hit(1, None, None, "正文未逐字引用任何快照事实"))
         for fact in declared_facts:
             revision_id = fact.get("revision_id")
             member = next((item for item in facts if item.get("revision_id") == revision_id), None)
             fact_text = str(fact.get("text", ""))
             if member is None or (fact_text and member.get("content") != fact_text):
                 hits.append(self._hit(fact.get("paragraph", 1), revision_id, None, "事实与快照修订不一致"))
+            elif structured_fields.get("requires_grounding"):
+                pos = content.find(fact_text)
+                if not fact_text.strip() or pos < 0 or fact.get("paragraph") != content.count("\n", 0, pos)+1:
+                    hits.append(self._hit(fact.get("paragraph") or 1, revision_id, None, "引文缺失或段落位置错误"))
         for member in facts:
             fact_text = str(member.get("content", ""))
             if fact_text and fact_text in content and not any(
@@ -114,7 +171,7 @@ class GEOQualityGateService:
             revision_id = fact.get("revision_id")
             member = next((item for item in facts if item.get("revision_id") == revision_id), None)
             allowed_sources = set(member.get("source_ids", [])) if member else set()
-            if revision_id is None or not source_ids or not set(source_ids).intersection(allowed_sources):
+            if revision_id is None or not source_ids or not set(source_ids).issubset(allowed_sources):
                 source_id = source_ids[0] if source_ids else None
                 hits.append(self._hit(fact.get("paragraph", 1), revision_id, source_id, "事实未覆盖快照来源"))
         return {"passed": not hits, "hits": hits}

@@ -44,6 +44,7 @@ def _resolve_org_id(current_user: dict) -> int:
         member = (
             db.query(OrganizationMember)
             .filter(OrganizationMember.user_id == user_id)
+            .order_by(OrganizationMember.joined_at.asc())
             .first()
         )
         if member and member.organization_id:
@@ -68,15 +69,15 @@ def _resolve_org_id(current_user: dict) -> int:
 
 def _billing_ready() -> bool:
     """检查支付基础设施是否就绪（Stripe key + organizations 表）"""
-    if not os.getenv("STRIPE_SECRET_KEY"):
+    if not os.getenv("STRIPE_SECRET_KEY") or not os.getenv("STRIPE_WEBHOOK_SECRET"):
         return False
     try:
         from sqlalchemy import inspect
         from backend.core.database import SessionLocal
         db = SessionLocal()
         try:
-            tables = inspect(db).get_table_names()
-            return "organizations" in tables
+            tables = inspect(db.get_bind()).get_table_names()
+            return {"organizations", "billing_orders", "billing_events"}.issubset(tables)
         finally:
             db.close()
     except Exception:
@@ -94,6 +95,40 @@ def _require_billing_ready():
         )
 
 
+def _can_manage(org_id, user_id):
+    from backend.core.database import SessionLocal
+    from backend.models.organization_models import OrganizationMember
+
+    with SessionLocal() as db:
+        return db.query(OrganizationMember.id).filter(
+            OrganizationMember.organization_id == org_id, OrganizationMember.user_id == user_id,
+            OrganizationMember.role.in_(("admin", "owner")),
+        ).first() is not None
+
+
+def _managed_org(user):
+    org_id = _resolve_org_id(user)
+    if not _can_manage(org_id, user["id"]):
+        raise HTTPException(status_code=403, detail="请由组织所有者或管理员管理账单")
+    return org_id
+
+
+@router.get("/status")
+def billing_status(current_user: dict = Depends(get_current_user),
+                   billing: BillingService = Depends(get_billing_service)):
+    from backend.services.org_context import get_user_org_by_db
+    from backend.core.database import SessionLocal
+
+    with SessionLocal() as db:
+        org = get_user_org_by_db(db, current_user["id"])
+    if not org:
+        return {"organization_id": None, "plan": None, "can_manage": False, "status": "no_org"}
+    state = billing.status(org["id"])
+    state["can_manage"] = _can_manage(org["id"], current_user["id"])
+    state["configured"] = _billing_ready()
+    return state
+
+
 class CreateCheckoutRequest(BaseModel):
     plan: str
     payment_method_id: str = None
@@ -109,7 +144,7 @@ async def create_checkout_session(
     _require_billing_ready()
     try:
         result = await billing.create_subscription(
-            org_id=_resolve_org_id(current_user),
+            org_id=_managed_org(current_user),
             plan=request.plan,
             payment_method_id=request.payment_method_id
         )
@@ -126,7 +161,7 @@ async def create_portal(
     """创建客户门户会话"""
     _require_billing_ready()
     try:
-        url = await billing.create_portal_session(org_id=_resolve_org_id(current_user))
+        url = await billing.create_portal_session(org_id=_managed_org(current_user))
         return {"url": url}
     except ValueError as e:
         raise HTTPException(status_code=400, detail={"error_code": "BILLING_ERROR", "message": str(e)})
@@ -140,7 +175,7 @@ async def cancel_subscription(
     """取消订阅"""
     _require_billing_ready()
     try:
-        result = await billing.cancel_subscription(org_id=_resolve_org_id(current_user))
+        result = await billing.cancel_subscription(org_id=_managed_org(current_user))
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail={"error_code": "BILLING_ERROR", "message": str(e)})
@@ -150,7 +185,7 @@ async def cancel_subscription(
 async def stripe_webhook(
     request: Request,
     billing: BillingService = Depends(get_billing_service)
-) -> Dict[str, str]:
+) -> Dict[str, Any]:
     """Stripe Webhook 端点"""
     payload = await request.body()
     signature = request.headers.get("stripe-signature", "")

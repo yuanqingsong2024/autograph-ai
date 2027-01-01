@@ -104,7 +104,11 @@ function singlePlatformOkResponse() {
       platform_name: "Perplexity",
       was_cited: false,
       error_message: undefined,
-      methodology: { method: "jina_web_search", source: "s.jina.ai", confidence: "low" },
+      methodology: {
+        method: "jina_web_search",
+        source: "s.jina.ai",
+        confidence: "low",
+      },
       scanned_at: "2026-12-09T12:00:00Z",
       total_platforms_checked: 1,
       tier_applied: "free",
@@ -177,7 +181,10 @@ function mountTracker() {
         "el-timeline-item": { template: "<div />" },
         "el-empty": { template: "<div />" },
         "el-pagination": { template: "<div />" },
-        "el-tag": { props: ["type", "size"], template: "<span class=\"stub-tag\"><slot /></span>" },
+        "el-tag": {
+          props: ["type", "size"],
+          template: '<span class="stub-tag"><slot /></span>',
+        },
         "el-progress": { template: "<div />" },
         "el-checkbox": { template: "<label><slot /></label>" },
         DataAnalysis: true,
@@ -191,7 +198,12 @@ function mountTracker() {
 }
 
 type TrackerVm = {
-  checkForm: { content: string; platform: string; platforms: string[]; keywords: string[] };
+  checkForm: {
+    content: string;
+    platform: string;
+    platforms: string[];
+    keywords: string[];
+  };
 };
 
 function vmOf(wrapper: VueWrapper) {
@@ -218,7 +230,10 @@ describe("CitationTracker 引用检测 错误与完成不得并存（C-S5）", (
       success: true,
       data: { platforms: [] },
     });
-    citationApi.getCitationStats.mockResolvedValue({ success: true, data: null });
+    citationApi.getCitationStats.mockResolvedValue({
+      success: true,
+      data: null,
+    });
     citationApi.getCitationTracks.mockResolvedValue({
       success: true,
       data: { tracks: [], total: 0 },

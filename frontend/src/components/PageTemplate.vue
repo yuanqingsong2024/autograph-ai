@@ -30,29 +30,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useSlots } from 'vue'
+import { computed, useSlots } from "vue";
 
 const props = withDefaults(
   defineProps<{
-    title?: string
-    subtitle?: string
-    icon?: string // Tabler icon class, e.g., 'ti-dashboard'
-    iconComponent?: any // Element Plus icon component
+    title?: string;
+    subtitle?: string;
+    icon?: string; // Tabler icon class, e.g., 'ti-dashboard'
+    iconComponent?: any; // Element Plus icon component
     /** Use .page-track--wide (1440) for data-dense pages */
-    wide?: boolean
+    wide?: boolean;
     /** Extra class on the outer page-background shell */
-    rootClass?: string | string[] | Record<string, boolean>
+    rootClass?: string | string[] | Record<string, boolean>;
   }>(),
   {
     wide: false,
-  }
-)
+  },
+);
 
-const slots = useSlots()
+const slots = useSlots();
 
-const showBuiltInHeader = computed(
-  () => Boolean(props.title) && !slots.header
-)
+const showBuiltInHeader = computed(() => Boolean(props.title) && !slots.header);
 </script>
 
 <style scoped lang="scss">

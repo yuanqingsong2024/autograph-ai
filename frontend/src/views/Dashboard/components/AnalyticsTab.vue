@@ -86,7 +86,10 @@
         </div>
       </div>
 
-      <div class="analytics-stat-card modern-card" data-testid="analytics-status-card">
+      <div
+        class="analytics-stat-card modern-card"
+        data-testid="analytics-status-card"
+      >
         <div class="trend-badge" :class="statusBadgeClass">
           <el-icon><CircleCheck /></el-icon>
           {{ statusBadgeText }}
@@ -129,10 +132,17 @@
           </div>
         </template>
         <div class="chart-container" data-testid="analytics-trend-container">
-          <div v-if="publishTrendEmpty" class="chart-empty-state" data-testid="analytics-trend-empty">
+          <div
+            v-if="publishTrendEmpty"
+            class="chart-empty-state"
+            data-testid="analytics-trend-empty"
+          >
             <el-icon><TrendCharts /></el-icon>
             <p>暂无发布趋势数据</p>
-            <span>近 {{ periodLabel }}没有内容发布记录，发布后会显示每日发布量</span>
+            <span
+              >近
+              {{ periodLabel }}没有内容发布记录，发布后会显示每日发布量</span
+            >
           </div>
           <v-chart v-else class="chart" :option="trendOption" autoresize />
         </div>
@@ -149,7 +159,11 @@
           </div>
         </template>
         <div class="chart-container" data-testid="analytics-platform-container">
-          <div v-if="platformDistribution.length === 0" class="chart-empty-state" data-testid="analytics-platform-empty">
+          <div
+            v-if="platformDistribution.length === 0"
+            class="chart-empty-state"
+            data-testid="analytics-platform-empty"
+          >
             <el-icon><PieChart /></el-icon>
             <p>暂无平台占比数据</p>
             <span>还没有任何发布记录，发布后这里会显示各平台占比</span>
@@ -169,7 +183,11 @@
           </div>
         </template>
         <div class="chart-container" data-testid="analytics-quality-container">
-          <div v-if="qualityEmpty" class="chart-empty-state" data-testid="analytics-quality-empty">
+          <div
+            v-if="qualityEmpty"
+            class="chart-empty-state"
+            data-testid="analytics-quality-empty"
+          >
             <el-icon><Histogram /></el-icon>
             <p>暂无质量分布数据</p>
             <span>还没有带质量评分的生成内容</span>
@@ -431,7 +449,6 @@ const qualityOption = computed(() => {
 const handlePeriodChange = (period) => {
   setPeriod(period);
 };
-
 </script>
 
 <style lang="scss" scoped>

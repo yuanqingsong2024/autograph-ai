@@ -182,7 +182,7 @@ const handleImageError = () => {
  * 处理选择
  */
 const handleSelect = (val) => {
-  emit("select", props.item.id, val);
+  emit("select", props.item.selectionKey, val);
 };
 
 /**

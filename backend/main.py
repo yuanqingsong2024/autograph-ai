@@ -125,6 +125,7 @@ from backend.routers import (
     geo_brief,
     admin,
     billing,
+    diagnosis_bookings,
     report_export,
     storage,
     gsc_auth,
@@ -979,6 +980,7 @@ app.include_router(workspace_import.router, tags=["工作台导入"])
 
 # 补注册此前遗漏的路由（router 内部均已有完整 prefix）
 app.include_router(admin.router, tags=["管理后台"])
+app.include_router(diagnosis_bookings.router)
 app.include_router(billing.router, tags=["计费管理"])
 app.include_router(report_export.router, tags=["报表导出"])
 app.include_router(storage.router, tags=["存储管理"])
@@ -1000,6 +1002,10 @@ app.include_router(technical_seo.router, tags=["Technical SEO"])
 app.include_router(citation_tracker.router, tags=["AI 引用追踪"])
 app.include_router(geo.router, tags=["GEO"])
 app.include_router(geo_promotion.router, tags=["GEO Promotion"])
+from backend.routers.product_feedback import router as feedback_router
+app.include_router(feedback_router, tags=["产品反馈"])
+from backend.routers.geo_operations import router as operations_router
+app.include_router(operations_router, tags=["交付运营"])
 app.include_router(website_audit.router, tags=["Website Audit"])
 app.include_router(seo_api_config_router, prefix=f"{API_PREFIX}/seo/apis", tags=["SEO API 配置"])
 app.include_router(seo_keywords.router, tags=["关键词研究"])

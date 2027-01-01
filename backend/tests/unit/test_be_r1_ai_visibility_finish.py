@@ -39,6 +39,8 @@ from backend.models.geo_trusted_models import (
     GEOAITracker,
     GEOAITrackerPrompt,
     GEOBrandProfile,
+    GEOCampaign,
+    GEOCostAttempt,
     GEOQuestion,
     GEOSamplingResult,
     GEOSamplingRun,
@@ -69,6 +71,8 @@ def db():
         GEOSamplingResult.__table__,
         GEOAIObservation.__table__,
         GEOAITracker.__table__,
+        GEOCampaign.__table__,
+        GEOCostAttempt.__table__,
         GEOBrandProfile.__table__,
         CompetitorProfile.__table__,
         GEOQuestion.__table__,
@@ -349,6 +353,8 @@ def test_process_run_propagates_failure_reason_to_run_row(db):
         aliases={"schema_version": 1, "aliases": []},
     )
     db.add(brand)
+    db.flush()
+    db.add(GEOCampaign(id=1, user_id=USER_ID, brand_profile_id=brand.id, name="测试项目", locale="zh-CN"))
     db.commit()
 
     tracker = GEOAITracker(

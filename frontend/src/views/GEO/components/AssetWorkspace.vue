@@ -6,7 +6,10 @@
           <span>内容资产</span>
         </div>
       </template>
-      <el-empty v-if="assets.length === 0" description="暂无内容资产（先在内容生产视图生成）" />
+      <el-empty
+        v-if="assets.length === 0"
+        description="暂无内容资产（先在内容生产视图生成）"
+      />
       <el-table v-else :data="assets" size="small" @row-click="selectAsset">
         <el-table-column prop="id" label="#" width="50" />
         <el-table-column prop="title" label="标题" min-width="180" />
@@ -19,7 +22,9 @@
         </el-table-column>
         <el-table-column prop="current_version_id" label="当前版本" width="100">
           <template #default="{ row }">
-            <span v-if="row.current_version_id">#{{ row.current_version_id }}</span>
+            <span v-if="row.current_version_id"
+              >#{{ row.current_version_id }}</span
+            >
             <span v-else class="text-muted">—</span>
           </template>
         </el-table-column>
@@ -120,8 +125,11 @@
           <span>发布执行</span>
         </div>
       </template>
-      <el-empty v-if="publications.length === 0" description="暂无发布执行" />
-      <el-table v-else :data="publications" size="small">
+      <el-empty
+        v-if="visiblePublications.length === 0"
+        description="暂无发布执行"
+      />
+      <el-table v-else :data="visiblePublications" size="small">
         <el-table-column prop="id" label="#" width="50" />
         <el-table-column prop="channel" label="渠道" width="120" />
         <el-table-column prop="status" label="状态" width="160">
@@ -131,7 +139,12 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="publish_url" label="发布地址" min-width="180" show-overflow-tooltip>
+        <el-table-column
+          prop="publish_url"
+          label="发布地址"
+          min-width="180"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
             <span v-if="row.publish_url">{{ row.publish_url }}</span>
             <span v-else class="text-muted">—</span>
@@ -140,13 +153,18 @@
         <el-table-column label="操作" width="120">
           <template #default="{ row }">
             <el-button
-              v-if="row.status === 'awaiting_manual_confirmation'"
+              v-if="
+                row.status === 'awaiting_manual_confirmation' ||
+                (row.status === 'published' &&
+                  !row.publish_url &&
+                  ['manual', 'manual_import', 'offline'].includes(row.channel))
+              "
               link
               type="success"
               size="small"
               @click="openConfirmDialog(row)"
             >
-              确认
+              {{ row.status === "published" ? "回填网址" : "确认" }}
             </el-button>
           </template>
         </el-table-column>
@@ -154,10 +172,17 @@
     </el-card>
 
     <!-- 发布对话框 -->
-    <el-dialog v-model="publishDialogVisible" title="创建发布执行" width="420px">
+    <el-dialog
+      v-model="publishDialogVisible"
+      title="创建发布执行"
+      width="420px"
+    >
       <el-form :model="publishForm" label-width="80px">
         <el-form-item label="渠道" required>
-          <el-input v-model="publishForm.channel" placeholder="如 official_blog" />
+          <el-input
+            v-model="publishForm.channel"
+            placeholder="手动发布填 manual"
+          />
         </el-form-item>
         <el-form-item label="配置引用">
           <el-input v-model="publishForm.config_ref" placeholder="可选" />
@@ -165,7 +190,11 @@
       </el-form>
       <template #footer>
         <el-button @click="publishDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="publishing" @click="createPublication">
+        <el-button
+          type="primary"
+          :loading="publishing"
+          @click="createPublication"
+        >
           创建
         </el-button>
       </template>
@@ -201,10 +230,24 @@
     </el-dialog>
 
     <!-- 人工发布确认对话框 -->
-    <el-dialog v-model="confirmDialogVisible" title="人工发布确认" width="460px">
+    <el-dialog
+      v-model="confirmDialogVisible"
+      title="人工发布确认"
+      width="460px"
+    >
       <el-form :model="confirmForm" label-width="80px">
         <el-form-item label="发布地址">
-          <el-input v-model="confirmForm.url" placeholder="https://... 可选" />
+          <el-input
+            v-model="confirmForm.url"
+            placeholder="https://... 月报必填"
+          />
+        </el-form-item>
+        <el-form-item label="修改日期">
+          <input
+            v-model="confirmForm.modified_on"
+            type="date"
+            aria-label="修改日期"
+          />
         </el-form-item>
         <el-form-item label="证据 ID">
           <el-input-number v-model="confirmForm.evidence_id" :min="1" />
@@ -238,6 +281,20 @@ const store = useGeoTrustedStore();
 
 const selectedAsset = ref<ContentAsset | null>(null);
 const publications = ref<PublicationExecution[]>([]);
+const visiblePublications = computed(() =>
+  publications.value.filter((pub) =>
+    selectedAsset.value?.versions?.some((v) => v.id === pub.asset_version_id),
+  ),
+);
+
+async function loadPublications(id: number) {
+  try {
+    const rows = await geoTrustedApi.listPublications(id);
+    if (campaignId.value === id) publications.value = rows;
+  } catch {
+    ElMessage.warning("发布记录加载失败，请刷新重试");
+  }
+}
 const publishing = ref(false);
 const publishDialogVisible = ref(false);
 const reviewDialogVisible = ref(false);
@@ -247,24 +304,32 @@ const reviewDecision = ref<"approve" | "reject">("approve");
 const reviewTarget = ref<AssetVersion | null>(null);
 const confirmTarget = ref<PublicationExecution | null>(null);
 
-const publishForm = ref({ channel: "", config_ref: "" });
-const confirmForm = ref({ url: "", evidence_id: null as number | null });
+const publishForm = ref({ channel: "manual", config_ref: "" });
+const confirmForm = ref({
+  url: "",
+  modified_on: "",
+  evidence_id: null as number | null,
+});
 
 const campaignId = computed(() => store.currentCampaignId);
 const assets = computed(() => store.assets);
 
 const latestDraftVersion = computed(() => {
   if (!selectedAsset.value?.versions) return null;
-  return selectedAsset.value.versions
-    .filter((v) => v.approval_status === "draft")
-    .sort((a, b) => b.version - a.version)[0] ?? null;
+  return (
+    selectedAsset.value.versions
+      .filter((v) => v.approval_status === "draft")
+      .sort((a, b) => b.version - a.version)[0] ?? null
+  );
 });
 
 const latestApprovedVersion = computed(() => {
   if (!selectedAsset.value?.versions) return null;
-  return selectedAsset.value.versions
-    .filter((v) => v.approval_status === "approved")
-    .sort((a, b) => b.version - a.version)[0] ?? null;
+  return (
+    selectedAsset.value.versions
+      .filter((v) => v.approval_status === "approved")
+      .sort((a, b) => b.version - a.version)[0] ?? null
+  );
 });
 
 function assetStatusLabel(s: string): string {
@@ -321,8 +386,13 @@ function pubStatusLabel(s: string): string {
   return map[s] ?? s;
 }
 
-function pubStatusTag(s: string): "info" | "warning" | "success" | "danger" | "primary" {
-  const map: Record<string, "info" | "warning" | "success" | "danger" | "primary"> = {
+function pubStatusTag(
+  s: string,
+): "info" | "warning" | "success" | "danger" | "primary" {
+  const map: Record<
+    string,
+    "info" | "warning" | "success" | "danger" | "primary"
+  > = {
     queued: "info",
     publishing: "warning",
     published: "success",
@@ -342,7 +412,7 @@ async function selectAsset(asset: ContentAsset): Promise<void> {
   if (asset.versions?.length) return;
   try {
     const detail = await geoTrustedApi.getAsset(asset.id);
-    selectedAsset.value = detail;
+    if (selectedAsset.value?.id === asset.id) selectedAsset.value = detail;
   } catch (err) {
     ElMessage.error((err as Error).message || "获取资产详情失败");
   }
@@ -353,7 +423,7 @@ async function submitReview(): Promise<void> {
   try {
     const updated = await geoTrustedApi.submitAssetForReview(
       selectedAsset.value.id,
-      latestDraftVersion.value.id
+      latestDraftVersion.value.id,
     );
     ElMessage.success("已提交审核");
     selectedAsset.value = updated;
@@ -364,7 +434,7 @@ async function submitReview(): Promise<void> {
 }
 
 function openPublishDialog(): void {
-  publishForm.value = { channel: "", config_ref: "" };
+  publishForm.value = { channel: "manual", config_ref: "" };
   publishDialogVisible.value = true;
 }
 
@@ -391,7 +461,10 @@ async function createPublication(): Promise<void> {
   }
 }
 
-function openReviewDialog(row: AssetVersion, decision: "approve" | "reject"): void {
+function openReviewDialog(
+  row: AssetVersion,
+  decision: "approve" | "reject",
+): void {
   reviewTarget.value = row;
   reviewDecision.value = decision;
   reviewReason.value = "";
@@ -404,12 +477,14 @@ async function confirmReview(): Promise<void> {
     await geoTrustedApi.reviewAssetVersion(
       reviewTarget.value.id,
       reviewDecision.value,
-      reviewReason.value.trim()
+      reviewReason.value.trim(),
     );
     ElMessage.success("审核完成");
     reviewDialogVisible.value = false;
     if (selectedAsset.value) {
-      selectedAsset.value = await geoTrustedApi.getAsset(selectedAsset.value.id);
+      selectedAsset.value = await geoTrustedApi.getAsset(
+        selectedAsset.value.id,
+      );
     }
   } catch (err) {
     ElMessage.error((err as Error).message || "审核失败");
@@ -418,7 +493,7 @@ async function confirmReview(): Promise<void> {
 
 function openConfirmDialog(pub: PublicationExecution): void {
   confirmTarget.value = pub;
-  confirmForm.value = { url: "", evidence_id: null };
+  confirmForm.value = { url: "", modified_on: "", evidence_id: null };
   confirmDialogVisible.value = true;
 }
 
@@ -432,13 +507,13 @@ async function confirmPublication(): Promise<void> {
     await geoTrustedApi.confirmPublication(confirmTarget.value.id, {
       url: confirmForm.value.url.trim() || undefined,
       evidence_id: confirmForm.value.evidence_id ?? undefined,
+      modified_on: confirmForm.value.modified_on || undefined,
     });
     ElMessage.success("发布已确认");
     confirmDialogVisible.value = false;
-    const idx = publications.value.findIndex((p) => p.id === confirmTarget.value?.id);
-    if (idx >= 0) {
-      publications.value[idx] = await geoTrustedApi.getPublication(confirmTarget.value.id);
-    }
+    const id = campaignId.value;
+    if (id !== null)
+      await Promise.all([loadPublications(id), store.fetchAssets(id)]);
   } catch (err) {
     ElMessage.error((err as Error).message || "确认发布失败");
   }
@@ -446,7 +521,10 @@ async function confirmPublication(): Promise<void> {
 
 onMounted(async () => {
   if (campaignId.value !== null) {
-    await store.fetchAssets(campaignId.value);
+    await Promise.all([
+      loadPublications(campaignId.value),
+      store.fetchAssets(campaignId.value),
+    ]);
   }
 });
 </script>

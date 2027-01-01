@@ -29,7 +29,10 @@ import GEOScoreComparisonCard from "../components/GEOScoreComparisonCard.vue";
 
 const tagStub = {
   name: "ElTag",
-  props: { type: { type: String, default: "" }, effect: { type: String, default: "" } },
+  props: {
+    type: { type: String, default: "" },
+    effect: { type: String, default: "" },
+  },
   template: `<span class="el-tag"><slot /></span>`,
 };
 
@@ -49,7 +52,11 @@ const stubs = {
   "el-icon": iconStub,
 };
 
-const result = { original_score: 74, optimized_score: 100, improvement: 26 } as never;
+const result = {
+  original_score: 74,
+  optimized_score: 100,
+  improvement: 26,
+} as never;
 
 function mountCard() {
   return mount(GEOScoreComparisonCard, {
@@ -105,7 +112,10 @@ describe("C-G5 · 预测分标注", () => {
 
   it("组件不再有「已应用」死分支（唯一调用方从不传该标志）", () => {
     const source = readFileSync(
-      resolve(process.cwd(), "src/views/GEO/components/GEOScoreComparisonCard.vue"),
+      resolve(
+        process.cwd(),
+        "src/views/GEO/components/GEOScoreComparisonCard.vue",
+      ),
       "utf8",
     );
     // 只检查代码区，剔除注释：注释里会解释这段历史，不能算作「还留着分支」。

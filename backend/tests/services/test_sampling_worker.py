@@ -102,11 +102,20 @@ def test_next_queued_run_finds_queued(db_session, frozen_question_set):
     assert run.status == "queued"
 
 
-def test_worker_processes_run_and_produces_results(db_session, frozen_question_set):
+@pytest.mark.parametrize("stub", [True, False])
+def test_worker_processes_run_and_produces_results(db_session, frozen_question_set, monkeypatch, stub):
+    from backend.models.geo_trusted_models import GEOSamplingResult
+    from backend.services.sampling.adapters.model_api import ModelAPIAdapter
+    from backend.workers.geo_sampling_worker import registry
+
+    class Local:
+        async def generate_text(self, **kwargs):
+            return {"text": "暂无相关资料", "model": "local"}
+
+    adapter = ModelAPIAdapter(provider_stub={"answer": "暂无相关资料"}) if stub else ModelAPIAdapter(ai_manager=Local())
+    monkeypatch.setitem(registry._adapters, "model_api", adapter)
     campaign, qset = frozen_question_set
     _make_queued_run(db_session, campaign, qset)
-
-    from backend.core.database import SessionLocal
 
     # 模拟 worker 单次处理
     from backend.services.geo_sampling_service import GEOSamplingService
@@ -122,5 +131,8 @@ def test_worker_processes_run_and_produces_results(db_session, frozen_question_s
         .first()
     )
     assert processed is not None
-    # model_api 未注册真实适配器时走向 failed 路径
-    assert processed.status in {"succeeded", "partial_failed", "failed"}
+    assert processed.status == "succeeded"
+    results = db_session.query(GEOSamplingResult).filter_by(run_id=run.id).all()
+    assert len(results) == 2 and all(len(row.evidence) == 1 for row in results)
+    assert results[0].answer_hash == results[1].answer_hash
+    assert results[0].evidence[0].content_hash != results[1].evidence[0].content_hash

@@ -14,7 +14,7 @@ import CoreEeatReviewPanel from "@/views/GEO/components/CoreEeatReviewPanel.vue"
 
 const EVIDENCE_DIR = resolve(
   import.meta.dirname,
-  "../../../../../workspace/t_85ccc3f2/render-evidence"
+  "../../../../../workspace/t_85ccc3f2/render-evidence",
 );
 
 const elTooltipStub = {
@@ -24,7 +24,10 @@ const elTooltipStub = {
 };
 const elTagStub = {
   name: "ElTag",
-  props: { type: { type: String, default: "" }, effect: { type: String, default: "" } },
+  props: {
+    type: { type: String, default: "" },
+    effect: { type: String, default: "" },
+  },
   template: "<span class='el-tag' data-type='{{ type }}'><slot /></span>",
 };
 const elAlertStub = {
@@ -37,7 +40,11 @@ const elAlertStub = {
   template:
     "<div class='el-alert'><b>{{ title }}</b><p>{{ description }}</p><slot /></div>",
 };
-const stubs = { "el-tooltip": elTooltipStub, "el-tag": elTagStub, "el-alert": elAlertStub };
+const stubs = {
+  "el-tooltip": elTooltipStub,
+  "el-tag": elTagStub,
+  "el-alert": elAlertStub,
+};
 
 function core(overrides: Partial<CoreEeatReport> = {}): CoreEeatReport {
   return {
@@ -87,7 +94,9 @@ const CASES: Array<{ name: string; html: string }> = [
           final_score: 59,
           veto_items_failed: ["CORE-EEAT-T04"],
           veto_count: 1,
-          fix_items: [{ id: "CORE-EEAT-T04", state: "fail", reason: "必要披露缺失" }],
+          fix_items: [
+            { id: "CORE-EEAT-T04", state: "fail", reason: "必要披露缺失" },
+          ],
         }),
       },
       global: { stubs },
@@ -131,7 +140,10 @@ const CASES: Array<{ name: string; html: string }> = [
   },
   {
     name: "badge-none",
-    html: mount(CoreEeatBadge, { props: { coreEeat: null }, global: { stubs } }).html(),
+    html: mount(CoreEeatBadge, {
+      props: { coreEeat: null },
+      global: { stubs },
+    }).html(),
   },
   {
     name: "panel-fix",
@@ -145,8 +157,16 @@ const CASES: Array<{ name: string; html: string }> = [
           veto_items_failed: ["CORE-EEAT-T04"],
           veto_count: 1,
           fix_items: [
-            { id: "CORE-EEAT-T04", state: "fail", reason: "关联关系必要披露缺失" },
-            { id: "CORE-EEAT-C03", state: "partial", reason: "标题与正文口径不完全一致" },
+            {
+              id: "CORE-EEAT-T04",
+              state: "fail",
+              reason: "关联关系必要披露缺失",
+            },
+            {
+              id: "CORE-EEAT-C03",
+              state: "partial",
+              reason: "标题与正文口径不完全一致",
+            },
           ],
         }),
       },
@@ -185,7 +205,11 @@ const CASES: Array<{ name: string; html: string }> = [
     name: "panel-ship-highrisk-medical",
     html: mount(CoreEeatReviewPanel, {
       props: {
-        coreEeat: core({ content_type: "medical_advice", raw_score: 88, final_score: 88 }),
+        coreEeat: core({
+          content_type: "medical_advice",
+          raw_score: 88,
+          final_score: 88,
+        }),
       },
       global: { stubs },
     }).html(),
@@ -195,7 +219,10 @@ const CASES: Array<{ name: string; html: string }> = [
 describe("CORE-EEAT 渲染证据落盘", () => {
   it("写出全部场景的真实渲染 HTML", () => {
     mkdirSync(EVIDENCE_DIR, { recursive: true });
-    const index: string[] = ["# CORE-EEAT 展示渲染证据（真实 Vue 渲染产物）", ""];
+    const index: string[] = [
+      "# CORE-EEAT 展示渲染证据（真实 Vue 渲染产物）",
+      "",
+    ];
     for (const c of CASES) {
       const file = `${c.name}.html`;
       writeFileSync(resolve(EVIDENCE_DIR, file), c.html, "utf8");

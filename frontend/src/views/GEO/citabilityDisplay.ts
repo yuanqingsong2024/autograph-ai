@@ -44,8 +44,11 @@ export function isContributionAtCap(item: CitabilityBreakdownItem): boolean {
  * 非百分比，impact_note 要求「+{impact} 分」）⇒ 新代码请改用
  * `formatImpactByUnit(impact, impact_unit)`，⛔ 不要把分数渲染成百分比。
  */
-export function formatImpactPercent(impact: number | undefined | null): string | null {
-  if (impact === undefined || impact === null || Number.isNaN(impact)) return null;
+export function formatImpactPercent(
+  impact: number | undefined | null,
+): string | null {
+  if (impact === undefined || impact === null || Number.isNaN(impact))
+    return null;
   const capped = Math.max(0, Math.min(100, impact));
   return `${capped.toFixed(0)}%`;
 }
@@ -55,14 +58,19 @@ export function formatImpactPercent(impact: number | undefined | null): string |
  * - `score_points`：impact 是「预估提升分数」，展示为「+N 分」
  * - 缺省 / 未知：回落旧口径（百分比），但**不再封顶 100**（未知单位时不做假设）
  */
-export type ImpactUnit = 'score_points' | 'percent' | 'unknown';
+export type ImpactUnit = "score_points" | "percent" | "unknown";
 
 /** 把后端返回的 impact_unit 归一成受控类型 */
-export function normalizeImpactUnit(unit: string | undefined | null): ImpactUnit {
-  const key = String(unit ?? '').trim().toLowerCase();
-  if (key === 'score_points') return 'score_points';
-  if (key === 'percent' || key === 'percentage' || key === '%') return 'percent';
-  return 'unknown';
+export function normalizeImpactUnit(
+  unit: string | undefined | null,
+): ImpactUnit {
+  const key = String(unit ?? "")
+    .trim()
+    .toLowerCase();
+  if (key === "score_points") return "score_points";
+  if (key === "percent" || key === "percentage" || key === "%")
+    return "percent";
+  return "unknown";
 }
 
 /**
@@ -78,17 +86,18 @@ export function formatImpactByUnit(
   impact: number | undefined | null,
   unit: string | undefined | null,
 ): string | null {
-  if (impact === undefined || impact === null || Number.isNaN(impact)) return null;
+  if (impact === undefined || impact === null || Number.isNaN(impact))
+    return null;
   const numeric = Number(impact);
   if (!Number.isFinite(numeric)) return null;
   const normalized = normalizeImpactUnit(unit);
-  if (normalized === 'score_points') {
+  if (normalized === "score_points") {
     // 「+N 分」：正数带 + 号，负数带 - 号，0 展示为「+0 分」保持同构
     const rounded = Math.round(numeric * 10) / 10;
-    const sign = rounded > 0 ? '+' : '';
+    const sign = rounded > 0 ? "+" : "";
     return `${sign}${rounded} 分`;
   }
-  if (normalized === 'percent') {
+  if (normalized === "percent") {
     return `${numeric.toFixed(0)}%`;
   }
   // 未知单位：⛔ 不猜单位语义，直接回落「N 分」？——不，更保守：
@@ -105,10 +114,10 @@ export function formatImpactByUnit(
  * ⛔ 页面不得把未映射的机器码直接丢给用户看。
  */
 export const CITABILITY_SUGGESTION_CATEGORY_LABELS: Record<string, string> = {
-  answer_block: '答案块',
-  structure: '内容结构',
-  statistics: '数据支撑',
-  freshness: '时效性',
+  answer_block: "答案块",
+  structure: "内容结构",
+  statistics: "数据支撑",
+  freshness: "时效性",
 };
 
 /**
@@ -117,16 +126,23 @@ export const CITABILITY_SUGGESTION_CATEGORY_LABELS: Record<string, string> = {
 export function citabilitySuggestionCategoryLabel(
   category: string | undefined | null,
 ): string {
-  const key = String(category ?? '').trim().toLowerCase();
-  if (!key) return '其它建议';
-  return CITABILITY_SUGGESTION_CATEGORY_LABELS[key] ?? '其它建议';
+  const key = String(category ?? "")
+    .trim()
+    .toLowerCase();
+  if (!key) return "其它建议";
+  return CITABILITY_SUGGESTION_CATEGORY_LABELS[key] ?? "其它建议";
 }
 
 /** 总分 = 各维原始贡献分之和（后端口径），供页面直接展示算式 */
 export function sumContributions(items: CitabilityBreakdownItem[]): number {
-  return Math.round(
-    items.reduce((acc, it) => acc + (Number.isFinite(it.score) ? it.score : 0), 0) * 10
-  ) / 10;
+  return (
+    Math.round(
+      items.reduce(
+        (acc, it) => acc + (Number.isFinite(it.score) ? it.score : 0),
+        0,
+      ) * 10,
+    ) / 10
+  );
 }
 
 /**
@@ -138,12 +154,16 @@ export function countChineseChars(text: string | undefined | null): number {
   if (!text) return 0;
   const cjk = (text.match(/[\u3400-\u9fff]/g) || []).length;
   // 中英数混排：把连续的英文/数字串按 1 个词元计
-  const tokens = text.match(/[A-Za-z0-9][A-Za-z0-9.\-]*/g) || [];
+  const tokens = text.match(/[A-Za-z0-9][A-Za-z0-9.-]*/g) || [];
   return cjk + tokens.length;
 }
 
 /** 是否含任何可判定的日期信号（无日期文本不得判「N 天未更新」） */
-export function hasExplicitDateSignal(text: string | undefined | null): boolean {
+export function hasExplicitDateSignal(
+  text: string | undefined | null,
+): boolean {
   if (!text) return false;
-  return /\d{4}[-/年]\d{1,2}[-/月]\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4}|20\d{2}\s*年/.test(text);
+  return /\d{4}[-/年]\d{1,2}[-/月]\d{1,2}|\d{1,2}\/\d{1,2}\/\d{4}|20\d{2}\s*年/.test(
+    text,
+  );
 }

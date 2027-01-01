@@ -1,134 +1,135 @@
 <template>
   <div class="content-library page-background">
-
     <div class="page-track page-track--wide">
+      <div class="content-library-container">
+        <div class="main-content-area">
+          <!-- 页面头部 -->
+          <PageHeader
+            title="内容库"
+            subtitle="统一管理所有采集数据、生成内容和发布记录"
+            :icon="FolderOpened"
+            :stats="headerStats"
+            :compact="true"
+          />
 
-    <div class="content-library-container">
-      <div class="main-content-area">
-        <!-- 页面头部 -->
-        <PageHeader
-          title="内容库"
-          subtitle="统一管理所有采集数据、生成内容和发布记录"
-          :icon="FolderOpened"
-          :stats="headerStats"
-          :compact="true"
-        />
+          <!-- 筛选器 (需求 3.1, 3.2, 3.3) -->
+          <ContentFilters
+            v-model:filters="filters"
+            @filter-change="handleFilterChange"
+          />
 
-        <!-- 筛选器 (需求 3.1, 3.2, 3.3) -->
-        <ContentFilters
-          v-model:filters="filters"
-          @filter-change="handleFilterChange"
-        />
+          <!-- 批量操作栏 (需求 3.4) -->
+          <BatchActions
+            v-if="hasSelection"
+            :selected-count="selectedIds.length"
+            @delete="handleBatchDelete"
+            @export="handleBatchExport"
+            @move="handleBatchMove"
+            @publish="handleBatchPublish"
+            @clear="handleClearSelection"
+          />
 
-        <!-- 批量操作栏 (需求 3.4) -->
-        <BatchActions
-          v-if="hasSelection"
-          :selected-count="selectedIds.length"
-          @delete="handleBatchDelete"
-          @export="handleBatchExport"
-          @move="handleBatchMove"
-          @publish="handleBatchPublish"
-          @clear="handleClearSelection"
-        />
+          <!-- 错误提示 -->
+          <el-alert
+            v-if="error"
+            :title="error"
+            type="error"
+            show-icon
+            closable
+            class="error-alert"
+            @close="error = null"
+          />
 
-        <!-- 错误提示 -->
-        <el-alert
-          v-if="error"
-          :title="error"
-          type="error"
-          show-icon
-          closable
-          class="error-alert"
-          @close="error = null"
-        />
-
-        <!-- 视图切换和内容区域 (需求 9.1, 9.2) -->
-        <div class="content-area">
-          <div class="content-header">
-            <span class="content-count">共 {{ totalCount }} 条内容</span>
-            <div class="view-toggle">
-              <el-tooltip content="网格视图" placement="top">
-                <el-button
-                  :type="viewMode === 'grid' ? 'primary' : 'default'"
-                  class="ripple-container"
-                  @click="setViewMode('grid')"
-                >
-                  <el-icon><Grid /></el-icon>
-                </el-button>
-              </el-tooltip>
-              <el-tooltip content="表格视图" placement="top">
-                <el-button
-                  :type="viewMode === 'table' ? 'primary' : 'default'"
-                  class="ripple-container"
-                  @click="setViewMode('table')"
-                >
-                  <el-icon><List /></el-icon>
-                </el-button>
-              </el-tooltip>
+          <!-- 视图切换和内容区域 (需求 9.1, 9.2) -->
+          <div class="content-area">
+            <div class="content-header">
+              <span class="content-count">共 {{ totalCount }} 条内容</span>
+              <div class="view-toggle">
+                <el-tooltip content="网格视图" placement="top">
+                  <el-button
+                    :type="viewMode === 'grid' ? 'primary' : 'default'"
+                    class="ripple-container"
+                    @click="setViewMode('grid')"
+                  >
+                    <el-icon><Grid /></el-icon>
+                  </el-button>
+                </el-tooltip>
+                <el-tooltip content="表格视图" placement="top">
+                  <el-button
+                    :type="viewMode === 'table' ? 'primary' : 'default'"
+                    class="ripple-container"
+                    @click="setViewMode('table')"
+                  >
+                    <el-icon><List /></el-icon>
+                  </el-button>
+                </el-tooltip>
+              </div>
             </div>
-          </div>
 
-          <!-- 网格视图 (需求 9.1, 9.3) -->
-          <ContentGrid
-            v-if="viewMode === 'grid'"
-            :items="items"
-            :selected-ids="selectedIds"
-            :loading="loading"
-            @select="handleSelect"
-            @item-click="handleItemClick"
-            @item-action="handleItemAction"
-            @contextmenu="handleContentContextMenu"
-          />
-
-          <!-- 表格视图 (需求 9.4) -->
-          <ContentTable
-            v-else
-            :items="items"
-            :selected-ids="selectedIds"
-            :loading="loading"
-            @select="handleSelect"
-            @sort-change="handleSortChange"
-            @item-click="handleItemClick"
-            @item-action="handleItemAction"
-            @contextmenu="handleContentContextMenu"
-          />
-
-          <!-- 空状态（A-G8：唯一一套空状态，网格/表格内不再各自渲染，避免插画重复两次） -->
-          <div v-if="!loading && items.length === 0" class="empty-state">
-            <el-empty description="暂无内容">
-              <el-button type="primary" class="ripple-container" @click="goToCreationCenter">
-                去创作中心
-              </el-button>
-            </el-empty>
-          </div>
-
-          <!-- 分页 -->
-          <div v-if="totalCount > 0" class="pagination-wrapper">
-            <el-pagination
-              v-model:current-page="pagination.page"
-              v-model:page-size="pagination.pageSize"
-              :total="pagination.total"
-              :page-sizes="[12, 24, 48, 96]"
-              layout="total, sizes, prev, pager, next, jumper"
-              background
-              @size-change="handlePageSizeChange"
-              @current-change="handlePageChange"
+            <!-- 网格视图 (需求 9.1, 9.3) -->
+            <ContentGrid
+              v-if="viewMode === 'grid'"
+              :items="items"
+              :selected-ids="selectedIds"
+              :loading="loading"
+              @select="handleSelect"
+              @item-click="handleItemClick"
+              @item-action="handleItemAction"
+              @contextmenu="handleContentContextMenu"
             />
+
+            <!-- 表格视图 (需求 9.4) -->
+            <ContentTable
+              v-else
+              :items="items"
+              :selected-ids="selectedIds"
+              :loading="loading"
+              @select="handleSelect"
+              @sort-change="handleSortChange"
+              @item-click="handleItemClick"
+              @item-action="handleItemAction"
+              @contextmenu="handleContentContextMenu"
+            />
+
+            <!-- 空状态（A-G8：唯一一套空状态，网格/表格内不再各自渲染，避免插画重复两次） -->
+            <div v-if="!loading && items.length === 0" class="empty-state">
+              <el-empty description="暂无内容">
+                <el-button
+                  type="primary"
+                  class="ripple-container"
+                  @click="goToCreationCenter"
+                >
+                  去创作中心
+                </el-button>
+              </el-empty>
+            </div>
+
+            <!-- 分页 -->
+            <div v-if="totalCount > 0" class="pagination-wrapper">
+              <el-pagination
+                v-model:current-page="pagination.page"
+                v-model:page-size="pagination.pageSize"
+                :total="pagination.total"
+                :page-sizes="[12, 24, 48, 96]"
+                layout="total, sizes, prev, pager, next, jumper"
+                background
+                @size-change="handlePageSizeChange"
+                @current-change="handlePageChange"
+              />
+            </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 右键菜单 (需求 4.3) -->
-    <ContextMenu
-      :visible="contextMenuVisible"
-      :position="contextMenuPosition"
-      :items="getContextMenuItems"
-      @close="hideContextMenu"
-    />
-  
+      <!-- 右键菜单 (需求 4.3) -->
+      <ContextMenu
+        :visible="contextMenuVisible"
+        :position="contextMenuPosition"
+        :items="getContextMenuItems"
+        @close="hideContextMenu"
+      />
     </div>
-</div>
+  </div>
 </template>
 
 <script setup>
@@ -137,15 +138,16 @@
  * 统一管理所有采集数据、生成内容和发布记录
  *
  * 需求: 3.1, 9.1, 9.2
- * 
+ *
  * 优化内容：
  * - 添加按钮涟漪效果
  * - 子组件已优化骨架屏和 Stagger 动画
  *
  * @component
  */
-import { computed, onMounted, watch, defineAsyncComponent } from "vue"
-import { useRoute, useRouter } from "vue-router"
+import { appearance } from "@/composables/useExperience";
+import { computed, onMounted, watch, defineAsyncComponent } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import {
   FolderOpened,
   Grid,
@@ -155,13 +157,13 @@ import {
   Delete,
   MagicStick,
   Share,
-} from "@element-plus/icons-vue"
-import { ElMessage, ElMessageBox } from "element-plus"
-import PageHeader from "@/components/PageHeader.vue"
-import ContextMenu from "@/components/ContextMenu/ContextMenu.vue"
-import { useContentLibrary } from "./composables/useContentLibrary"
-import { useContextMenu } from "@/composables/useContextMenu"
-import { useRipple } from "@/composables/useRipple"
+} from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import PageHeader from "@/components/PageHeader.vue";
+import ContextMenu from "@/components/ContextMenu/ContextMenu.vue";
+import { useContentLibrary } from "./composables/useContentLibrary";
+import { useContextMenu } from "@/composables/useContextMenu";
+import { useRipple } from "@/composables/useRipple";
 
 // 懒加载子组件
 const ContentFilters = defineAsyncComponent(
@@ -195,6 +197,7 @@ const {
   setFilters,
   loadItems,
   selectItem,
+  getSelectedItems,
   clearSelection,
   deleteItems,
   exportItems,
@@ -208,19 +211,19 @@ const {
   targetData: contextMenuTarget,
   show: showContextMenu,
   hide: hideContextMenu,
-} = useContextMenu()
+} = useContextMenu();
 
 // 使用涟漪效果
-const { addRipple } = useRipple()
+const { addRipple } = useRipple();
 
 // 页面挂载时为按钮添加涟漪效果
 onMounted(() => {
   // 为所有按钮添加涟漪容器类和点击事件
-  const buttons = document.querySelectorAll('.ripple-container')
-  buttons.forEach(button => {
-    button.addEventListener('click', addRipple)
-  })
-})
+  const buttons = document.querySelectorAll(".ripple-container");
+  buttons.forEach((button) => {
+    button.addEventListener("click", addRipple);
+  });
+});
 
 /**
  * 获取右键菜单项 (需求 4.3)
@@ -384,10 +387,11 @@ const handleDeleteItem = async (item) => {
     await ElMessageBox.confirm(`确定要删除"${item.title}"吗？`, "确认删除", {
       type: "warning",
     });
-    await deleteItems([item.id]);
+    await deleteItems([item.selectionKey]);
     ElMessage.success("删除成功");
-  } catch {
-    // 用户取消
+  } catch (err) {
+    if (err !== "cancel" && err !== "close")
+      ElMessage.error("未能确认全部删除，请刷新核对");
   }
 };
 
@@ -404,8 +408,9 @@ const handleBatchDelete = async () => {
     await deleteItems(selectedIds.value);
     clearSelection();
     ElMessage.success("删除成功");
-  } catch {
-    // 用户取消
+  } catch (err) {
+    if (err !== "cancel" && err !== "close")
+      ElMessage.error("未能确认全部删除，请刷新核对");
   }
 };
 
@@ -424,10 +429,22 @@ const handleBatchExport = async () => {
 /**
  * 处理批量移动到生成 (需求 3.4)
  */
+const selectionFor = (type) => {
+  const rows = getSelectedItems();
+  if (!rows.length || rows.some((row) => row.type !== type)) {
+    ElMessage.warning(
+      type === "collected" ? "请只选择采集记录" : "请只选择生成内容",
+    );
+    return null;
+  }
+  return rows.map((row) => row.id).join(",");
+};
 const handleBatchMove = () => {
+  const sourceIds = selectionFor("collected");
+  if (!sourceIds) return;
   router.push({
     path: "/creation-center",
-    query: { tab: "generation", sourceIds: selectedIds.value.join(",") },
+    query: { tab: "generation", sourceIds },
   });
 };
 
@@ -435,10 +452,12 @@ const handleBatchMove = () => {
  * 处理批量发布 (需求 3.4)
  */
 const handleBatchPublish = () => {
+  const contentIds = selectionFor("generated");
+  if (!contentIds) return;
   // 跳转到发布页面，并带上选中的ID
   router.push({
     path: "/publishing",
-    query: { contentIds: selectedIds.value.join(",") },
+    query: { contentIds },
   });
 };
 
@@ -484,8 +503,21 @@ const handleContentContextMenu = (event, item) => {
   showContextMenu(event, null, item);
 };
 
+watch(
+  () => [appearance.value.library_view, appearance.value.library_sort],
+  ([mode, sort], previous) => {
+    if (!previous || previous[0] !== mode) viewMode.value = mode;
+    if (!previous || previous[1] !== sort) {
+      filters.value.sortBy = sort === "title" ? "title" : "createdAt";
+      filters.value.sortOrder = sort === "recent" ? "desc" : "asc";
+      pagination.value.page = 1;
+      if (previous) loadItems();
+    }
+  },
+  { immediate: true },
+);
 onMounted(() => {
-  loadItems();
+  if (!route.query.type) loadItems();
 });
 </script>
 

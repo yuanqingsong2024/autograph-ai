@@ -1,93 +1,91 @@
 <template>
   <div class="user-profile-page page-background">
-
     <div class="page-track">
+      <!-- 统一容器包装 -->
+      <div class="user-profile-container">
+        <div class="main-content-area">
+          <!-- Profile Header with Avatar and Quick Stats -->
+          <!-- D-G4：headerUserInfo 携带真实注册时间（来自 /auth/user-info 的 created_at） -->
+          <ProfileHeader :user-info="headerUserInfo" :stats="quickStats" />
 
-    <!-- 统一容器包装 -->
-    <div class="user-profile-container">
-      <div class="main-content-area">
-        <!-- Profile Header with Avatar and Quick Stats -->
-        <!-- D-G4：headerUserInfo 携带真实注册时间（来自 /auth/user-info 的 created_at） -->
-        <ProfileHeader :user-info="headerUserInfo" :stats="quickStats" />
+          <!-- Main Content Tabs -->
+          <el-tabs
+            v-model="activeTab"
+            class="profile-tabs"
+            @tab-change="handleTabChange"
+          >
+            <!-- Overview Tab -->
+            <el-tab-pane label="概览" name="overview">
+              <div class="overview-content">
+                <!-- Statistics Cards -->
+                <StatisticsCards
+                  :statistics="statistics"
+                  :loading="statisticsLoading"
+                />
 
-        <!-- Main Content Tabs -->
-        <el-tabs
-          v-model="activeTab"
-          class="profile-tabs"
-          @tab-change="handleTabChange"
-        >
-          <!-- Overview Tab -->
-          <el-tab-pane label="概览" name="overview">
-            <div class="overview-content">
-              <!-- Statistics Cards -->
-              <StatisticsCards
-                :statistics="statistics"
-                :loading="statisticsLoading"
-              />
-
-              <!-- Activity Timeline -->
-              <div class="section-card">
-                <div class="section-header">
-                  <h3>最近活动</h3>
+                <!-- Activity Timeline -->
+                <div class="section-card">
+                  <div class="section-header">
+                    <h3>最近活动</h3>
+                  </div>
+                  <ActivityTimeline
+                    :activities="activities"
+                    :loading="activitiesLoading"
+                    :has-more="hasMoreActivities"
+                    @activity-click="handleActivityClick"
+                    @load-more="loadMoreActivities"
+                  />
                 </div>
-                <ActivityTimeline
-                  :activities="activities"
-                  :loading="activitiesLoading"
-                  :has-more="hasMoreActivities"
-                  @activity-click="handleActivityClick"
-                  @load-more="loadMoreActivities"
+              </div>
+            </el-tab-pane>
+
+            <!-- Edit Profile Tab -->
+            <el-tab-pane label="编辑资料" name="edit">
+              <div class="edit-content">
+                <ProfileForm
+                  :initial-data="profileFormData"
+                  @save="handleProfileSave"
                 />
               </div>
-            </div>
-          </el-tab-pane>
+            </el-tab-pane>
 
-          <!-- Edit Profile Tab -->
-          <el-tab-pane label="编辑资料" name="edit">
-            <div class="edit-content">
-              <ProfileForm
-                :initial-data="profileFormData"
-                @save="handleProfileSave"
-              />
-            </div>
-          </el-tab-pane>
+            <!-- Security Tab -->
+            <el-tab-pane label="安全设置" name="security">
+              <div class="security-content">
+                <el-card class="security-card">
+                  <template #header>
+                    <div class="card-header">
+                      <span>密码管理</span>
+                    </div>
+                  </template>
+                  <el-button type="primary" @click="showPasswordDialog">
+                    修改密码
+                  </el-button>
+                </el-card>
+              </div>
+            </el-tab-pane>
 
-          <!-- Security Tab -->
-          <el-tab-pane label="安全设置" name="security">
-            <div class="security-content">
-              <el-card class="security-card">
-                <template #header>
-                  <div class="card-header">
-                    <span>密码管理</span>
-                  </div>
-                </template>
-                <el-button type="primary" @click="showPasswordDialog">
-                  修改密码
-                </el-button>
-              </el-card>
-            </div>
-          </el-tab-pane>
+            <!-- Preferences Tab -->
+            <el-tab-pane label="偏好设置" name="preferences">
+              <div class="preferences-content">
+                <ProductFeedback source="preferences" />
+                <PreferencesPanel
+                  :preferences="userPreferences"
+                  @update:preferences="handlePreferencesUpdate"
+                />
+              </div>
+            </el-tab-pane>
+          </el-tabs>
 
-          <!-- Preferences Tab -->
-          <el-tab-pane label="偏好设置" name="preferences">
-            <div class="preferences-content">
-              <PreferencesPanel
-                :preferences="userPreferences"
-                @update="handlePreferencesUpdate"
-              />
-            </div>
-          </el-tab-pane>
-        </el-tabs>
-
-        <!-- Password Change Dialog -->
-        <PasswordChangeDialog
-          v-model="passwordDialogVisible"
-          @success="handlePasswordChangeSuccess"
-        />
+          <!-- Password Change Dialog -->
+          <PasswordChangeDialog
+            v-model="passwordDialogVisible"
+            @success="handlePasswordChangeSuccess"
+          />
+        </div>
       </div>
     </div>
-  
-    </div>
-</div>
+  </div>
 </template>
 
 <script setup>
@@ -104,6 +102,7 @@ import ProfileHeader from "./components/ProfileHeader.vue";
 import StatisticsCards from "./components/StatisticsCards.vue";
 import ActivityTimeline from "./components/ActivityTimeline.vue";
 import ProfileForm from "./components/ProfileForm.vue";
+import ProductFeedback from "@/components/ProductFeedback.vue";
 import PreferencesPanel from "./components/PreferencesPanel.vue";
 import PasswordChangeDialog from "./components/PasswordChangeDialog.vue";
 
@@ -288,11 +287,6 @@ const handleProfileSave = async (formData) => {
 // 这里只同步父组件状态，避免重复请求）
 const handlePreferencesUpdate = (preferences) => {
   userPreferences.value = { ...preferences };
-
-  // Apply theme change immediately
-  if (preferences.theme) {
-    document.documentElement.setAttribute("data-theme", preferences.theme);
-  }
 };
 
 // 从后端读回已持久化的偏好（刷新后应保持上次保存的值）

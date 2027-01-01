@@ -13,19 +13,19 @@
  * 应改为消费后端字段（当前 ACP-02 未落地，先用本地白名单，见实现报告）。
  */
 export interface FreeTierPlatform {
-  id: string
-  name: string
+  id: string;
+  name: string;
 }
 
-export const FREE_TIER_DEFAULT_PLATFORM = 'perplexity'
+export const FREE_TIER_DEFAULT_PLATFORM = "perplexity";
 
 export const FREE_TIER_PLATFORMS: FreeTierPlatform[] = [
-  { id: 'perplexity', name: 'Perplexity' },
-  { id: 'youcom', name: 'You.com' },
-  { id: 'phind', name: 'Phind' },
-  { id: 'kimi', name: 'Kimi' },
-  { id: 'metaso', name: '秘塔搜索' },
-]
+  { id: "perplexity", name: "Perplexity" },
+  { id: "youcom", name: "You.com" },
+  { id: "phind", name: "Phind" },
+  { id: "kimi", name: "Kimi" },
+  { id: "metaso", name: "秘塔搜索" },
+];
 
 /** 免费档「升级可全平台」提示文案（产品口径，设计文档 §9.2 F-5） */
-export const FREE_TIER_UPGRADE_HINT = '免费档每次仅检测 1 个平台，升级可全平台'
+export const FREE_TIER_UPGRADE_HINT = "免费档每次仅检测 1 个平台，升级可全平台";

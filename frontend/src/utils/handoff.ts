@@ -20,7 +20,7 @@ export interface HandoffPayload {
   contentId?: string | number;
 }
 
-const HANDOFF_PREFIX = 'handoff:';
+const HANDOFF_PREFIX = "handoff:";
 const MAX_SIZE_BYTES = 200 * 1024; // 200KB
 const TTL_MS = 30 * 60 * 1000; // 30 分钟
 
@@ -33,9 +33,9 @@ interface StoredHandoff {
  * 生成 UUID v4
  */
 function generateUUID(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
 }
@@ -64,7 +64,9 @@ function cleanExpiredHandoffs(): void {
     const key = sessionStorage.key(i);
     if (key && key.startsWith(HANDOFF_PREFIX)) {
       try {
-        const stored: StoredHandoff = JSON.parse(sessionStorage.getItem(key) || '{}');
+        const stored: StoredHandoff = JSON.parse(
+          sessionStorage.getItem(key) || "{}",
+        );
         if (stored.expiresAt && stored.expiresAt < now) {
           keysToDelete.push(key);
         }
@@ -92,8 +94,8 @@ cleanExpiredHandoffs();
  */
 export function putHandoff(payload: HandoffPayload): string {
   if (isOverSizeLimit(payload)) {
-    console.warn('[handoff] Payload exceeds 200KB limit:', payload);
-    throw new Error('正文过长，请手动粘贴');
+    console.warn("[handoff] Payload exceeds 200KB limit:", payload);
+    throw new Error("正文过长，请手动粘贴");
   }
 
   const key = HANDOFF_PREFIX + generateUUID();
@@ -147,7 +149,9 @@ export function takeHandoff(key: string): HandoffPayload | null {
  * @param keyOrNull key 或 null
  * @returns payload 或 null
  */
-export function tryTakeHandoff(keyOrNull: string | null | undefined): HandoffPayload | null {
+export function tryTakeHandoff(
+  keyOrNull: string | null | undefined,
+): HandoffPayload | null {
   if (!keyOrNull) return null;
   return takeHandoff(keyOrNull);
 }

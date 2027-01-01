@@ -177,7 +177,9 @@ describe("A-3/A-4 · 正文内容：11 章全量渲染、版本号与生效日�
   it("正文不是摘要：渲染字符量与 pm 原文同量级（截断/摘要必然大幅缩水）", () => {
     const terms = mount(TermsView);
     const bodyChars = terms.find('[data-testid="legal-prose"]').text().length;
-    const sourceChars = stripInternalSections(readPm("user-agreement.md")).length;
+    const sourceChars = stripInternalSections(
+      readPm("user-agreement.md"),
+    ).length;
     // 去空白后比较：正文可见字符数不得低于原文的 60%
     expect(bodyChars).toBeGreaterThan(sourceChars * 0.6);
     terms.unmount();
@@ -302,27 +304,29 @@ describe("基准入库守卫 · pm-source 必须受版本控制", () => {
 describe("A-6/A-7 · 页面导航：返回登录页 + 两页互跳", () => {
   it("/terms 有返回登录页入口与「查看隐私政策」跳转", () => {
     const wrapper = mount(TermsView);
-    expect(wrapper.find('[data-testid="legal-back-login"]').attributes("href")).toBe(
-      "/login",
-    );
-    expect(wrapper.find('[data-testid="legal-alt-link"]').attributes("href")).toBe(
-      "/privacy",
-    );
+    expect(
+      wrapper.find('[data-testid="legal-back-login"]').attributes("href"),
+    ).toBe("/login");
+    expect(
+      wrapper.find('[data-testid="legal-alt-link"]').attributes("href"),
+    ).toBe("/privacy");
     // 正文底部也有，长文档滚到底不必回顶
     expect(
-      wrapper.find('[data-testid="legal-back-login-bottom"]').attributes("href"),
+      wrapper
+        .find('[data-testid="legal-back-login-bottom"]')
+        .attributes("href"),
     ).toBe("/login");
     wrapper.unmount();
   });
 
   it("/privacy 有返回登录页入口与「查看用户协议」跳转", () => {
     const wrapper = mount(PrivacyView);
-    expect(wrapper.find('[data-testid="legal-back-login"]').attributes("href")).toBe(
-      "/login",
-    );
-    expect(wrapper.find('[data-testid="legal-alt-link"]').attributes("href")).toBe(
-      "/terms",
-    );
+    expect(
+      wrapper.find('[data-testid="legal-back-login"]').attributes("href"),
+    ).toBe("/login");
+    expect(
+      wrapper.find('[data-testid="legal-alt-link"]').attributes("href"),
+    ).toBe("/terms");
     wrapper.unmount();
   });
 });
@@ -335,7 +339,9 @@ describe("A-5 · 排版：正文宽度受限、不横向溢出、标题层级清
   );
 
   it("正文最大宽度落在 720–820px 区间", () => {
-    const m = PAGE_SOURCE.match(/\.legal-article\s*\{[^}]*max-width:\s*(\d+)px/);
+    const m = PAGE_SOURCE.match(
+      /\.legal-article\s*\{[^}]*max-width:\s*(\d+)px/,
+    );
     expect(m, ".legal-article 必须有 max-width").toBeTruthy();
     const width = Number(m![1]);
     expect(width).toBeGreaterThanOrEqual(720);
@@ -343,7 +349,9 @@ describe("A-5 · 排版：正文宽度受限、不横向溢出、标题层级清
   });
 
   it("行高舒适（≥1.6），且移动端有断点", () => {
-    const lh = PAGE_SOURCE.match(/\.legal-prose\s*\{[^}]*line-height:\s*([\d.]+)/);
+    const lh = PAGE_SOURCE.match(
+      /\.legal-prose\s*\{[^}]*line-height:\s*([\d.]+)/,
+    );
     expect(lh).toBeTruthy();
     expect(Number(lh![1])).toBeGreaterThanOrEqual(1.6);
     expect(PAGE_SOURCE).toContain("@media (max-width: 640px)");
@@ -366,14 +374,16 @@ describe("A-5 · 排版：正文宽度受限、不横向溢出、标题层级清
 describe("A-9 · 注入面：正文渲染走白名单消毒", () => {
   it("markdown 里的 <script> 不会进入产出 HTML", () => {
     const html = renderLegalMarkdown(
-      '# 标题\n\n<script>window.__pwned=1</script>\n\n正文段落',
+      "# 标题\n\n<script>window.__pwned=1</script>\n\n正文段落",
     );
     expect(html).not.toContain("<script");
     expect(html).toContain("正文段落");
   });
 
   it("版本号解析不会把 Markdown 星号带进页面", () => {
-    const meta = parseLegalDocMeta("**版本号：v1.0**\n**生效日期：2026-11-29**");
+    const meta = parseLegalDocMeta(
+      "**版本号：v1.0**\n**生效日期：2026-11-29**",
+    );
     expect(meta.version).toBe("v1.0");
     expect(meta.effectiveDate).toBe("2026-11-29");
   });
@@ -405,7 +415,7 @@ describe("BUG-LEGAL-01 · 产品名不得被外链到 autograph.ai", () => {
     expect(html).toContain('欢迎使用 Autograph.ai（下称"本平台"）');
     // 但产出里没有任何指向该域名的 a 标签
     expect(hasProductAnchor(html)).toBe(false);
-    expect(html).not.toContain("<a href=\"http://Autograph.ai\"");
+    expect(html).not.toContain('<a href="http://Autograph.ai"');
     // H1 里尤其不能有链接
     const h1 = html.match(/<h1>([\s\S]*?)<\/h1>/);
     expect(h1, "H1 必须渲染出来").toBeTruthy();
@@ -448,7 +458,9 @@ describe("BUG-LEGAL-01 · 产品名不得被外链到 autograph.ai", () => {
       const badAnchors = wrapper
         .findAll("a")
         .filter((a) => isProductHref(a.attributes("href")));
-      expect(badAnchors.length, `${label}页仍有指向 autograph.ai 的链接`).toBe(0);
+      expect(badAnchors.length, `${label}页仍有指向 autograph.ai 的链接`).toBe(
+        0,
+      );
 
       // H1 内不得有 <a> 子节点（标题不该可点）
       expect(wrapper.findAll("h1 a").length, `${label}页 H1 内含链接`).toBe(0);
@@ -551,7 +563,9 @@ describe("B-1/B-2/B-3 · 注册弹窗链接：新标签页打开、零 toast", (
     // 再从「用户协议」切到「隐私政策」：仍是 1 条（覆盖而非追加）
     await wrapper.find('[data-testid="privacy-link"]').trigger("click");
     await flush();
-    const hints = document.querySelectorAll('[data-testid="legal-opened-hint"]');
+    const hints = document.querySelectorAll(
+      '[data-testid="legal-opened-hint"]',
+    );
     expect(hints.length).toBe(1);
     expect(hints[0].textContent).toContain("隐私政策");
     wrapper.unmount();

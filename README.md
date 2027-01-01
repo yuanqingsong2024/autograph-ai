@@ -4,6 +4,8 @@
 
 一个基于 AI 的智能内容创作平台，支持 SEO 关键词研究、GEO（生成式引擎优化）、AI 内容生成与优化、多平台发布。面向独立博主和内容营销团队设计。
 
+**GEO 交付工作台**：支持品牌工作台、诊断、内容资产、评审与交付，以及 GEO 监控和复测流程。内部阶段验收材料不随本公开源码交接发布。
+
 ## ✨ 核心功能
 
 ### 📊 SEO 关键词研究
@@ -259,7 +261,7 @@ cd backend && alembic upgrade head
 
 ```bash
 # 后端测试（590+ 个测试用例）
-cd /Volumes/software/new-code/autograph.ai
+cd /path/to/autograph-ai
 python -m pytest backend/tests/ -v
 
 # 后端集成测试（142 个）

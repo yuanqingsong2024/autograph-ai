@@ -11,7 +11,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf-8");
+const read = (p: string) =>
+  readFileSync(resolve(__dirname, "../..", p), "utf-8");
 
 /**
  * 剥掉行注释与块注释后再匹配。
@@ -33,7 +34,9 @@ const messagesVue = readCode("views/Messages.vue");
 const useMessagesTs = readCode("views/Messages/useMessages.ts");
 const gscConfigVue = readCode("views/Settings/components/GSCConfig.vue");
 const brandProfileVue = readCode("views/BrandProfile/index.vue");
-const prefsPanelVue = readCode("views/UserProfile/components/PreferencesPanel.vue");
+const prefsPanelVue = readCode(
+  "views/UserProfile/components/PreferencesPanel.vue",
+);
 const indexHtml = stripComments(
   readFileSync(resolve(__dirname, "../../../index.html"), "utf-8"),
 );
@@ -51,13 +54,16 @@ describe("N19 消息卡片改浅底 + 彩色边框/图标", () => {
 
   it("卡片底色使用 light-9 浅色令牌，而非饱和实色", () => {
     // --el-color-*-light-9 是 EP 的「极浅」档；饱和色是 --el-color-danger / success
-    const lightTokens = messagesVue.match(/--el-color-(danger|success|warning|info)-light-9/g) || [];
+    const lightTokens =
+      messagesVue.match(/--el-color-(danger|success|warning|info)-light-9/g) ||
+      [];
     expect(lightTokens.length).toBeGreaterThanOrEqual(4);
   });
 
   it("不再对整卡使用饱和 danger/success 背景", () => {
     // 变异：若把 background-color 改回 var(--el-color-danger) 整块铺底，本条打红
-    const saturatedBg = /background(-color)?:\s*var\(--(el-)?color-(danger|success)\)\s*;/;
+    const saturatedBg =
+      /background(-color)?:\s*var\(--(el-)?color-(danger|success)\)\s*;/;
     expect(saturatedBg.test(messagesVue)).toBe(false);
   });
 
@@ -104,9 +110,10 @@ describe("N21 快速连续删除只保留一条「消息已删除」Toast", () =
     expect(useMessagesTs).toMatch(/notifyMessageDeleted\(\)/);
   });
 
-  it("deleteMessage 内不再直接散弹 ElMessage.success(\"消息已删除\")", () => {
+  it('deleteMessage 内不再直接散弹 ElMessage.success("消息已删除")', () => {
     // 变异：把 notifyMessageDeleted() 换回 ElMessage.success("消息已删除") ⇒ 打红
-    const directCalls = useMessagesTs.match(/ElMessage\.success\(\s*["'`]消息已删除/g) || [];
+    const directCalls =
+      useMessagesTs.match(/ElMessage\.success\(\s*["'`]消息已删除/g) || [];
     expect(directCalls.length).toBe(0);
   });
 });
@@ -115,7 +122,9 @@ describe("N21 快速连续删除只保留一条「消息已删除」Toast", () =
 describe("D-G7 未连接时刷新有加载态与结果反馈", () => {
   it("刷新按钮绑 refreshAll（有加载/结果反馈），不是裸 loadAll", () => {
     expect(gscConfigVue).toMatch(/@click="refreshAll"/);
-    expect(gscConfigVue).toMatch(/(async\s+function\s+refreshAll|const refreshAll\s*=)/);
+    expect(gscConfigVue).toMatch(
+      /(async\s+function\s+refreshAll|const refreshAll\s*=)/,
+    );
   });
 
   it("刷新过程中有防抖，避免重复发起", () => {
@@ -159,7 +168,9 @@ describe("D-S1 全屏：启动遮罩不再拦截点击，失败降级不崩溃",
   });
 
   it("main.js 在 app.mount 之后直接调用 hideLoading（不依赖 load 事件与 rAF）", () => {
-    expect(mainJs).toMatch(/app\.mount\("#app"\)[\s\S]{0,400}window\.hideLoading\(\)/);
+    expect(mainJs).toMatch(
+      /app\.mount\("#app"\)[\s\S]{0,400}window\.hideLoading\(\)/,
+    );
   });
 
   it("全屏切换区分「不支持」与「被拒绝」，各自给可读提示", () => {
@@ -190,7 +201,9 @@ describe("D-M4 归档确认气泡加宽且文案不断字", () => {
   it("非 scoped 样式块按 popper-class 禁止 CJK 逐字断行", () => {
     // 变异：去掉 word-break: keep-all ⇒ 中文仍可在任意两字间断开 ⇒ 打红
     expect(brandProfileVue).toMatch(/word-break:\s*keep-all/);
-    expect(brandProfileVue).toMatch(/\.archive-confirm-popper\s+\.el-popconfirm__main/);
+    expect(brandProfileVue).toMatch(
+      /\.archive-confirm-popper\s+\.el-popconfirm__main/,
+    );
   });
 
   it("归档文案本身保持完整（「注入」「确定」不被拆开）", () => {

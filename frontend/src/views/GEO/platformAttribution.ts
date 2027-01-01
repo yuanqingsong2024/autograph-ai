@@ -15,46 +15,46 @@
 
 /** 平台名 → 唯一归属方（canonical）。key 为归一化后的平台名。 */
 const CANONICAL_PROVIDER: Record<string, string> = {
-  claude: 'Anthropic',
-  chatgpt: 'OpenAI',
-  gemini: 'Google',
-  perplexity: 'Perplexity AI',
-  'you.com': 'You.com',
-  youcom: 'You.com',
-  kimi: '月之暗面',
-  deepseek: '深度求索',
-  doubao: '字节跳动',
-  豆包: '字节跳动',
-  wenxin: '百度',
-  文心一言: '百度',
-  qwen: '阿里',
-  通义千问: '阿里',
-  yuanbao: '腾讯',
-  腾讯元宝: '腾讯',
-  spark: '科大讯飞',
-  讯飞星火: '科大讯飞',
-  tiangong: '昆仑万维',
-  '天工 ai': '昆仑万维',
-  metaso: '秘塔科技',
-  秘塔搜索: '秘塔科技',
-}
+  claude: "Anthropic",
+  chatgpt: "OpenAI",
+  gemini: "Google",
+  perplexity: "Perplexity AI",
+  "you.com": "You.com",
+  youcom: "You.com",
+  kimi: "月之暗面",
+  deepseek: "深度求索",
+  doubao: "字节跳动",
+  豆包: "字节跳动",
+  wenxin: "百度",
+  文心一言: "百度",
+  qwen: "阿里",
+  通义千问: "阿里",
+  yuanbao: "腾讯",
+  腾讯元宝: "腾讯",
+  spark: "科大讯飞",
+  讯飞星火: "科大讯飞",
+  tiangong: "昆仑万维",
+  "天工 ai": "昆仑万维",
+  metaso: "秘塔科技",
+  秘塔搜索: "秘塔科技",
+};
 
 /** 名字归一化：去空白、转小写，用于匹配 canonical 表。 */
 export function normalizePlatformName(name: string): string {
-  return (name ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  return (name ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
 /** 查询某个平台名应有的归属方；未收录返回 undefined（不臆测）。 */
 export function canonicalProviderOf(name: string): string | undefined {
-  return CANONICAL_PROVIDER[normalizePlatformName(name)]
+  return CANONICAL_PROVIDER[normalizePlatformName(name)];
 }
 
 export interface PlatformLike {
-  id: string
-  name: string
-  provider?: string
-  status?: string
-  [key: string]: unknown
+  id: string;
+  name: string;
+  provider?: string;
+  status?: string;
+  [key: string]: unknown;
 }
 
 /**
@@ -68,49 +68,51 @@ export interface PlatformLike {
  * 3. 未收录的平台名原样透传（不臆造归属）。
  * 4. 保持原有顺序。
  */
-export function normalizePlatformAttribution<T extends PlatformLike>(list: T[]): T[] {
-  const items = Array.isArray(list) ? list.filter((p) => p && p.id) : []
+export function normalizePlatformAttribution<T extends PlatformLike>(
+  list: T[],
+): T[] {
+  const items = Array.isArray(list) ? list.filter((p) => p && p.id) : [];
 
   // 第一遍：按 canonical 名字分组，判断每组是否存在「归属正确」的条目
-  const correctNameSet = new Set<string>()
+  const correctNameSet = new Set<string>();
   for (const p of items) {
-    const canonical = canonicalProviderOf(p.name)
-    if (canonical !== undefined && canonical === (p.provider ?? '').trim()) {
-      correctNameSet.add(normalizePlatformName(p.name))
+    const canonical = canonicalProviderOf(p.name);
+    if (canonical !== undefined && canonical === (p.provider ?? "").trim()) {
+      correctNameSet.add(normalizePlatformName(p.name));
     }
   }
 
-  const out: T[] = []
-  const emitted = new Set<string>()
+  const out: T[] = [];
+  const emitted = new Set<string>();
   for (const p of items) {
-    const key = normalizePlatformName(p.name)
-    const canonical = canonicalProviderOf(p.name)
+    const key = normalizePlatformName(p.name);
+    const canonical = canonicalProviderOf(p.name);
 
     // 未收录：原样透传
     if (canonical === undefined) {
-      out.push(p)
-      continue
+      out.push(p);
+      continue;
     }
 
     // 已收录：纠正归属
-    const providerCorrect = canonical === (p.provider ?? '').trim()
+    const providerCorrect = canonical === (p.provider ?? "").trim();
 
     if (!providerCorrect) {
       // 存在同名且归属正确的条目 ⇒ 本条是重复错标项，丢弃
-      if (correctNameSet.has(key)) continue
+      if (correctNameSet.has(key)) continue;
       // 无同名正确项 ⇒ 保留该平台但把归属改对
-      out.push({ ...p, provider: canonical })
-      emitted.add(key)
-      continue
+      out.push({ ...p, provider: canonical });
+      emitted.add(key);
+      continue;
     }
 
     // 归属正确：同名只留第一条
-    if (emitted.has(key)) continue
-    emitted.add(key)
-    out.push(p)
+    if (emitted.has(key)) continue;
+    emitted.add(key);
+    out.push(p);
   }
 
-  return out
+  return out;
 }
 
 /**
@@ -118,12 +120,12 @@ export function normalizePlatformAttribution<T extends PlatformLike>(list: T[]):
  * 错标重复项也算进去。
  */
 export function countPlatformStatus(list: PlatformLike[]): {
-  active: number
-  comingSoon: number
+  active: number;
+  comingSoon: number;
 } {
-  const normalized = normalizePlatformAttribution(list)
+  const normalized = normalizePlatformAttribution(list);
   return {
-    active: normalized.filter((p) => p.status === 'active').length,
-    comingSoon: normalized.filter((p) => p.status === 'coming_soon').length,
-  }
+    active: normalized.filter((p) => p.status === "active").length,
+    comingSoon: normalized.filter((p) => p.status === "coming_soon").length,
+  };
 }

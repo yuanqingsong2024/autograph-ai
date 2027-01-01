@@ -40,7 +40,12 @@ const gradeClass = (score: number) => {
       <div class="card-header">
         <span class="card-title">得分提升</span>
         <!-- C-G5：预测分必须显式标注，不能按已达呈现 -->
-        <el-tag type="warning" size="small" effect="plain" data-testid="predicted-tag">
+        <el-tag
+          type="warning"
+          size="small"
+          effect="plain"
+          data-testid="predicted-tag"
+        >
           预测、未应用
         </el-tag>
       </div>

@@ -9,7 +9,9 @@
               <el-icon class="title-icon"><DocumentChecked /></el-icon>
               Schema 生成器
             </h1>
-            <p class="page-subtitle">生成结构化数据，帮助搜索引擎与 AI 理解页面内容</p>
+            <p class="page-subtitle">
+              生成结构化数据，帮助搜索引擎与 AI 理解页面内容
+            </p>
           </div>
         </header>
 
@@ -52,12 +54,17 @@
               </template>
               <div class="help-content">
                 <h4>什么是 Schema？</h4>
-                <p>Schema（结构化数据）是一种网页标记格式，帮助 Google 和 AI 更好地理解页面内容。</p>
+                <p>
+                  Schema（结构化数据）是一种网页标记格式，帮助 Google 和 AI
+                  更好地理解页面内容。
+                </p>
 
                 <h4>支持的类型</h4>
                 <ul>
                   <li><strong>FAQPage</strong>：常见问题页面，生成 Q&A 结构</li>
-                  <li><strong>Article</strong>：文章页面，包含标题、作者、日期</li>
+                  <li>
+                    <strong>Article</strong>：文章页面，包含标题、作者、日期
+                  </li>
                   <li><strong>HowTo</strong>：操作指南，包含步骤说明</li>
                   <li><strong>BlogPosting</strong>：博客文章</li>
                 </ul>
@@ -80,24 +87,16 @@
                 <p class="entry-hint">
                   <span data-testid="question-map-explain">
                     「问题地图」在「SEO 优化 → 关键词」页的问题页签里，
-                    按提问意图归类 AI 用户常问的问题，可据此挑选题。
-                    「GEO 问题地图」= 按问题意图聚合 AI 用户常见提问的清单，
-                    位于「SEO 优化 → 关键词」页的页签内，可据此挑选内容选题。
+                    按提问意图归类 AI 用户常问的问题，可据此挑选题。 「GEO
+                    问题地图」= 按问题意图聚合 AI 用户常见提问的清单， 位于「SEO
+                    优化 → 关键词」页的页签内，可据此挑选内容选题。
                   </span>
                 </p>
                 <div class="entry-links">
-                  <el-button
-                    type="primary"
-                    link
-                    @click="goToKeywords"
-                  >
+                  <el-button type="primary" link @click="goToKeywords">
                     去「问题地图」挑选问题 →
                   </el-button>
-                  <el-button
-                    type="primary"
-                    link
-                    @click="goToCitability"
-                  >
+                  <el-button type="primary" link @click="goToCitability">
                     去可引用性评分 →
                   </el-button>
                 </div>
@@ -111,154 +110,153 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { DocumentChecked, QuestionFilled } from '@element-plus/icons-vue'
-import SchemaGeneratorForm from '@/components/SchemaGeneratorForm.vue'
-import { geoSchema, type SchemaPrefill, type SchemaResult } from '@/api/modules/geoSchema'
-import { geoBriefs } from '@/api/modules/geoBriefs'
-import { tryTakeHandoff } from '@/utils/handoff'
+import { ref, onMounted } from "vue";
+import { useRouter, useRoute } from "vue-router";
+import { DocumentChecked, QuestionFilled } from "@element-plus/icons-vue";
+import SchemaGeneratorForm from "@/components/SchemaGeneratorForm.vue";
+import { geoSchema, type SchemaPrefill } from "@/api/modules/geoSchema";
+import { geoBriefs } from "@/api/modules/geoBriefs";
+import { tryTakeHandoff } from "@/utils/handoff";
 
-const router = useRouter()
-const route = useRoute()
+const router = useRouter();
+const route = useRoute();
 
 // 状态
-const generating = ref(false)
-const formRef = ref<InstanceType<typeof SchemaGeneratorForm> | null>(null)
-const prefill = ref<SchemaPrefill>({})
-const sourceLabel = ref('')
+const generating = ref(false);
+const formRef = ref<InstanceType<typeof SchemaGeneratorForm> | null>(null);
+const prefill = ref<SchemaPrefill>({});
+const sourceLabel = ref("");
 
 // 加载预填数据
 async function loadPrefill() {
-  const query = route.query
+  const query = route.query;
 
   // 从 handoff 预填
-  const handoffKey = query.handoff as string | undefined
+  const handoffKey = query.handoff as string | undefined;
   if (handoffKey) {
-    const payload = tryTakeHandoff(handoffKey)
+    const payload = tryTakeHandoff(handoffKey);
     if (payload) {
       // 尝试从正文抽取 FAQ
       if (payload.content) {
         try {
-          const res = await geoSchema.extractFaq(payload.content)
+          const res = await geoSchema.extractFaq(payload.content);
           if (res.success && res.data?.faqs?.length) {
             prefill.value = {
-              type: 'FAQPage',
+              type: "FAQPage",
               title: payload.title,
               url: payload.url,
               faqs: res.data.faqs,
-              source: 'handoff',
-            }
-            sourceLabel.value = '发布前清单'
-            return
+              source: "handoff",
+            };
+            sourceLabel.value = "发布前清单";
+            return;
           }
         } catch (e) {
-          console.warn('抽取 FAQ 失败:', e)
+          console.warn("抽取 FAQ 失败:", e);
         }
       }
       // 没有抽取到 FAQ 但有正文，设为 FAQPage 类型让用户手动填写
       prefill.value = {
-        type: 'FAQPage',
+        type: "FAQPage",
         title: payload.title,
         url: payload.url,
-        source: 'handoff',
-      }
-      sourceLabel.value = '发布前清单'
-      return
+        source: "handoff",
+      };
+      sourceLabel.value = "发布前清单";
+      return;
     }
   }
 
   // 从 query 参数预填
   if (query.type) {
-    prefill.value.type = query.type as any
+    prefill.value.type = query.type as any;
   }
   if (query.title) {
-    prefill.value.title = query.title as string
+    prefill.value.title = query.title as string;
   }
   if (query.url) {
-    prefill.value.url = query.url as string
+    prefill.value.url = query.url as string;
   }
   if (query.date_published) {
-    prefill.value.date_published = query.date_published as string
+    prefill.value.date_published = query.date_published as string;
   }
   if (query.date_modified) {
-    prefill.value.date_modified = query.date_modified as string
+    prefill.value.date_modified = query.date_modified as string;
   }
   if (query.author_name) {
-    prefill.value.author_name = query.author_name as string
+    prefill.value.author_name = query.author_name as string;
   }
 
   // 从 Brief ID 预填问题
   if (query.brief_id) {
     try {
-      const res = await geoBriefs.get(Number(query.brief_id))
+      const res = await geoBriefs.get(Number(query.brief_id));
       if (res.success && res.data) {
-        const brief = res.data
+        const brief = res.data;
         prefill.value = {
           ...prefill.value,
-          type: 'FAQPage',
+          type: "FAQPage",
           title: brief.title,
           faqs: (brief.questions || []).map((q: any) => ({
-            question: q.text || q.question || '',
-            answer: q.notes || q.answer || '',
+            question: q.text || q.question || "",
+            answer: q.notes || q.answer || "",
           })),
-          source: 'brief',
-        }
-        sourceLabel.value = 'GEO Brief'
-        return
+          source: "brief",
+        };
+        sourceLabel.value = "GEO Brief";
+        return;
       }
     } catch (e) {
-      console.warn('加载 Brief 失败:', e)
+      console.warn("加载 Brief 失败:", e);
     }
   }
 
   // 根据来源设置标签
   if (query.source) {
     const sourceMap: Record<string, string> = {
-      citability: '可引用性评分',
-      audit: '网站审计',
-      brief: 'GEO Brief',
-      optimize: 'GEO 优化',
-    }
-    sourceLabel.value = sourceMap[query.source as string] || ''
+      citability: "可引用性评分",
+      audit: "网站审计",
+      brief: "GEO Brief",
+      optimize: "GEO 优化",
+    };
+    sourceLabel.value = sourceMap[query.source as string] || "";
   }
 }
 
 // 处理生成
 async function handleGenerate(payload: any) {
-  generating.value = true
+  generating.value = true;
 
   try {
-    const res = await geoSchema.generate(payload)
+    const res = await geoSchema.generate(payload);
     if (res.success && res.data) {
-      formRef.value?.setResult(res.data)
+      formRef.value?.setResult(res.data);
     } else {
-      formRef.value?.setError(res.message || '生成失败')
+      formRef.value?.setError(res.message || "生成失败");
     }
   } catch (error: any) {
-    const message = error.response?.data?.detail ||
-      error.message ||
-      '生成失败，请稍后重试'
-    formRef.value?.setError(message)
+    const message =
+      error.response?.data?.detail || error.message || "生成失败，请稍后重试";
+    formRef.value?.setError(message);
   } finally {
-    generating.value = false
+    generating.value = false;
   }
 }
 
 // 跳转到问题地图
 function goToKeywords() {
-  router.push('/seo/keywords?tab=questions')
+  router.push("/seo/keywords?tab=questions");
 }
 
 // 跳转到可引用性评分
 function goToCitability() {
-  router.push('/geo/citability')
+  router.push("/geo/citability");
 }
 
 // 初始化
 onMounted(() => {
-  loadPrefill()
-})
+  loadPrefill();
+});
 </script>
 
 <style scoped lang="scss">

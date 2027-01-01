@@ -1,366 +1,459 @@
 <template>
   <div class="seo-analyze page-background">
-
     <div class="page-track">
+      <div class="seo-analyze-container">
+        <div class="main-content-area">
+          <PageHeader
+            title="SEO 内容分析"
+            subtitle="综合评估内容的 SEO、可读性、情感与敏感词，获取优化建议"
+            :stats="headerStats"
+            :compact="true"
+          />
+        </div>
 
-    <div class="seo-analyze-container">
-      <div class="main-content-area">
-        <PageHeader
-          title="SEO 内容分析"
-          subtitle="综合评估内容的 SEO、可读性、情感与敏感词，获取优化建议"
-          :stats="headerStats"
-          :compact="true"
-        />
-      </div>
-
-      <!-- 输入表单 -->
-      <el-card class="input-card" shadow="never">
-        <el-form :model="form" label-position="top">
-          <el-form-item label="标题（可选）">
-            <el-input
-              v-model="form.title"
-              placeholder="输入内容标题，用于标题分析"
-              clearable
-            />
-          </el-form-item>
-          <el-form-item label="内容文本">
-            <el-input
-              v-model="form.content"
-              type="textarea"
-              :rows="8"
-              placeholder="粘贴或输入要分析的内容文本"
-              resize="vertical"
-            />
-          </el-form-item>
-          <el-form-item label="关键词（可选，回车添加）">
-            <el-input
-              v-model="keywordInput"
-              placeholder="输入关键词后回车"
-              @keyup.enter="addKeyword"
-              clearable
-            />
-            <div v-if="form.keywords.length" class="keyword-tags">
-              <el-tag
-                v-for="(kw, idx) in form.keywords"
-                :key="idx"
-                closable
-                @close="removeKeyword(idx)"
-                class="keyword-tag"
+        <!-- 输入表单 -->
+        <el-card class="input-card" shadow="never">
+          <el-form :model="form" label-position="top">
+            <el-form-item label="标题（可选）">
+              <el-input
+                v-model="form.title"
+                placeholder="输入内容标题，用于标题分析"
+                clearable
+              />
+            </el-form-item>
+            <el-form-item label="内容文本">
+              <el-input
+                v-model="form.content"
+                type="textarea"
+                :rows="8"
+                placeholder="粘贴或输入要分析的内容文本"
+                resize="vertical"
+              />
+            </el-form-item>
+            <el-form-item label="关键词（可选，回车添加）">
+              <el-input
+                v-model="keywordInput"
+                placeholder="输入关键词后回车"
+                clearable
+                @keyup.enter="addKeyword"
+              />
+              <div v-if="form.keywords.length" class="keyword-tags">
+                <el-tag
+                  v-for="(kw, idx) in form.keywords"
+                  :key="idx"
+                  closable
+                  class="keyword-tag"
+                  @close="removeKeyword(idx)"
+                >
+                  {{ kw }}
+                </el-tag>
+              </div>
+            </el-form-item>
+            <el-form-item>
+              <el-button
+                type="primary"
+                :loading="seoStore.loadingAnalyze"
+                :disabled="!form.content.trim()"
+                @click="handleAnalyze"
               >
-                {{ kw }}
-              </el-tag>
-            </div>
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              type="primary"
-              :loading="seoStore.loadingAnalyze"
-              :disabled="!form.content.trim()"
-              @click="handleAnalyze"
+                <el-icon><Search /></el-icon>
+                开始分析
+              </el-button>
+              <el-button @click="handleReset">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+
+        <!-- 结果区域 -->
+        <div class="result-section">
+          <!-- 骨架屏 -->
+          <SkeletonGrid
+            v-if="seoStore.loadingAnalyze && !seoStore.hasAnalyzeResult"
+            :count="4"
+            :columns="2"
+            :lines="4"
+            show-header
+          />
+
+          <!-- 空状态 -->
+          <el-empty
+            v-else-if="!seoStore.hasAnalyzeResult"
+            description="输入内容后点击「开始分析」查看结果"
+          />
+
+          <!-- 分析结果 -->
+          <div v-else class="result-grid">
+            <!-- 总分卡片 -->
+            <el-card
+              class="overall-card"
+              shadow="hover"
+              :class="getStaggerClass(0)"
+              :style="getStaggerStyle(0)"
             >
-              <el-icon><Search /></el-icon>
-              开始分析
-            </el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
-      </el-card>
-
-      <!-- 结果区域 -->
-      <div class="result-section">
-        <!-- 骨架屏 -->
-        <SkeletonGrid
-          v-if="seoStore.loadingAnalyze && !seoStore.hasAnalyzeResult"
-          :count="4"
-          :columns="2"
-          :lines="4"
-          show-header
-        />
-
-        <!-- 空状态 -->
-        <el-empty
-          v-else-if="!seoStore.hasAnalyzeResult"
-          description="输入内容后点击「开始分析」查看结果"
-        />
-
-        <!-- 分析结果 -->
-        <div v-else class="result-grid">
-          <!-- 总分卡片 -->
-          <el-card
-            class="overall-card"
-            shadow="hover"
-            :class="getStaggerClass(0)"
-            :style="getStaggerStyle(0)"
-          >
-            <div class="overall-score-wrap">
-              <div class="score-ring" :style="scoreRingStyle(seoStore.analyzeResult.overall_score)">
-                <span class="score-value">{{ seoStore.analyzeResult.overall_score }}</span>
-              </div>
-              <div class="overall-meta">
-                <div class="grade-label">{{ seoStore.analyzeResult.overall_grade }}</div>
-                <div class="overall-summary">{{ seoStore.analyzeResult.summary }}</div>
-              </div>
-            </div>
-          </el-card>
-
-          <!-- SEO 分项 -->
-          <el-card
-            class="sub-card"
-            shadow="hover"
-            :class="getStaggerClass(1)"
-            :style="getStaggerStyle(1)"
-          >
-            <template #header>
-              <div class="sub-header">
-                <span class="sub-title">SEO 评分</span>
-                <el-tag :type="scoreTagType(seoStore.analyzeResult.seo.score)" size="small">
-                  {{ seoStore.analyzeResult.seo.score }} · {{ seoStore.analyzeResult.seo.grade }}
-                </el-tag>
-              </div>
-            </template>
-            <el-progress
-              :percentage="seoStore.analyzeResult.seo.score"
-              :color="progressColor(seoStore.analyzeResult.seo.score)"
-              :stroke-width="8"
-            />
-            <div class="sub-section">
-              <div class="sub-label">标题分析</div>
-              <div v-if="seoStore.analyzeResult.seo.title.issues.length" class="issue-list">
+              <div class="overall-score-wrap">
                 <div
-                  v-for="(issue, i) in seoStore.analyzeResult.seo.title.issues"
-                  :key="i"
-                  class="issue-item"
+                  class="score-ring"
+                  :style="scoreRingStyle(seoStore.analyzeResult.overall_score)"
                 >
-                  <el-icon class="issue-icon"><WarningFilled /></el-icon>
-                  {{ issue }}
+                  <span class="score-value">{{
+                    seoStore.analyzeResult.overall_score
+                  }}</span>
                 </div>
-              </div>
-              <div v-else class="ok-item">
-                <el-icon class="ok-icon"><CircleCheckFilled /></el-icon>
-                标题长度合适
-              </div>
-            </div>
-            <div class="sub-section">
-              <div class="sub-label">关键词</div>
-              <div v-if="seoStore.analyzeResult.seo.keywords.issues.length" class="issue-list">
-                <div
-                  v-for="(issue, i) in seoStore.analyzeResult.seo.keywords.issues"
-                  :key="i"
-                  class="issue-item"
-                >
-                  <el-icon class="issue-icon"><WarningFilled /></el-icon>
-                  {{ issue }}
-                </div>
-              </div>
-              <div v-else class="ok-item">
-                <el-icon class="ok-icon"><CircleCheckFilled /></el-icon>
-                关键词密度合理
-              </div>
-            </div>
-          </el-card>
-
-          <!-- 可读性分项 -->
-          <el-card
-            class="sub-card"
-            shadow="hover"
-            :class="getStaggerClass(2)"
-            :style="getStaggerStyle(2)"
-          >
-            <template #header>
-              <div class="sub-header">
-                <span class="sub-title">可读性</span>
-                <el-tag :type="scoreTagType(seoStore.analyzeResult.readability.score)" size="small">
-                  {{ seoStore.analyzeResult.readability.score }} · {{ readabilityLevel }}
-                </el-tag>
-              </div>
-            </template>
-            <el-progress
-              :percentage="seoStore.analyzeResult.readability.score"
-              :color="progressColor(seoStore.analyzeResult.readability.score)"
-              :stroke-width="8"
-            />
-            <div class="sub-stats">
-              <div class="sub-stat">
-                <span class="stat-key">平均句长</span>
-                <span class="stat-val">{{ seoStore.analyzeResult.readability.avg_sentence_length }}</span>
-              </div>
-              <div class="sub-stat">
-                <span class="stat-key">平均词长</span>
-                <span class="stat-val">{{ seoStore.analyzeResult.readability.avg_word_length }}</span>
-              </div>
-              <div class="sub-stat">
-                <span class="stat-key">长句数</span>
-                <span class="stat-val">{{ seoStore.analyzeResult.readability.long_sentences_count }}</span>
-              </div>
-            </div>
-            <div v-if="seoStore.analyzeResult.readability.issues.length" class="issue-list">
-              <div
-                v-for="(issue, i) in seoStore.analyzeResult.readability.issues"
-                :key="i"
-                class="issue-item"
-              >
-                <el-icon class="issue-icon"><WarningFilled /></el-icon>
-                {{ issue }}
-              </div>
-            </div>
-          </el-card>
-
-          <!-- 情感 + 敏感词 -->
-          <el-card
-            class="sub-card"
-            shadow="hover"
-            :class="getStaggerClass(3)"
-            :style="getStaggerStyle(3)"
-          >
-            <template #header>
-              <div class="sub-header">
-                <span class="sub-title">情感与敏感词</span>
-              </div>
-            </template>
-            <div class="sub-section">
-              <div class="sub-label">情感倾向</div>
-              <div class="sentiment-row">
-                <el-tag :type="sentimentTagType(seoStore.analyzeResult.sentiment.sentiment)" size="small">
-                  {{ sentimentLabel }}
-                </el-tag>
-                <span class="sentiment-score">置信度 {{ seoStore.analyzeResult.sentiment.confidence }}</span>
-              </div>
-              <div class="sentiment-counts">
-                <span class="count-pos">正向词 {{ seoStore.analyzeResult.sentiment.positive_words }}</span>
-                <span class="count-neg">负向词 {{ seoStore.analyzeResult.sentiment.negative_words }}</span>
-              </div>
-            </div>
-            <div class="sub-section">
-              <div class="sub-label">敏感词检测</div>
-              <div v-if="seoStore.analyzeResult.sensitive.has_sensitive" class="sensitive-row">
-                <el-tag type="danger" size="small">风险</el-tag>
-                <span>检测到 {{ seoStore.analyzeResult.sensitive.count }} 个敏感词</span>
-                <div class="sensitive-words">
-                  <el-tag
-                    v-for="(w, i) in seoStore.analyzeResult.sensitive.words"
-                    :key="i"
-                    type="danger"
-                    size="small"
-                    class="sensitive-word"
-                  >
-                    {{ w }}
-                  </el-tag>
-                </div>
-              </div>
-              <div v-else class="ok-item">
-                <el-icon class="ok-icon"><CircleCheckFilled /></el-icon>
-                未检测到敏感词
-              </div>
-            </div>
-          </el-card>
-
-          <!-- 优化建议 -->
-          <el-card
-            v-if="seoStore.analyzeResult.suggestions?.length"
-            class="suggestions-card"
-            shadow="hover"
-            :class="getStaggerClass(4)"
-            :style="getStaggerStyle(4)"
-          >
-            <template #header>
-              <div class="sub-header">
-                <span class="sub-title">优化建议</span>
-              </div>
-            </template>
-            <div class="suggestion-list">
-              <div
-                v-for="(s, i) in suggestionItems"
-                :key="i"
-                class="suggestion-item"
-              >
-                <el-icon class="suggestion-icon"><InfoFilled /></el-icon>
-                <div class="suggestion-body">
-                  <div class="suggestion-text">{{ s.text }}</div>
-                  <div v-if="s.action" class="suggestion-action">建议动作：{{ s.action }}</div>
-                  <div class="suggestion-meta">
-                    <el-tag v-if="s.type" size="small" effect="plain">{{ getSuggestionTypeLabel(s.type) }}</el-tag>
-                    <el-tag
-                      v-if="s.priority"
-                      size="small"
-                      :type="priorityTagType(s.priority)"
-                      effect="plain"
-                    >
-                      {{ getPriorityLabel(s.priority) }}
-                    </el-tag>
+                <div class="overall-meta">
+                  <div class="grade-label">
+                    {{ seoStore.analyzeResult.overall_grade }}
+                  </div>
+                  <div class="overall-summary">
+                    {{ seoStore.analyzeResult.summary }}
                   </div>
                 </div>
               </div>
-            </div>
-          </el-card>
+            </el-card>
 
-          <!-- B-S3 ④ 评分口径说明：让「综合 75 C / SEO 39 F」两处分数可解释 -->
-          <el-card
-            v-if="seoStore.analyzeResult.scoring || seoStore.analyzeResult.score_note"
-            class="scoring-card"
-            shadow="hover"
-            :class="getStaggerClass(5)"
-            :style="getStaggerStyle(5)"
-          >
-            <template #header>
-              <div class="sub-header">
-                <span class="sub-title">评分口径说明</span>
-                <span class="card-tip-inline">综合分与 SEO 分来自不同分析器，口径与权重不同</span>
+            <!-- SEO 分项 -->
+            <el-card
+              class="sub-card"
+              shadow="hover"
+              :class="getStaggerClass(1)"
+              :style="getStaggerStyle(1)"
+            >
+              <template #header>
+                <div class="sub-header">
+                  <span class="sub-title">SEO 评分</span>
+                  <el-tag
+                    :type="scoreTagType(seoStore.analyzeResult.seo.score)"
+                    size="small"
+                  >
+                    {{ seoStore.analyzeResult.seo.score }} ·
+                    {{ seoStore.analyzeResult.seo.grade }}
+                  </el-tag>
+                </div>
+              </template>
+              <el-progress
+                :percentage="seoStore.analyzeResult.seo.score"
+                :color="progressColor(seoStore.analyzeResult.seo.score)"
+                :stroke-width="8"
+              />
+              <div class="sub-section">
+                <div class="sub-label">标题分析</div>
+                <div
+                  v-if="seoStore.analyzeResult.seo.title.issues.length"
+                  class="issue-list"
+                >
+                  <div
+                    v-for="(issue, i) in seoStore.analyzeResult.seo.title
+                      .issues"
+                    :key="i"
+                    class="issue-item"
+                  >
+                    <el-icon class="issue-icon"><WarningFilled /></el-icon>
+                    {{ issue }}
+                  </div>
+                </div>
+                <div v-else class="ok-item">
+                  <el-icon class="ok-icon"><CircleCheckFilled /></el-icon>
+                  标题长度合适
+                </div>
               </div>
-            </template>
+              <div class="sub-section">
+                <div class="sub-label">关键词</div>
+                <div
+                  v-if="seoStore.analyzeResult.seo.keywords.issues.length"
+                  class="issue-list"
+                >
+                  <div
+                    v-for="(issue, i) in seoStore.analyzeResult.seo.keywords
+                      .issues"
+                    :key="i"
+                    class="issue-item"
+                  >
+                    <el-icon class="issue-icon"><WarningFilled /></el-icon>
+                    {{ issue }}
+                  </div>
+                </div>
+                <div v-else class="ok-item">
+                  <el-icon class="ok-icon"><CircleCheckFilled /></el-icon>
+                  关键词密度合理
+                </div>
+              </div>
+            </el-card>
 
-            <div v-if="seoStore.analyzeResult.score_note" class="score-note" data-testid="score-note">
-              {{ seoStore.analyzeResult.score_note }}
-            </div>
-
-            <div class="scoring-grid">
+            <!-- 可读性分项 -->
+            <el-card
+              class="sub-card"
+              shadow="hover"
+              :class="getStaggerClass(2)"
+              :style="getStaggerStyle(2)"
+            >
+              <template #header>
+                <div class="sub-header">
+                  <span class="sub-title">可读性</span>
+                  <el-tag
+                    :type="
+                      scoreTagType(seoStore.analyzeResult.readability.score)
+                    "
+                    size="small"
+                  >
+                    {{ seoStore.analyzeResult.readability.score }} ·
+                    {{ readabilityLevel }}
+                  </el-tag>
+                </div>
+              </template>
+              <el-progress
+                :percentage="seoStore.analyzeResult.readability.score"
+                :color="progressColor(seoStore.analyzeResult.readability.score)"
+                :stroke-width="8"
+              />
+              <div class="sub-stats">
+                <div class="sub-stat">
+                  <span class="stat-key">平均句长</span>
+                  <span class="stat-val">{{
+                    seoStore.analyzeResult.readability.avg_sentence_length
+                  }}</span>
+                </div>
+                <div class="sub-stat">
+                  <span class="stat-key">平均词长</span>
+                  <span class="stat-val">{{
+                    seoStore.analyzeResult.readability.avg_word_length
+                  }}</span>
+                </div>
+                <div class="sub-stat">
+                  <span class="stat-key">长句数</span>
+                  <span class="stat-val">{{
+                    seoStore.analyzeResult.readability.long_sentences_count
+                  }}</span>
+                </div>
+              </div>
               <div
-                v-for="scope in scoreScopeList"
-                :key="scope.scope"
-                class="scoring-block"
-                :data-testid="`scoring-${scope.scope}`"
+                v-if="seoStore.analyzeResult.readability.issues.length"
+                class="issue-list"
               >
-                <div class="scoring-head">
-                  <el-tag size="small" effect="dark">{{ getScopeLabel(scope.scope) }}</el-tag>
-                  <span class="scoring-scope-code">{{ scope.scope }}</span>
-                </div>
-                <div class="scoring-hint">{{ getScopeScoreHint(scope.scope) }}</div>
-
-                <div v-if="scope.formula" class="scoring-formula">
-                  <span class="formula-label">权重算式</span>
-                  <code class="formula-text">{{ scope.formula }}</code>
-                </div>
-
-                <div v-if="scope.weights.length" class="scoring-weights">
-                  <span class="weights-label">权重</span>
-                  <span v-for="w in scope.weights" :key="w.key" class="weight-item">
-                    {{ w.label }} {{ w.value }}
-                  </span>
-                </div>
-
-                <div v-if="scope.components.length" class="scoring-components">
-                  <span class="weights-label">分项得分</span>
-                  <span v-for="c in scope.components" :key="c.key" class="component-item">
-                    {{ c.label }} {{ c.value }}
-                  </span>
+                <div
+                  v-for="(issue, i) in seoStore.analyzeResult.readability
+                    .issues"
+                  :key="i"
+                  class="issue-item"
+                >
+                  <el-icon class="issue-icon"><WarningFilled /></el-icon>
+                  {{ issue }}
                 </div>
               </div>
-            </div>
+            </el-card>
 
-            <div v-if="!scoreScopeList.length" class="scoring-missing" data-testid="scoring-missing">
-              后端未返回评分口径（scoring_scope / 权重算式），当前无法解释两处分数的差异，已如实标注而不是合并为一个数。
-            </div>
-          </el-card>
+            <!-- 情感 + 敏感词 -->
+            <el-card
+              class="sub-card"
+              shadow="hover"
+              :class="getStaggerClass(3)"
+              :style="getStaggerStyle(3)"
+            >
+              <template #header>
+                <div class="sub-header">
+                  <span class="sub-title">情感与敏感词</span>
+                </div>
+              </template>
+              <div class="sub-section">
+                <div class="sub-label">情感倾向</div>
+                <div class="sentiment-row">
+                  <el-tag
+                    :type="
+                      sentimentTagType(
+                        seoStore.analyzeResult.sentiment.sentiment,
+                      )
+                    "
+                    size="small"
+                  >
+                    {{ sentimentLabel }}
+                  </el-tag>
+                  <span class="sentiment-score"
+                    >置信度
+                    {{ seoStore.analyzeResult.sentiment.confidence }}</span
+                  >
+                </div>
+                <div class="sentiment-counts">
+                  <span class="count-pos"
+                    >正向词
+                    {{ seoStore.analyzeResult.sentiment.positive_words }}</span
+                  >
+                  <span class="count-neg"
+                    >负向词
+                    {{ seoStore.analyzeResult.sentiment.negative_words }}</span
+                  >
+                </div>
+              </div>
+              <div class="sub-section">
+                <div class="sub-label">敏感词检测</div>
+                <div
+                  v-if="seoStore.analyzeResult.sensitive.has_sensitive"
+                  class="sensitive-row"
+                >
+                  <el-tag type="danger" size="small">风险</el-tag>
+                  <span
+                    >检测到
+                    {{ seoStore.analyzeResult.sensitive.count }} 个敏感词</span
+                  >
+                  <div class="sensitive-words">
+                    <el-tag
+                      v-for="(w, i) in seoStore.analyzeResult.sensitive.words"
+                      :key="i"
+                      type="danger"
+                      size="small"
+                      class="sensitive-word"
+                    >
+                      {{ w }}
+                    </el-tag>
+                  </div>
+                </div>
+                <div v-else class="ok-item">
+                  <el-icon class="ok-icon"><CircleCheckFilled /></el-icon>
+                  未检测到敏感词
+                </div>
+              </div>
+            </el-card>
+
+            <!-- 优化建议 -->
+            <el-card
+              v-if="seoStore.analyzeResult.suggestions?.length"
+              class="suggestions-card"
+              shadow="hover"
+              :class="getStaggerClass(4)"
+              :style="getStaggerStyle(4)"
+            >
+              <template #header>
+                <div class="sub-header">
+                  <span class="sub-title">优化建议</span>
+                </div>
+              </template>
+              <div class="suggestion-list">
+                <div
+                  v-for="(s, i) in suggestionItems"
+                  :key="i"
+                  class="suggestion-item"
+                >
+                  <el-icon class="suggestion-icon"><InfoFilled /></el-icon>
+                  <div class="suggestion-body">
+                    <div class="suggestion-text">{{ s.text }}</div>
+                    <div v-if="s.action" class="suggestion-action">
+                      建议动作：{{ s.action }}
+                    </div>
+                    <div class="suggestion-meta">
+                      <el-tag v-if="s.type" size="small" effect="plain">{{
+                        getSuggestionTypeLabel(s.type)
+                      }}</el-tag>
+                      <el-tag
+                        v-if="s.priority"
+                        size="small"
+                        :type="priorityTagType(s.priority)"
+                        effect="plain"
+                      >
+                        {{ getPriorityLabel(s.priority) }}
+                      </el-tag>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </el-card>
+
+            <!-- B-S3 ④ 评分口径说明：让「综合 75 C / SEO 39 F」两处分数可解释 -->
+            <el-card
+              v-if="
+                seoStore.analyzeResult.scoring ||
+                seoStore.analyzeResult.score_note
+              "
+              class="scoring-card"
+              shadow="hover"
+              :class="getStaggerClass(5)"
+              :style="getStaggerStyle(5)"
+            >
+              <template #header>
+                <div class="sub-header">
+                  <span class="sub-title">评分口径说明</span>
+                  <span class="card-tip-inline"
+                    >综合分与 SEO 分来自不同分析器，口径与权重不同</span
+                  >
+                </div>
+              </template>
+
+              <div
+                v-if="seoStore.analyzeResult.score_note"
+                class="score-note"
+                data-testid="score-note"
+              >
+                {{ seoStore.analyzeResult.score_note }}
+              </div>
+
+              <div class="scoring-grid">
+                <div
+                  v-for="scope in scoreScopeList"
+                  :key="scope.scope"
+                  class="scoring-block"
+                  :data-testid="`scoring-${scope.scope}`"
+                >
+                  <div class="scoring-head">
+                    <el-tag size="small" effect="dark">{{
+                      getScopeLabel(scope.scope)
+                    }}</el-tag>
+                    <span class="scoring-scope-code">{{ scope.scope }}</span>
+                  </div>
+                  <div class="scoring-hint">
+                    {{ getScopeScoreHint(scope.scope) }}
+                  </div>
+
+                  <div v-if="scope.formula" class="scoring-formula">
+                    <span class="formula-label">权重算式</span>
+                    <code class="formula-text">{{ scope.formula }}</code>
+                  </div>
+
+                  <div v-if="scope.weights.length" class="scoring-weights">
+                    <span class="weights-label">权重</span>
+                    <span
+                      v-for="w in scope.weights"
+                      :key="w.key"
+                      class="weight-item"
+                    >
+                      {{ w.label }} {{ w.value }}
+                    </span>
+                  </div>
+
+                  <div
+                    v-if="scope.components.length"
+                    class="scoring-components"
+                  >
+                    <span class="weights-label">分项得分</span>
+                    <span
+                      v-for="c in scope.components"
+                      :key="c.key"
+                      class="component-item"
+                    >
+                      {{ c.label }} {{ c.value }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div
+                v-if="!scoreScopeList.length"
+                class="scoring-missing"
+                data-testid="scoring-missing"
+              >
+                后端未返回评分口径（scoring_scope /
+                权重算式），当前无法解释两处分数的差异，已如实标注而不是合并为一个数。
+              </div>
+            </el-card>
+          </div>
         </div>
       </div>
     </div>
-  
-    </div>
-</div>
+  </div>
 </template>
 
 <script setup>
 import { ref, computed, reactive, toRef } from "vue";
-import { WarningFilled, CircleCheckFilled, InfoFilled } from "@element-plus/icons-vue";
+import {
+  WarningFilled,
+  CircleCheckFilled,
+  InfoFilled,
+} from "@element-plus/icons-vue";
 import SkeletonGrid from "@/components/SkeletonGrid.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import { useStaggerAnimation } from "@/composables/useStaggerAnimation";
@@ -377,7 +470,9 @@ import {
 const seoStore = useSeoStore();
 
 // B-S3 ①：建议结构化渲染（⛔ 不再 `{{ s }}` 直出，JSON 串会被拆成可读字段）
-const suggestionItems = computed(() => buildSuggestionItems(seoStore.analyzeResult));
+const suggestionItems = computed(() =>
+  buildSuggestionItems(seoStore.analyzeResult),
+);
 
 // B-S3 ④：两套评分口径（后端回传 scoring，不在前端自造权重）
 const scoreScopes = computed(() => buildScoreScopes(seoStore.analyzeResult));
@@ -396,8 +491,16 @@ function priorityTagType(priority) {
 
 // 页面头部统计
 const headerStats = computed(() => [
-  { value: seoStore.analyzeResult?.seo?.score || '-', label: 'SEO 得分', type: 'info' },
-  { value: seoStore.analyzeResult?.readability?.score || '-', label: '可读性', type: 'primary' },
+  {
+    value: seoStore.analyzeResult?.seo?.score || "-",
+    label: "SEO 得分",
+    type: "info",
+  },
+  {
+    value: seoStore.analyzeResult?.readability?.score || "-",
+    label: "可读性",
+    type: "primary",
+  },
 ]);
 
 const form = reactive({
@@ -409,7 +512,7 @@ const keywordInput = ref("");
 
 const { getStaggerClass, getStaggerStyle } = useStaggerAnimation(
   toRef(seoStore, "analyzeResult"),
-  { type: "scale", delay: 0.05, maxItems: 8 }
+  { type: "scale", delay: 0.05, maxItems: 8 },
 );
 
 const readabilityLevel = computed(() => {
@@ -442,7 +545,11 @@ function scoreTagType(score) {
 }
 
 function sentimentTagType(sentiment) {
-  return sentiment === "positive" ? "success" : sentiment === "negative" ? "danger" : "info";
+  return sentiment === "positive"
+    ? "success"
+    : sentiment === "negative"
+      ? "danger"
+      : "info";
 }
 
 function addKeyword() {

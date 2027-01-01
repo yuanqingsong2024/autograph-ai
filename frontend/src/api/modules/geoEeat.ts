@@ -132,20 +132,30 @@ export interface AnalyzeParams {
 }
 
 /** 分析 E-E-A-T（只检测不落库） */
-export async function analyzeEEAT(params: AnalyzeParams): Promise<EEATAnalysis> {
-  const res = await service.post<{ success: boolean; data: EEATAnalysis }>("/geo/eeat/analyze", params);
+export async function analyzeEEAT(
+  params: AnalyzeParams,
+): Promise<EEATAnalysis> {
+  const res = await service.post<{ success: boolean; data: EEATAnalysis }>(
+    "/geo/eeat/analyze",
+    params,
+  );
   return res.data.data;
 }
 
 /** 创建清单 */
-export async function createChecklist(params: AnalyzeParams & { source?: string; content_id?: number }): Promise<{
+export async function createChecklist(
+  params: AnalyzeParams & { source?: string; content_id?: number },
+): Promise<{
   id: number;
   overall_score: number;
   done_count: number;
   total_items: number;
   updated_at: string;
 }> {
-  const res = await service.post<{ success: boolean; data: any }>("/geo/eeat/checklists", params);
+  const res = await service.post<{ success: boolean; data: any }>(
+    "/geo/eeat/checklists",
+    params,
+  );
   return res.data.data;
 }
 
@@ -158,13 +168,18 @@ export async function listChecklists(params?: {
   total: number;
   items: EEATChecklist[];
 }> {
-  const res = await service.get<{ success: boolean; data: { total: number; items: EEATChecklist[] } }>("/geo/eeat/checklists", { params });
+  const res = await service.get<{
+    success: boolean;
+    data: { total: number; items: EEATChecklist[] };
+  }>("/geo/eeat/checklists", { params });
   return res.data.data;
 }
 
 /** 获取单个清单 */
 export async function getChecklist(id: number): Promise<EEATChecklist> {
-  const res = await service.get<{ success: boolean; data: EEATChecklist }>(`/geo/eeat/checklists/${id}`);
+  const res = await service.get<{ success: boolean; data: EEATChecklist }>(
+    `/geo/eeat/checklists/${id}`,
+  );
   return res.data.data;
 }
 
@@ -173,10 +188,16 @@ export async function updateChecklist(
   id: number,
   params: {
     title?: string;
-    item_states?: Record<string, { state: "todo" | "done" | "na"; note?: string }>;
-  }
+    item_states?: Record<
+      string,
+      { state: "todo" | "done" | "na"; note?: string }
+    >;
+  },
 ): Promise<EEATChecklist> {
-  const res = await service.patch<{ success: boolean; data: EEATChecklist }>(`/geo/eeat/checklists/${id}`, params);
+  const res = await service.patch<{ success: boolean; data: EEATChecklist }>(
+    `/geo/eeat/checklists/${id}`,
+    params,
+  );
   return res.data.data;
 }
 
@@ -186,9 +207,12 @@ export async function reanalyzeChecklist(
   params?: {
     content?: string;
     metadata?: EEATMetadata;
-  }
+  },
 ): Promise<EEATChecklist> {
-  const res = await service.post<{ success: boolean; data: EEATChecklist }>(`/geo/eeat/checklists/${id}/reanalyze`, params || {});
+  const res = await service.post<{ success: boolean; data: EEATChecklist }>(
+    `/geo/eeat/checklists/${id}/reanalyze`,
+    params || {},
+  );
   return res.data.data;
 }
 
@@ -212,7 +236,12 @@ export async function getEEATSummary(): Promise<{
     success: boolean;
     data: {
       sample_count: number;
-      avg: { experience: number; expertise: number; authoritativeness: number; trustworthiness: number } | null;
+      avg: {
+        experience: number;
+        expertise: number;
+        authoritativeness: number;
+        trustworthiness: number;
+      } | null;
       latest_updated_at: string | null;
     };
   }>("/geo/eeat/summary");

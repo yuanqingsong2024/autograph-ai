@@ -1,26 +1,70 @@
 <template>
   <div class="hot-topics-panel">
-    <div v-if="warning || status === 'degraded' || status === 'mock'" class="source-warning">
-      {{ warning || (status === 'mock' ? '当前显示示例话题' : '当前显示缓存数据，实时数据暂不可用') }}
+    <div
+      v-if="warning || status === 'degraded' || status === 'mock'"
+      class="source-warning"
+    >
+      {{
+        warning ||
+        (status === "mock"
+          ? "当前显示示例话题"
+          : "当前显示缓存数据，实时数据暂不可用")
+      }}
     </div>
     <!-- 头部操作栏 -->
     <div class="analysis-toolbar">
-      <button class="analyze-btn" :disabled="analysisStatus === 'loading' || !hasTopics" @click="handleAnalyze">
-        {{ analysisStatus === 'loading' ? 'AI 分析中...' : 'AI 分析热点' }}
+      <button
+        class="analyze-btn"
+        :disabled="analysisStatus === 'loading' || !hasTopics"
+        @click="handleAnalyze"
+      >
+        {{ analysisStatus === "loading" ? "AI 分析中..." : "AI 分析热点" }}
       </button>
-      <span v-if="analysisStatus === 'completed'" class="analysis-status">分析完成</span>
-      <span v-else-if="analysisStatus === 'partial'" class="analysis-status">分析部分完成</span>
-      <span v-else-if="analysisStatus === 'unavailable'" class="analysis-status">分析暂不可用</span>
+      <span v-if="analysisStatus === 'completed'" class="analysis-status"
+        >分析完成</span
+      >
+      <span v-else-if="analysisStatus === 'partial'" class="analysis-status"
+        >分析部分完成</span
+      >
+      <span v-else-if="analysisStatus === 'unavailable'" class="analysis-status"
+        >分析暂不可用</span
+      >
     </div>
     <div v-if="analysis" class="analysis-result">
       <strong>SEO/GEO 建议</strong>
       <p v-if="analysis.summary">{{ analysis.summary }}</p>
       <p v-if="analysis.seo_title">SEO 标题：{{ analysis.seo_title }}</p>
-      <ul><li v-for="item in [...analysis.seo_keywords, ...analysis.geo_suggestions]" :key="item">{{ item }}</li></ul>
-      <div v-if="analysis.source_items.length" class="analysis-sources">来源：<a v-for="source in analysis.source_items" :key="source.url" :href="source.url" target="_blank">{{ source.title }}</a></div>
-      <button class="create-btn" @click="handleCreateFromTopic">使用此热点创作</button>
+      <ul>
+        <li
+          v-for="item in [
+            ...analysis.seo_keywords,
+            ...analysis.geo_suggestions,
+          ]"
+          :key="item"
+        >
+          {{ item }}
+        </li>
+      </ul>
+      <div v-if="analysis.source_items.length" class="analysis-sources">
+        来源：<a
+          v-for="source in analysis.source_items"
+          :key="source.url"
+          :href="source.url"
+          target="_blank"
+          >{{ source.title }}</a
+        >
+      </div>
+      <button class="create-btn" @click="handleCreateFromTopic">
+        使用此热点创作
+      </button>
     </div>
-    <button v-else-if="hasTopics" class="create-btn" @click="handleCreateFromTopic">使用此热点创作</button>
+    <button
+      v-else-if="hasTopics"
+      class="create-btn"
+      @click="handleCreateFromTopic"
+    >
+      使用此热点创作
+    </button>
     <div class="header-bar">
       <div class="platform-filter">
         <el-select
@@ -432,12 +476,32 @@ onMounted(() => {
   background: transparent;
   cursor: pointer;
 }
-.analyze-btn:disabled { opacity: .6; cursor: not-allowed; }
-.analysis-status { font-size: 12px; color: var(--color-text-secondary, #909399); }
-.analysis-result { padding: 10px; border-radius: 8px; background: rgba(64,158,255,.06); font-size: 12px; }
-.analysis-result ul { margin: 6px 0; padding-left: 18px; }
-.analysis-sources { display: flex; gap: 8px; flex-wrap: wrap; }
-.analysis-sources a { color: var(--el-color-primary); }
+.analyze-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.analysis-status {
+  font-size: 12px;
+  color: var(--color-text-secondary, #909399);
+}
+.analysis-result {
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(64, 158, 255, 0.06);
+  font-size: 12px;
+}
+.analysis-result ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.analysis-sources {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.analysis-sources a {
+  color: var(--el-color-primary);
+}
 
 .source-warning {
   padding: 8px 10px;

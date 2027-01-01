@@ -11,13 +11,13 @@
             :compact="true"
           >
             <template #extra>
-              <el-button size="small" @click="goBack" data-testid="back-config"
+              <el-button size="small" data-testid="back-config" @click="goBack"
                 >配置页</el-button
               >
               <el-button
                 size="small"
-                @click="openEdit"
                 data-testid="edit-tracker"
+                @click="openEdit"
                 >编辑</el-button
               >
               <el-button
@@ -405,7 +405,7 @@ import {
   type TrackerRow,
   type TrendData,
 } from "@/api/modules/aiVisibility";
-import { listBrands, listQuestionSets } from "@/api/modules/geo_trusted";
+import { listBrands } from "@/api/modules/geo_trusted";
 import {
   SCHEDULE_LABELS,
   ENGINE_LABELS,
@@ -517,7 +517,7 @@ async function loadDetail(trackerIdValue: number): Promise<void> {
     }
     const detail = await getTrackerDetail(trackerIdValue);
     tracker.value = detail;
-    await loadBrandsForMeta(detail.tracker.campaign_id);
+    await loadBrandsForMeta();
   } catch (err) {
     detailError.value = parseApiError(err).message || "追踪器加载失败";
   } finally {
@@ -525,7 +525,7 @@ async function loadDetail(trackerIdValue: number): Promise<void> {
   }
 }
 
-async function loadBrandsForMeta(campaignId: number): Promise<void> {
+async function loadBrandsForMeta(): Promise<void> {
   try {
     const paginated = await listBrands({ limit: 100, offset: 0 });
     const items = Array.isArray(paginated)

@@ -27,85 +27,88 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import SchemaGeneratorForm from './SchemaGeneratorForm.vue'
-import type { SchemaPrefill, SchemaResult } from '@/api/modules/geoSchema'
+import { ref, watch } from "vue";
+import SchemaGeneratorForm from "./SchemaGeneratorForm.vue";
+import type { SchemaPrefill, SchemaResult } from "@/api/modules/geoSchema";
 
 // Props
 interface Props {
-    modelValue: boolean
-    prefill?: SchemaPrefill
-    title?: string
-    size?: string
-    direction?: 'ltr' | 'rtl' | 'ttb' | 'btt'
+  modelValue: boolean;
+  prefill?: SchemaPrefill;
+  title?: string;
+  size?: string;
+  direction?: "ltr" | "rtl" | "ttb" | "btt";
 }
 
 const props = withDefaults(defineProps<Props>(), {
-    prefill: () => ({}),
-    title: '生成 Schema 结构化数据',
-    size: '600px',
-    direction: 'rtl',
-})
+  prefill: () => ({}),
+  title: "生成 Schema 结构化数据",
+  size: "600px",
+  direction: "rtl",
+});
 
 // Emits
 const emit = defineEmits<{
-    'update:modelValue': [value: boolean]
-    'update:generating': [value: boolean]
-    generate: [payload: any]
-    success: [result: SchemaResult]
-}>()
+  "update:modelValue": [value: boolean];
+  "update:generating": [value: boolean];
+  generate: [payload: any];
+  success: [result: SchemaResult];
+}>();
 
 // 状态
-const visible = ref(props.modelValue)
-const generating = ref(false)
-const formRef = ref<InstanceType<typeof SchemaGeneratorForm> | null>(null)
+const visible = ref(props.modelValue);
+const generating = ref(false);
+const formRef = ref<InstanceType<typeof SchemaGeneratorForm> | null>(null);
 
 // 监听 modelValue
-watch(() => props.modelValue, (val) => {
-    visible.value = val
-})
+watch(
+  () => props.modelValue,
+  (val) => {
+    visible.value = val;
+  },
+);
 
 watch(visible, (val) => {
-    emit('update:modelValue', val)
-})
+  emit("update:modelValue", val);
+});
 
 // 处理生成
 async function handleGenerate(payload: any) {
-    emit('generate', payload)
+  emit("generate", payload);
 }
 
 // 设置结果
 function setResult(result: SchemaResult | null) {
-    formRef.value?.setResult(result)
+  formRef.value?.setResult(result);
 }
 
 // 设置错误
 function setError(error: string) {
-    formRef.value?.setError(error)
+  formRef.value?.setError(error);
 }
 
 // 关闭前处理
 function handleClose(done: () => void) {
-    done()
+  done();
 }
 
-defineExpose({ setResult, setError })
+defineExpose({ setResult, setError });
 </script>
 
 <style scoped lang="scss">
 .drawer-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .drawer-title {
-    font-weight: 600;
-    font-size: 16px;
+  font-weight: 600;
+  font-size: 16px;
 }
 
 .drawer-body {
-    height: 100%;
-    overflow-y: auto;
+  height: 100%;
+  overflow-y: auto;
 }
 </style>

@@ -139,7 +139,10 @@ describe("A-G1 · 入场动画只在首次加载生效（CSS 契约）", () => {
       const declaring = pageHeaderRules.filter((r) =>
         new RegExp(`animation:\\s*${animation}\\b`).test(r.body),
       );
-      expect(declaring.length, `${selector} 的 ${animation} 应至少有一处声明`).toBeGreaterThan(0);
+      expect(
+        declaring.length,
+        `${selector} 的 ${animation} 应至少有一处声明`,
+      ).toBeGreaterThan(0);
 
       // 每一处都必须带首次加载前缀，否则每次进页面都会淡入
       const unconditional = declaring.filter((r) =>
@@ -166,7 +169,12 @@ describe("A-G1 · 入场动画只在首次加载生效（CSS 契约）", () => {
       const gated = rule.selectors.every((s) => s.includes(GATE));
       if (gated) continue; // 首次加载专用规则里写 opacity 是允许的
       for (const sel of rule.selectors) {
-        if (!targets.some((t) => new RegExp(`${t.replace(".", "\\.")}\\b`).test(sel))) continue;
+        if (
+          !targets.some((t) =>
+            new RegExp(`${t.replace(".", "\\.")}\\b`).test(sel),
+          )
+        )
+          continue;
         if (/(^|;)\s*opacity\s*:\s*0(\.0*)?\s*(;|$)/.test(rule.body)) {
           offenders.push(`${sel} { opacity: 0 }`);
         }
@@ -206,22 +214,40 @@ describe("A-G1 · 入场动画只在首次加载生效（CSS 契约）", () => {
   it("page-header.css：背景装饰动画仍是 infinite ambient（不得被误挂首次加载前缀而冻结）", () => {
     // 反向锁住上一条的豁免边界：装饰动画一旦被人顺手改成「只播一次」，
     // 背景会在首次加载后静止，视觉上同样是回归。这里必须显式确认它们仍是 infinite。
-    const ambient = [".header-background .header-gradient", ".header-background .header-pattern"];
+    const ambient = [
+      ".header-background .header-gradient",
+      ".header-background .header-pattern",
+    ];
     for (const selector of ambient) {
-      const rules = pageHeaderRules.filter((r) => r.selectors.includes(selector));
+      const rules = pageHeaderRules.filter((r) =>
+        r.selectors.includes(selector),
+      );
       expect(rules.length, `${selector} 规则缺失`).toBeGreaterThan(0);
       const declared = rules
         .filter((r) => /animation\s*:/.test(r.body))
         // @media (prefers-reduced-motion) 里的 `animation: none !important` 是关动画，不算声明
         .filter((r) => !/animation\s*:\s*none\b/.test(r.body));
-      expect(declared.length, `${selector} 没有 animation 声明`).toBeGreaterThan(0);
+      expect(
+        declared.length,
+        `${selector} 没有 animation 声明`,
+      ).toBeGreaterThan(0);
       const allInfinite = declared.every((r) =>
-        (r.body.match(/animation\s*:\s*([^;]+)/g) ?? []).every((d) => /\binfinite\b/.test(d)),
+        (r.body.match(/animation\s*:\s*([^;]+)/g) ?? []).every((d) =>
+          /\binfinite\b/.test(d),
+        ),
       );
-      expect(allInfinite, `${selector} 的背景动画被改成了 one-shot（会冻结）`).toBe(true);
+      expect(
+        allInfinite,
+        `${selector} 的背景动画被改成了 one-shot（会冻结）`,
+      ).toBe(true);
       // 且不得被误挂首次加载前缀（reduced-motion 的 none 规则不在此列）
-      const gated = declared.filter((r) => r.selectors.some((s) => s.includes(GATE)));
-      expect(gated.map((r) => r.selectors.join(", ")), `${selector} 不应挂首次加载前缀`).toEqual([]);
+      const gated = declared.filter((r) =>
+        r.selectors.some((s) => s.includes(GATE)),
+      );
+      expect(
+        gated.map((r) => r.selectors.join(", ")),
+        `${selector} 不应挂首次加载前缀`,
+      ).toEqual([]);
     }
   });
 
@@ -234,8 +260,12 @@ describe("A-G1 · 入场动画只在首次加载生效（CSS 契约）", () => {
     "%s：卡片入场动画只挂在首次加载条件下",
     (relPath) => {
       const rules = parseRules(styleBlocks(read(relPath)));
-      const declaring = rules.filter((r) => /animation:\s*slideInFade\b/.test(r.body));
-      expect(declaring.length, "slideInFade 应至少有一处声明").toBeGreaterThan(0);
+      const declaring = rules.filter((r) =>
+        /animation:\s*slideInFade\b/.test(r.body),
+      );
+      expect(declaring.length, "slideInFade 应至少有一处声明").toBeGreaterThan(
+        0,
+      );
 
       const unconditional = declaring.filter((r) =>
         r.selectors.some((s) => !s.includes(GATE)),
@@ -248,14 +278,27 @@ describe("A-G1 · 入场动画只在首次加载生效（CSS 契约）", () => {
   );
 
   it("OverviewTab：交错入场在无动画时 opacity 必须为 1（否则动画关掉后卡片永久透明）", () => {
-    const rules = parseRules(styleBlocks(read("../../views/Dashboard/components/OverviewTab.vue")));
-    const staggerRules = rules.filter((r) => r.selectors.some((s) => /\.stagger-enter\b/.test(s)));
+    const rules = parseRules(
+      styleBlocks(read("../../views/Dashboard/components/OverviewTab.vue")),
+    );
+    const staggerRules = rules.filter((r) =>
+      r.selectors.some((s) => /\.stagger-enter\b/.test(s)),
+    );
     expect(staggerRules.length).toBeGreaterThan(0);
 
-    const ungated = staggerRules.filter((r) => r.selectors.every((s) => !s.includes(GATE)));
-    expect(ungated.length, ".stagger-enter 应有无前缀的基础规则给出静态可见态").toBeGreaterThan(0);
-    const hasVisibleBase = ungated.some((r) => /opacity\s*:\s*1\b/.test(r.body));
-    expect(hasVisibleBase, ".stagger-enter 无动画时缺少 opacity:1 基线").toBe(true);
+    const ungated = staggerRules.filter((r) =>
+      r.selectors.every((s) => !s.includes(GATE)),
+    );
+    expect(
+      ungated.length,
+      ".stagger-enter 应有无前缀的基础规则给出静态可见态",
+    ).toBeGreaterThan(0);
+    const hasVisibleBase = ungated.some((r) =>
+      /opacity\s*:\s*1\b/.test(r.body),
+    );
+    expect(hasVisibleBase, ".stagger-enter 无动画时缺少 opacity:1 基线").toBe(
+      true,
+    );
   });
 });
 
@@ -282,7 +325,9 @@ describe("A-G1 · Layout 接线（过渡名在首次入场后置空）", () => {
 
   it("Layout 的 fade-transform 样式也带首次加载前缀（双保险）", () => {
     const rules = parseRules(styleBlocks(layoutSfc));
-    const declaring = rules.filter((r) => /fade-transform-/.test(r.selectors.join(",")));
+    const declaring = rules.filter((r) =>
+      /fade-transform-/.test(r.selectors.join(",")),
+    );
     expect(declaring.length).toBeGreaterThan(0);
     const unconditional = declaring.filter((r) =>
       r.selectors.some((s) => !s.includes(GATE)),
@@ -298,12 +343,16 @@ describe("A-G1 · Layout 接线（过渡名在首次入场后置空）", () => {
 
     // 根因：`#loading` 上挂着 15s 无限循环的 gradient-animation 会动 opacity，
     // CSS 动画优先级高于 transition ⇒ 只写 opacity:0 压不住，必须先停动画。
-    expect(body, "淡出规则必须 animation: none 停掉循环动画").toMatch(/animation:\s*none/);
-    expect(body, "首屏淡出不应再 blur（原来 blur(10px) 让整页糊约 1 秒）").not.toMatch(
-      /filter:\s*blur/,
+    expect(body, "淡出规则必须 animation: none 停掉循环动画").toMatch(
+      /animation:\s*none/,
     );
-    expect(body, "首屏淡出不应再 scale(1.05)（放大叠加过渡放大了发白感）").not.toMatch(
-      /transform:\s*scale/,
-    );
+    expect(
+      body,
+      "首屏淡出不应再 blur（原来 blur(10px) 让整页糊约 1 秒）",
+    ).not.toMatch(/filter:\s*blur/);
+    expect(
+      body,
+      "首屏淡出不应再 scale(1.05)（放大叠加过渡放大了发白感）",
+    ).not.toMatch(/transform:\s*scale/);
   });
 });

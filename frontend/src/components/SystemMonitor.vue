@@ -5,10 +5,17 @@
         <div class="monitor-header">
           <div class="monitor-header-left">
             <span class="monitor-title">系统监控</span>
-            <span class="monitor-subtitle">服务调用 · 成本 · 告警 · 系统资源</span>
+            <span class="monitor-subtitle"
+              >服务调用 · 成本 · 告警 · 系统资源</span
+            >
           </div>
           <div class="monitor-header-actions">
-            <el-select v-model="costPeriod" size="small" style="width: 110px" @change="loadCost">
+            <el-select
+              v-model="costPeriod"
+              size="small"
+              style="width: 110px"
+              @change="loadCost"
+            >
               <el-option label="今日" value="day" />
               <el-option label="本月" value="month" />
             </el-select>
@@ -36,31 +43,53 @@
               :percentage="cpuPercentRounded"
               :show-text="false"
               :stroke-width="6"
-              :color="system.cpu && system.cpu.percent_total > 80 ? '#e74c3c' : '#2ecc71'"
+              :color="
+                system.cpu && system.cpu.percent_total > 80
+                  ? '#e74c3c'
+                  : '#2ecc71'
+              "
             />
           </div>
           <div class="overview-item">
             <div class="ov-label">内存使用</div>
-            <div class="ov-value">{{ system.memory ? Math.round(system.memory.percent) : '-' }}%</div>
+            <div class="ov-value">
+              {{ system.memory ? Math.round(system.memory.percent) : "-" }}%
+            </div>
             <el-progress
-              :percentage="system.memory ? Math.round(system.memory.percent) : 0"
+              :percentage="
+                system.memory ? Math.round(system.memory.percent) : 0
+              "
               :stroke-width="6"
-              :color="system.memory && system.memory.percent > 85 ? '#e74c3c' : '#2ecc71'"
+              :color="
+                system.memory && system.memory.percent > 85
+                  ? '#e74c3c'
+                  : '#2ecc71'
+              "
             />
           </div>
           <div class="overview-item">
             <div class="ov-label">磁盘使用</div>
-            <div class="ov-value">{{ system.disk ? Math.round(system.disk.percent) : '-' }}%</div>
+            <div class="ov-value">
+              {{ system.disk ? Math.round(system.disk.percent) : "-" }}%
+            </div>
             <el-progress
               :percentage="system.disk ? Math.round(system.disk.percent) : 0"
               :stroke-width="6"
-              :color="system.disk && system.disk.percent > 85 ? '#e74c3c' : '#2ecc71'"
+              :color="
+                system.disk && system.disk.percent > 85 ? '#e74c3c' : '#2ecc71'
+              "
             />
           </div>
           <div class="overview-item">
-            <div class="ov-label">{{ costPeriod === 'month' ? '本月成本' : '今日成本' }}</div>
-            <div class="ov-value">{{ cost.total_cost != null ? `¥${cost.total_cost}` : '-' }}</div>
-            <div v-if="cost.percentage != null" class="ov-sub">预算 {{ cost.percentage }}%</div>
+            <div class="ov-label">
+              {{ costPeriod === "month" ? "本月成本" : "今日成本" }}
+            </div>
+            <div class="ov-value">
+              {{ cost.total_cost != null ? `¥${cost.total_cost}` : "-" }}
+            </div>
+            <div v-if="cost.percentage != null" class="ov-sub">
+              预算 {{ cost.percentage }}%
+            </div>
             <div v-else class="ov-sub">-</div>
           </div>
         </div>
@@ -75,12 +104,31 @@
             size="small"
             border
           >
-            <el-table-column prop="service" label="服务" width="130" show-overflow-tooltip />
-            <el-table-column prop="endpoint" label="端点" min-width="160" show-overflow-tooltip />
+            <el-table-column
+              prop="service"
+              label="服务"
+              width="130"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="endpoint"
+              label="端点"
+              min-width="160"
+              show-overflow-tooltip
+            />
             <el-table-column prop="total" label="调用数" width="90" />
             <el-table-column label="成功率" width="90">
               <template #default="{ row }">
-                <el-tag :type="row.successRate > 90 ? 'success' : row.successRate > 60 ? 'warning' : 'danger'" size="small">
+                <el-tag
+                  :type="
+                    row.successRate > 90
+                      ? 'success'
+                      : row.successRate > 60
+                        ? 'warning'
+                        : 'danger'
+                  "
+                  size="small"
+                >
                   {{ row.successRate }}%
                 </el-tag>
               </template>
@@ -94,16 +142,29 @@
         <!-- 告警列表 -->
         <div class="section">
           <h4 class="section-title">最近告警</h4>
-          <el-empty v-if="!loading && alerts.length === 0" description="暂无告警" :image-size="60" />
+          <el-empty
+            v-if="!loading && alerts.length === 0"
+            description="暂无告警"
+            :image-size="60"
+          />
           <el-table v-else :data="alerts" size="small" border>
             <el-table-column label="级别" width="100">
               <template #default="{ row }">
-                <el-tag :type="getAlertType(row.level)" size="small">{{ getAlertLevelLabel(row.level) }}</el-tag>
+                <el-tag :type="getAlertType(row.level)" size="small">{{
+                  getAlertLevelLabel(row.level)
+                }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="message" label="消息" min-width="220" show-overflow-tooltip />
+            <el-table-column
+              prop="message"
+              label="消息"
+              min-width="220"
+              show-overflow-tooltip
+            />
             <el-table-column label="时间" width="160">
-              <template #default="{ row }">{{ formatTime(row.created_at || row.timestamp) }}</template>
+              <template #default="{ row }">{{
+                formatTime(row.created_at || row.timestamp)
+              }}</template>
             </el-table-column>
           </el-table>
         </div>
@@ -139,23 +200,37 @@ const serviceRows = computed(() => {
     total: m.total_calls,
     successRate: (m.success_rate * 100).toFixed(1),
     avgDuration: `${(m.average_duration * 1000).toFixed(0)}ms`,
-    totalCost: m.total_cost != null ? `¥${m.total_cost}` : '-',
+    totalCost: m.total_cost != null ? `¥${m.total_cost}` : "-",
   }));
 });
 
 // B-G1：CPU 使用率口径统一走 utils/cpu-metric（唯一格式化入口）——
 // 文字一位小数、进度条只取条宽，不再各自 toFixed/Math.round 造出两个数字。
-const cpuPercentLabel = computed(() => formatCpuPercent(system.value?.cpu?.percent_total));
-const cpuPercentRounded = computed(() => cpuBarPercent(system.value?.cpu?.percent_total));
+const cpuPercentLabel = computed(() =>
+  formatCpuPercent(system.value?.cpu?.percent_total),
+);
+const cpuPercentRounded = computed(() =>
+  cpuBarPercent(system.value?.cpu?.percent_total),
+);
 
 const getAlertType = (level) => {
-  const map = { critical: "danger", warning: "warning", info: "info", error: "danger" };
+  const map = {
+    critical: "danger",
+    warning: "warning",
+    info: "info",
+    error: "danger",
+  };
   return map[String(level).toLowerCase()] || "info";
 };
 
 // B-G1：告警级别中文标签，避免直接渲染英文 level
 const getAlertLevelLabel = (level) => {
-  const map = { critical: "严重", warning: "警告", info: "信息", error: "错误" };
+  const map = {
+    critical: "严重",
+    warning: "警告",
+    info: "信息",
+    error: "错误",
+  };
   return map[String(level).toLowerCase()] || level;
 };
 

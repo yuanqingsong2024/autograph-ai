@@ -25,11 +25,7 @@
           data-testid="field-campaign-name"
         />
       </el-form-item>
-      <el-form-item
-        v-if="isNew"
-        label="品牌档案名"
-        prop="canonical_name"
-      >
+      <el-form-item v-if="isNew" label="品牌档案名" prop="canonical_name">
         <el-input
           v-model="form.canonical_name"
           :maxlength="200"
@@ -58,13 +54,15 @@
       <el-button
         data-testid="brand-drawer-cancel"
         @click="emit('update:open', false)"
-      >取消</el-button>
+        >取消</el-button
+      >
       <el-button
         type="primary"
         :loading="submitting"
         data-testid="brand-drawer-submit"
         @click="submit"
-      >{{ isNew ? "创建" : "保存" }}</el-button>
+        >{{ isNew ? "创建" : "保存" }}</el-button
+      >
     </template>
   </el-dialog>
 </template>
@@ -72,7 +70,11 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage, type FormInstance, type FormRules } from "element-plus";
-import { createBrand, updateBrand, type BrandDetail } from "@/api/modules/geo_trusted";
+import {
+  createBrand,
+  updateBrand,
+  type BrandDetail,
+} from "@/api/modules/geo_trusted";
 import { useAppStore } from "@/stores/app";
 
 const props = defineProps<{
@@ -82,8 +84,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "update:open", value: boolean): void;
-  (e: "saved", detail: BrandDetail): void;
+  "update:open": [value: boolean];
+  saved: [detail: BrandDetail];
 }>();
 
 const appStore = useAppStore();
@@ -93,7 +95,11 @@ const isNew = computed(() => props.brand === null);
 const formRef = ref<FormInstance | null>(null);
 const submitting = ref(false);
 
-const form = reactive<{ campaign_name: string; canonical_name: string; website_url: string }>({
+const form = reactive<{
+  campaign_name: string;
+  canonical_name: string;
+  website_url: string;
+}>({
   campaign_name: "",
   canonical_name: "",
   website_url: "",
@@ -112,8 +118,16 @@ const rules: FormRules = {
   ],
   website_url: [
     {
-      validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
-        if (!value || value.startsWith("http://") || value.startsWith("https://")) {
+      validator: (
+        _rule: unknown,
+        value: string,
+        callback: (_error?: Error) => void,
+      ) => {
+        if (
+          !value ||
+          value.startsWith("http://") ||
+          value.startsWith("https://")
+        ) {
           callback();
           return;
         }

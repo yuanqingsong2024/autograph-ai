@@ -277,8 +277,7 @@ export function trendChangeText(
 // ============================================================================
 
 /** 模型变化标注文案（趋势图相邻 run 换模型时呈现） */
-export const TREND_MODEL_CHANGE_NOTE =
-  "采集模型变化，前后不可直接比较";
+export const TREND_MODEL_CHANGE_NOTE = "采集模型变化，前后不可直接比较";
 
 /** data-testid，供单测定位标注条 */
 export const TREND_MODEL_CHANGE_TESTID = "trend-model-change";

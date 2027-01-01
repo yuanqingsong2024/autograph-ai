@@ -242,7 +242,7 @@ const formatDate = (date) => {
 const handleSelectionChange = (selection) => {
   emit(
     "select",
-    selection.map((item) => item.id),
+    selection.map((item) => item.selectionKey),
   );
 };
 

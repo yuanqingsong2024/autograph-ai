@@ -27,21 +27,29 @@ describe("extractApiErrorMessage（送审 BLOCK 拒绝展示）", () => {
 
   it("有 message 无 error_code → 只展示 message", () => {
     const err = {
-      response: { status: 409, data: { message: "质量门未通过，不能提交审核" } },
+      response: {
+        status: 409,
+        data: { message: "质量门未通过，不能提交审核" },
+      },
     };
     expect(extractApiErrorMessage(err, "提交审核失败")).toBe(
-      "质量门未通过，不能提交审核"
+      "质量门未通过，不能提交审核",
     );
   });
 
   it("无 response 形状 → 回退 Error.message / 兜底文案", () => {
-    expect(extractApiErrorMessage(new Error("Request failed with status code 500"), "提交审核失败")).toBe(
-      "Request failed with status code 500"
-    );
+    expect(
+      extractApiErrorMessage(
+        new Error("Request failed with status code 500"),
+        "提交审核失败",
+      ),
+    ).toBe("Request failed with status code 500");
     expect(extractApiErrorMessage(null, "提交审核失败")).toBe("提交审核失败");
   });
 
   it("网络错误（无 response）→ 回退兜底", () => {
-    expect(extractApiErrorMessage({ code: "ERR_NETWORK" }, "提交审核失败")).toBe("提交审核失败");
+    expect(
+      extractApiErrorMessage({ code: "ERR_NETWORK" }, "提交审核失败"),
+    ).toBe("提交审核失败");
   });
 });

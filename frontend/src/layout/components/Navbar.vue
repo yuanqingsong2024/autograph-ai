@@ -63,7 +63,13 @@
             role="button"
             tabindex="0"
             data-testid="nav-stat-ai-generation"
-            :aria-label="counterAriaLabel('aiGeneration', 'AI生成', userStats.aiGenerationCount)"
+            :aria-label="
+              counterAriaLabel(
+                'aiGeneration',
+                'AI生成',
+                userStats.aiGenerationCount,
+              )
+            "
             @click="goCounter('aiGeneration')"
             @keydown.enter.prevent="goCounter('aiGeneration')"
             @keydown.space.prevent="goCounter('aiGeneration')"
@@ -91,7 +97,9 @@
             role="button"
             tabindex="0"
             data-testid="nav-stat-published"
-            :aria-label="counterAriaLabel('published', '已发布', userStats.publishedCount)"
+            :aria-label="
+              counterAriaLabel('published', '已发布', userStats.publishedCount)
+            "
             @click="goCounter('published')"
             @keydown.enter.prevent="goCounter('published')"
             @keydown.space.prevent="goCounter('published')"
@@ -118,7 +126,9 @@
             role="button"
             tabindex="0"
             data-testid="nav-stat-drafts"
-            :aria-label="counterAriaLabel('drafts', '草稿', userStats.draftCount)"
+            :aria-label="
+              counterAriaLabel('drafts', '草稿', userStats.draftCount)
+            "
             @click="goCounter('drafts')"
             @keydown.enter.prevent="goCounter('drafts')"
             @keydown.space.prevent="goCounter('drafts')"
@@ -277,7 +287,9 @@
             :effect="appStore.isDark ? 'dark' : 'light'"
             :disabled="!isUsernameTruncated"
           >
-            <span class="username">{{ userStore.userInfo.username || "未登录用户" }}</span>
+            <span class="username">{{
+              userStore.userInfo.username || "未登录用户"
+            }}</span>
           </el-tooltip>
           <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
         </div>
@@ -285,7 +297,11 @@
           <el-dropdown-menu class="user-dropdown-menu">
             <!-- 用户身份区：紧凑展示头像与用户名，仅使用已有数据 -->
             <li class="user-menu-header">
-              <el-avatar v-if="userStore.userInfo.avatar" :src="userStore.userInfo.avatar" :size="36" />
+              <el-avatar
+                v-if="userStore.userInfo.avatar"
+                :src="userStore.userInfo.avatar"
+                :size="36"
+              />
               <el-avatar v-else :size="36" class="user-avatar-initials">
                 {{ userInitials }}
               </el-avatar>
@@ -329,7 +345,7 @@ import { formatRelativeTime } from "@/utils";
 import { clearSessionExpired } from "@/utils/auth-expiry";
 import api from "@/api";
 import notificationService from "@/services/NotificationService";
-import { globalThemeSystemManager } from "@/utils/theme-system";
+import { appearance, applyPreferences } from "@/composables/useExperience";
 import {
   Fold,
   Expand,
@@ -342,14 +358,16 @@ import {
   ArrowDown,
   Setting,
   SwitchButton,
-  Document,
   Lightning,
   Upload,
   EditPen,
 } from "@element-plus/icons-vue";
 import { tooltipConfig } from "@/config/tooltips";
 // 注意：本文件是 <script setup>（JS，非 TS），不得写 `type X` 导入或类型注解
-import { resolveCounterTarget, counterAriaLabel } from "@/utils/navbar-counters";
+import {
+  resolveCounterTarget,
+  counterAriaLabel,
+} from "@/utils/navbar-counters";
 // D-S1：全屏状态与切换统一由 composable 管理（含 webkit 前缀与真实状态同步）
 import { useFullscreen } from "@/composables/useFullscreen";
 
@@ -384,9 +402,7 @@ const isUsernameTruncated = ref(false);
 const measureUsernameTruncation = () => {
   nextTick(() => {
     const el = document.querySelector(".user-container .username");
-    isUsernameTruncated.value = !!(
-      el && el.scrollWidth > el.clientWidth + 1
-    );
+    isUsernameTruncated.value = !!(el && el.scrollWidth > el.clientWidth + 1);
   });
 };
 watch(
@@ -600,11 +616,22 @@ const toggleSidebar = () => {
 };
 
 // 切换主题
-const toggleTheme = () => {
-  const currentTheme = globalThemeSystemManager.getCurrentTheme();
-  const newTheme = currentTheme === "light" ? "dark" : "light";
-  globalThemeSystemManager.switchTheme(newTheme);
-  appStore.setTheme(newTheme);
+const themeSaving = ref(false);
+const toggleTheme = async () => {
+  if (themeSaving.value) return;
+  themeSaving.value = true;
+  const theme = appStore.isDark ? "light" : "dark";
+  const owner = userStore.userInfo.id;
+  try {
+    const response = await api.user.updatePreferences({ theme });
+    if (!response?.success) throw new Error();
+    if (owner === userStore.userInfo.id)
+      applyPreferences({ ...appearance.value, theme });
+  } catch {
+    ElMessage.error("未保存主题，请重试");
+  } finally {
+    themeSaving.value = false;
+  }
 };
 
 // 切换全屏（D-S1）：
@@ -652,25 +679,16 @@ const handleNotificationClick = async (notification) => {
 
   // 根据通知类型跳转到相应页面
   switch (notification.type) {
+    case "success":
     case "data_collection_complete":
       router.push({ path: "/creation-center", query: { tab: "collection" } });
       break;
+    case "info":
     case "ai_generation_complete":
       router.push({ path: "/creation-center", query: { tab: "generation" } });
       break;
-    case "content_publish_complete":
-      router.push({ path: "/creation-center", query: { tab: "publishing" } });
-      break;
-    case "system_error":
-      router.push("/messages");
-      break;
-    case "success":
-      router.push({ path: "/creation-center", query: { tab: "collection" } });
-      break;
-    case "info":
-      router.push({ path: "/creation-center", query: { tab: "generation" } });
-      break;
     case "warning":
+    case "content_publish_complete":
       router.push({ path: "/creation-center", query: { tab: "publishing" } });
       break;
     default:
@@ -767,10 +785,10 @@ const goToSettings = () => {
 const handleLogout = async () => {
   try {
     await ElMessageBox.confirm("确定要退出登录吗？", "退出登录确认", {
-        confirmButtonText: "确定",
-        cancelButtonText: "取消",
-        type: "warning",
-      });
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
+    });
 
     // 主动登出 ⇒ 唯一会弹「已退出登录」的路径（notify:true）。
     // 被动清 token（401 会话过期）不弹，见 stores/user.ts logout()。
@@ -792,15 +810,6 @@ const handleLogout = async () => {
   }
 };
 
-// 添加新通知（模拟）
-const addNotification = (notification) => {
-  notifications.value.unshift({
-    id: Date.now(),
-    time: new Date(),
-    ...notification,
-  });
-};
-
 // 组件挂载时获取数据
 onMounted(() => {
   // 获取用户通知
@@ -812,7 +821,7 @@ onMounted(() => {
   // 监听全屏变化事件（由 useFullscreen 内部注册，此处不再重复注册）
 
   // 添加通知服务监听器
-  const notificationListener = (action, notification) => {
+  const notificationListener = (action) => {
     if (
       action === "add" ||
       action === "update" ||
@@ -1057,7 +1066,7 @@ onUnmounted(() => {
   justify-content: center;
   flex-shrink: 0;
 
-    :deep(.el-icon) {
+  :deep(.el-icon) {
     font-size: 13px;
     color: var(--color-white) !important;
   }
@@ -1323,7 +1332,11 @@ onUnmounted(() => {
 }
 
 .user-avatar-initials {
-  background: linear-gradient(135deg, var(--color-primary-500, #667eea), var(--color-secondary-500, #764ba2));
+  background: linear-gradient(
+    135deg,
+    var(--color-primary-500, #667eea),
+    var(--color-secondary-500, #764ba2)
+  );
   color: #ffffff;
   font-weight: 700;
   letter-spacing: 0;

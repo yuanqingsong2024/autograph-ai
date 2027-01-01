@@ -17,7 +17,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /* ---------------------------- 依赖 seam ---------------------------- */
 const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 const { postMock } = vi.hoisted(() => ({ postMock: vi.fn() }));
-const { routeQuery } = vi.hoisted(() => ({ routeQuery: { value: {} as Record<string, string> } }));
+const { routeQuery } = vi.hoisted(() => ({
+  routeQuery: { value: {} as Record<string, string> },
+}));
 const { loginMock, registerMock } = vi.hoisted(() => ({
   loginMock: vi.fn(),
   registerMock: vi.fn(),
@@ -72,7 +74,9 @@ const flush = async () => {
 function findForgotDialog(wrapper: LoginWrapper) {
   return wrapper
     .findAll(".el-dialog-douce")
-    .find((d) => d.findAll('input[placeholder="请输入您的注册邮箱"]').length > 0)!;
+    .find(
+      (d) => d.findAll('input[placeholder="请输入您的注册邮箱"]').length > 0,
+    )!;
 }
 
 type LoginWrapper = VueWrapper<any>;
@@ -85,7 +89,10 @@ const readVm = (wrapper: LoginWrapper) =>
 
 async function openForgot(wrapper: LoginWrapper) {
   // 「忘记密码？」按钮
-  await wrapper.findAll("button").find((b) => b.text().includes("忘记密码"))!.trigger("click");
+  await wrapper
+    .findAll("button")
+    .find((b) => b.text().includes("忘记密码"))!
+    .trigger("click");
   await flush();
   const vm = readVm(wrapper);
   expect(vm.forgotPasswordVisible).toBe(true);
@@ -93,7 +100,10 @@ async function openForgot(wrapper: LoginWrapper) {
 
 async function submitForgot(wrapper: LoginWrapper) {
   const dlg = findForgotDialog(wrapper);
-  await dlg.findAll("button").find((b) => b.text().includes("发送链接"))!.trigger("click");
+  await dlg
+    .findAll("button")
+    .find((b) => b.text().includes("发送链接"))!
+    .trigger("click");
   await flush();
 }
 
@@ -146,7 +156,10 @@ describe("OBS-1 · 忘记密码真实调用后端", () => {
   });
 
   it("源码不再包含旧的 setTimeout 假实现", () => {
-    const src = readFileSync(resolve(__dirname, "../../views/Login.vue"), "utf-8");
+    const src = readFileSync(
+      resolve(__dirname, "../../views/Login.vue"),
+      "utf-8",
+    );
     expect(src).not.toMatch(/notifyOnce\("重置链接已发送"\)/);
     expect(src).toContain("apiConfig.auth.forgotPassword");
   });
@@ -169,15 +182,21 @@ describe("OBS-1 · 重置页 ResetPassword.vue", () => {
     await flush();
     expect(postMock).not.toHaveBeenCalled();
     // 缺 token 走 v-if 分支：显示无效提示、不渲染表单与提交按钮
-    expect(wrapper.find('[data-testid="reset-token-missing"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="reset-token-missing"]').exists()).toBe(
+      true,
+    );
     expect(wrapper.find('[data-testid="reset-submit"]').exists()).toBe(false);
   });
 
   it("两次密码不一致 ⇒ 不提交", async () => {
     routeQuery.value = { token: "abc" };
     const wrapper = await mountReset();
-    await wrapper.find('[data-testid="reset-password-input"]').setValue("NewPass123!");
-    await wrapper.find('[data-testid="reset-confirm-input"]').setValue("Other123!");
+    await wrapper
+      .find('[data-testid="reset-password-input"]')
+      .setValue("NewPass123!");
+    await wrapper
+      .find('[data-testid="reset-confirm-input"]')
+      .setValue("Other123!");
     await wrapper.find('[data-testid="reset-submit"]').trigger("click");
     await flush();
     expect(postMock).not.toHaveBeenCalled();
@@ -187,8 +206,12 @@ describe("OBS-1 · 重置页 ResetPassword.vue", () => {
     routeQuery.value = { token: "valid-token" };
     postMock.mockResolvedValue({ data: { message: "密码重置成功" } });
     const wrapper = await mountReset();
-    await wrapper.find('[data-testid="reset-password-input"]').setValue("NewPass123!");
-    await wrapper.find('[data-testid="reset-confirm-input"]').setValue("NewPass123!");
+    await wrapper
+      .find('[data-testid="reset-password-input"]')
+      .setValue("NewPass123!");
+    await wrapper
+      .find('[data-testid="reset-confirm-input"]')
+      .setValue("NewPass123!");
     await wrapper.find('[data-testid="reset-submit"]').trigger("click");
     await flush();
 
@@ -209,8 +232,12 @@ describe("OBS-1 · 重置页 ResetPassword.vue", () => {
       response: { status: 400, data: { detail: "重置链接已过期，请重新申请" } },
     });
     const wrapper = await mountReset();
-    await wrapper.find('[data-testid="reset-password-input"]').setValue("NewPass123!");
-    await wrapper.find('[data-testid="reset-confirm-input"]').setValue("NewPass123!");
+    await wrapper
+      .find('[data-testid="reset-password-input"]')
+      .setValue("NewPass123!");
+    await wrapper
+      .find('[data-testid="reset-confirm-input"]')
+      .setValue("NewPass123!");
     await wrapper.find('[data-testid="reset-submit"]').trigger("click");
     await flush();
 

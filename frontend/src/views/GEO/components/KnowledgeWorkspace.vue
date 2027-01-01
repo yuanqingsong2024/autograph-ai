@@ -1,5 +1,12 @@
 <template>
   <div class="knowledge-workspace">
+    <DocumentImport
+      v-if="baseId && store.currentCampaignId"
+      :key="baseId"
+      :campaign="store.currentCampaignId"
+      :kb="baseId"
+      @done="reloadDocuments"
+    />
     <el-row :gutter="16">
       <el-col :span="12">
         <el-card shadow="never">
@@ -21,11 +28,16 @@
           <el-table
             :data="filteredEntries"
             highlight-current-row
-            @current-change="selectEntry"
             empty-text="暂无条目"
             size="small"
+            @current-change="selectEntry"
           >
-            <el-table-column prop="title" label="标题" min-width="140" show-overflow-tooltip />
+            <el-table-column
+              prop="title"
+              label="标题"
+              min-width="140"
+              show-overflow-tooltip
+            />
             <el-table-column prop="entry_type" label="类型" width="120">
               <template #default="{ row }">
                 <el-tag :type="entryTypeTag(row.entry_type)" size="small">
@@ -41,7 +53,10 @@
               </template>
             </el-table-column>
           </el-table>
-          <el-empty v-if="filteredEntries.length === 0" description="暂无知识条目" />
+          <el-empty
+            v-if="filteredEntries.length === 0"
+            description="暂无知识条目"
+          />
         </el-card>
       </el-col>
 
@@ -86,7 +101,9 @@
             </el-table-column>
             <el-table-column prop="expires_at" label="到期时间" width="120">
               <template #default="{ row }">
-                <span v-if="row.expires_at">{{ formatDate(row.expires_at) }}</span>
+                <span v-if="row.expires_at">{{
+                  formatDate(row.expires_at)
+                }}</span>
                 <span v-else class="text-muted">长期有效</span>
               </template>
             </el-table-column>
@@ -120,7 +137,9 @@
                   </el-button>
                 </template>
                 <el-button
-                  v-else-if="row.review_status === 'approved' && !row.expires_at"
+                  v-else-if="
+                    row.review_status === 'approved' && !row.expires_at
+                  "
                   link
                   type="warning"
                   size="small"
@@ -143,7 +162,10 @@
     >
       <el-form :model="entryForm" label-width="80px">
         <el-form-item label="条目键" required>
-          <el-input v-model="entryForm.entry_key" placeholder="如 brand_intro" />
+          <el-input
+            v-model="entryForm.entry_key"
+            placeholder="如 brand_intro"
+          />
         </el-form-item>
         <el-form-item label="标题" required>
           <el-input v-model="entryForm.title" placeholder="条目标题" />
@@ -168,7 +190,11 @@
     </el-dialog>
 
     <!-- 新建修订对话框 -->
-    <el-dialog v-model="revisionDialogVisible" title="新建知识修订" width="560px">
+    <el-dialog
+      v-model="revisionDialogVisible"
+      title="新建知识修订"
+      width="560px"
+    >
       <el-form :model="revisionForm" label-width="80px">
         <el-form-item label="正文" required>
           <el-input
@@ -211,7 +237,11 @@
       </el-form>
       <template #footer>
         <el-button @click="revisionDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingRevision" @click="saveRevision">
+        <el-button
+          type="primary"
+          :loading="savingRevision"
+          @click="saveRevision"
+        >
           保存
         </el-button>
       </template>
@@ -227,7 +257,11 @@
       />
       <template #footer>
         <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" :disabled="!rejectReason.trim()" @click="confirmReject">
+        <el-button
+          type="danger"
+          :disabled="!rejectReason.trim()"
+          @click="confirmReject"
+        >
           确认驳回
         </el-button>
       </template>
@@ -246,6 +280,7 @@ import {
   type KnowledgeRevision,
 } from "@/api/modules/geo_trusted";
 
+const emit = defineEmits<{ snapshot: [] }>();
 const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
   brand_fact: "品牌事实",
   product: "产品",
@@ -260,8 +295,13 @@ function entryTypeLabel(t: string): string {
   return ENTRY_TYPE_LABELS[t as EntryType] ?? t;
 }
 
-function entryTypeTag(t: string): "success" | "info" | "warning" | "danger" | "primary" {
-  const map: Record<string, "success" | "info" | "warning" | "danger" | "primary"> = {
+function entryTypeTag(
+  t: string,
+): "success" | "info" | "warning" | "danger" | "primary" {
+  const map: Record<
+    string,
+    "success" | "info" | "warning" | "danger" | "primary"
+  > = {
     brand_fact: "success",
     product: "primary",
     service: "primary",
@@ -325,22 +365,30 @@ const revisionForm = ref({
   source_ids: [] as number[],
 });
 
+import DocumentImport from "./DocumentImport.vue";
+async function reloadDocuments(id: number) {
+  if (baseId.value === id)
+    await Promise.all([store.fetchEntries(id), store.fetchSources(id)]);
+}
 const baseId = computed(() => store.knowledgeBases[0]?.id ?? null);
 
 const filteredEntries = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   if (!q) return store.entries;
   return store.entries.filter(
-    (e) => e.title.toLowerCase().includes(q) || e.entry_key.toLowerCase().includes(q)
+    (e) =>
+      e.title.toLowerCase().includes(q) ||
+      e.entry_key.toLowerCase().includes(q),
   );
 });
 
 const eligibleRevisions = computed(() =>
   revisions.value.filter((r) => {
     const status = r.review_status;
-    const expired = r.expires_at !== null && new Date(r.expires_at as string) <= new Date();
+    const expired =
+      r.expires_at !== null && new Date(r.expires_at as string) <= new Date();
     return status === "approved" && !expired;
-  })
+  }),
 );
 
 function openEntryDialog(): void {
@@ -349,7 +397,12 @@ function openEntryDialog(): void {
 }
 
 function openRevisionDialog(): void {
-  revisionForm.value = { content: "", valid_from: null, expires_at: null, source_ids: [] };
+  revisionForm.value = {
+    content: "",
+    valid_from: null,
+    expires_at: null,
+    source_ids: [],
+  };
   revisionDialogVisible.value = true;
 }
 
@@ -422,9 +475,16 @@ async function submitRevision(row: Record<string, unknown>): Promise<void> {
   }
 }
 
-async function reviewRevision(row: Record<string, unknown>, decision: "approve" | "reject"): Promise<void> {
+async function reviewRevision(
+  row: Record<string, unknown>,
+  decision: "approve" | "reject",
+): Promise<void> {
   try {
-    await geoTrustedApi.reviewRevision(row.id as number, decision, "管理员审核通过");
+    await geoTrustedApi.reviewRevision(
+      row.id as number,
+      decision,
+      "管理员审核通过",
+    );
     ElMessage.success("审核完成");
     await refreshRevisions();
   } catch (err) {
@@ -444,7 +504,7 @@ async function confirmReject(): Promise<void> {
     await geoTrustedApi.reviewRevision(
       rejectTarget.value.id as number,
       "reject",
-      rejectReason.value.trim()
+      rejectReason.value.trim(),
     );
     ElMessage.success("已驳回");
     rejectDialogVisible.value = false;
@@ -471,8 +531,14 @@ async function createSnapshot(): Promise<void> {
     return;
   }
   try {
-    const snapshot = await geoTrustedApi.createSnapshot(baseId.value as number, revisionIds);
-    ElMessage.success(`快照创建成功：${snapshot.snapshot_hash.slice(0, 12)}...`);
+    const snapshot = await geoTrustedApi.createSnapshot(
+      baseId.value as number,
+      revisionIds,
+    );
+    emit("snapshot");
+    ElMessage.success(
+      `快照创建成功：${snapshot.snapshot_hash.slice(0, 12)}...`,
+    );
   } catch (err) {
     ElMessage.error((err as Error).message || "创建快照失败");
   }

@@ -1082,13 +1082,6 @@ const handleViewAllHistory = () => {
 };
 
 /**
- * 显示热门话题
- */
-const handleShowTrending = () => {
-  ElMessage.info("热门话题功能开发中...");
-};
-
-/**
  * 刷新数据
  */
 const refreshData = () => {
@@ -1104,13 +1097,6 @@ const handleOpenSettings = () => {
     path: "/settings",
     query: { section: "data-collection-api" },
   });
-};
-
-/**
- * 显示帮助文档
- */
-const handleShowHelp = () => {
-  ElMessage.info("帮助文档功能开发中...");
 };
 
 // 监听历史记录展开状态，懒加载
