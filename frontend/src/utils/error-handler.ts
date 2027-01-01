@@ -10,18 +10,7 @@ import {
   isSessionExpiredError,
   isUnauthenticatedError,
 } from "@/utils/auth-expiry";
-
-/**
- * 格式化额度重置时间（reset_at）。
- * 后端契约（P2 §四）：甲方案 = 填真实重置时间 ISO 串；未配置时仍可能为空串。
- * 前端安全处理：空串/非法值 → 返回 null 不展示；ISO 串 → 格式化为「M 月 D 日」。
- */
-function formatResetAt(resetAt?: string): string | null {
-  if (!resetAt) return null;
-  const date = new Date(resetAt);
-  if (Number.isNaN(date.getTime())) return null;
-  return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
-}
+import { formatResetAt } from "@/utils/quota-display";
 
 // ==================== 类型定义 ====================
 
@@ -720,7 +709,7 @@ export function showFriendlyError(
     if (planCn) {
       detailParts.push(`当前套餐：${planCn}`);
     }
-    const resetAtText = formatResetAt(quotaData.reset_at);
+    const resetAtText = formatResetAt(quotaData.reset_at, false);
     if (resetAtText) {
       detailParts.push(`额度将于 ${resetAtText} 重置`);
     }
