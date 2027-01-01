@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -52,9 +52,17 @@ def book(body: Booking, db: Session = Depends(get_db)):
 
 
 @router.get("/bookings")
-def recent_bookings(_: dict = Depends(require_admin), db: Session = Depends(get_db)):
-    rows = db.query(DiagnosisBooking).order_by(DiagnosisBooking.created_at.desc()).limit(100)
-    return {"success": True, "data": [
-        {key: getattr(row, key) for key in ("id", "website", "brand", "question", "email", "created_at")}
-        for row in rows
-    ]}
+def recent_bookings(res: Response, _: dict = Depends(require_admin), db: Session = Depends(get_db)):
+    res.headers["Cache-Control"] = "private, no-store"
+    fields = ("id", "website", "brand", "question", "email", "created_at")
+    rows = db.query(*(getattr(DiagnosisBooking, key) for key in fields)).order_by(
+        DiagnosisBooking.created_at.desc(), DiagnosisBooking.id.desc()
+    ).limit(100)
+    data = []
+    for row in rows:
+        lead = dict(row._mapping)
+        # SQLite may return a naive value; booking timestamps are written in UTC.
+        if lead["created_at"].tzinfo is None:
+            lead["created_at"] = lead["created_at"].replace(tzinfo=timezone.utc)
+        data.append(lead)
+    return {"success": True, "data": data}

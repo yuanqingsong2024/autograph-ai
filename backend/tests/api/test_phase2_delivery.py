@@ -9,7 +9,21 @@ INPUT = {"website": "https://brand.example", "brand": "虚构品牌", "question"
 
 
 def test_public_receipt_only_after_write(client, app, monkeypatch):
+    from datetime import datetime, timedelta
+    from unittest.mock import Mock
+
     from backend.middleware.auth_middleware import get_current_user
+    from backend.models.geo_trusted_models import GEOGenerationJob, GEOReportJob, GEOSamplingRun
+    from backend.services.sampling.adapters.generation import ModelManagerGenerationAdapter
+    from backend.services.sampling.adapters.model_api import ModelAPIAdapter
+
+    generate = Mock(side_effect=AssertionError("预约不得触发生成模型"))
+    sample = Mock(side_effect=AssertionError("预约不得触发采样模型"))
+    monkeypatch.setattr(ModelManagerGenerationAdapter, "generate", generate)
+    monkeypatch.setattr(ModelAPIAdapter, "sample", sample)
+    jobs = (GEOGenerationJob, GEOReportJob, GEOSamplingRun)
+    with SessionLocal() as db:
+        before = [db.query(model).count() for model in jobs]
 
     monkeypatch.delitem(app.dependency_overrides, get_current_user)
     first = client.post(URL, json=INPUT)
@@ -17,15 +31,38 @@ def test_public_receipt_only_after_write(client, app, monkeypatch):
     receipt = first.json()["data"]
     assert set(receipt) == {"ticket"}
     assert client.post(URL, json=INPUT).json()["data"] == receipt
+
+    contact_input = {**INPUT, "email": "triage@example.test"}
+    contact = client.post(URL, json=contact_input)
+    assert contact.status_code == 200
+    contact_receipt = contact.json()["data"]
+    assert set(contact_receipt) == {"ticket"} and contact_receipt != receipt
+    assert client.post(URL, json=contact_input).json()["data"] == contact_receipt
+
     with SessionLocal() as db:
         row = db.get(DiagnosisBooking, receipt["ticket"])
         assert row.question == INPUT["question"] and row.email is None
-    assert client.get(URL).status_code in (401, 403)
+        assert [db.query(model).count() for model in jobs] == before
+    generate.assert_not_called()
+    sample.assert_not_called()
+    denied = client.get(URL)
+    assert denied.status_code in (401, 403)
+    assert contact_input["email"] not in denied.text
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: {"role": "user"})
-    assert client.get(URL).status_code == 403
+    denied = client.get(URL)
+    assert denied.status_code == 403 and contact_input["email"] not in denied.text
     monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: {"role": "admin"})
-    lead = next(row for row in client.get(URL).json()["data"] if row["id"] == receipt["ticket"])
-    assert lead["question"] == INPUT["question"] and "fingerprint" not in lead
+    listing = client.get(URL)
+    assert listing.status_code == 200 and "no-store" in listing.headers["Cache-Control"]
+    rows = listing.json()["data"]
+    for ticket, expected in [(receipt["ticket"], None), (contact_receipt["ticket"], contact_input["email"])]:
+        matched = [row for row in rows if row["id"] == ticket]
+        assert len(matched) == 1
+        lead = matched[0]
+        assert set(lead) == {"id", "website", "brand", "question", "email", "created_at"}
+        assert lead["question"] == INPUT["question"] and lead["email"] == expected
+        assert lead["brand"] == INPUT["brand"] and lead["website"].startswith(INPUT["website"])
+        assert datetime.fromisoformat(lead["created_at"]).utcoffset() == timedelta(0)
 
 
 @pytest.mark.parametrize("extra", [{"question": " "}, {"email": "not-an-email"},

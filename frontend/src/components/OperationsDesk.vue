@@ -17,6 +17,7 @@
     :close-on-click-modal="false"
     @closed="reset"
   >
+    <DiagnosisInbox v-if="visible && account.isAdmin && account.isLoggedIn" />
     <p class="muted">
       仅记录人工跟进，不改变任务状态、不重试模型、不发送客户通知。
     </p>
@@ -148,6 +149,7 @@
 </template>
 <script setup lang="ts">
 import { useUserStore } from "@/stores/user";
+import DiagnosisInbox from "@/components/DiagnosisInbox.vue";
 import { ref, computed, watch } from "vue";
 import { request } from "@/api/client";
 import type { BaseResponse } from "@/api/modules/geo_trusted";
