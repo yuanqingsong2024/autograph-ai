@@ -4,7 +4,7 @@
  * 目的：把后端 data.reset_at 渲染成用户可读的「重置时间」，供各页在**按钮旁**
  * 给出 inline 禁用原因（B-S5「额度用尽时按钮旁明示重置时间」/ B-G4「禁用给原因」）。
  *
- * 与 utils/error-handler.ts 里私有的 formatResetAt 的区别：这里带年份。
+ * 按钮旁的日期带年份；错误提示也复用同一个日历日期解析逻辑。
  * 跨年时（如 2026-12 额度在 2027-01-01 重置）只写「1 月 1 日」会让用户以为是本月，
  * 所以这里输出「2027 年 1 月 1 日」。
  *
@@ -24,12 +24,26 @@ export interface QuotaUsageItem {
   reset_at: string;
 }
 
-/** ISO 日期串 → 「YYYY 年 M 月 D 日」；空串/非法值返回 null（不展示） */
-export function formatResetAt(resetAt?: string | null): string | null {
+/**
+ * 后端 YYYY-MM-DD 是额度窗口的日历日期，不是 UTC 午夜时间戳。
+ * 日期串保持原日历日；带时分秒的 ISO 时间戳按浏览器本地时区显示。
+ * 空串/非法值返回 null；错误提示可沿用不带年份的旧文案。
+ */
+export function formatResetAt(
+  resetAt?: string | null,
+  includeYear = true,
+): string | null {
   if (!resetAt) return null;
   const date = new Date(resetAt);
   if (Number.isNaN(date.getTime())) return null;
-  return `${date.getFullYear()} 年 ${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+  const calendarDate = /^\d{4}-\d{2}-\d{2}$/.test(resetAt);
+  // Date 会把 2 月 30 日这样的非法日历日自动进位，不应显示编造的重置日期。
+  if (calendarDate && date.toISOString().slice(0, 10) !== resetAt) return null;
+  const year = calendarDate ? date.getUTCFullYear() : date.getFullYear();
+  const month = (calendarDate ? date.getUTCMonth() : date.getMonth()) + 1;
+  const day = calendarDate ? date.getUTCDate() : date.getDate();
+  const monthDay = `${month} 月 ${day} 日`;
+  return includeYear ? `${year} 年 ${monthDay}` : monthDay;
 }
 
 /** 按 feature 键取单条配额；不存在返回 null */

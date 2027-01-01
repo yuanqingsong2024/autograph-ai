@@ -22,9 +22,21 @@ const exhausted = {
 };
 
 describe("formatResetAt", () => {
-  it("ISO 日期渲染为带年份的中文日期（跨年不歧义）", () => {
+  it("后端日历日期保持日期，不受浏览器时区影响（跨年不歧义）", () => {
     expect(formatResetAt("2027-01-01")).toBe("2027 年 1 月 1 日");
-    expect(formatResetAt("2026-12-31T16:00:00Z")).toBe("2027 年 1 月 1 日");
+    expect(formatResetAt("2028-02-29")).toBe("2028 年 2 月 29 日");
+    expect(formatResetAt("2027-01-01", false)).toBe("1 月 1 日");
+  });
+
+  it("ISO 时间戳按浏览器本地时区显示，而非假定 CI 位于 UTC+8", () => {
+    const timestamp = "2026-12-31T16:00:00Z";
+    const [month, day, year] = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    }).format(new Date(timestamp)).split("/");
+    expect(formatResetAt(timestamp)).toBe(`${year} 年 ${month} 月 ${day} 日`);
+    expect(formatResetAt(timestamp, false)).toBe(`${month} 月 ${day} 日`);
   });
 
   it("空串/非法值返回 null（不展示，也不编造日期）", () => {
@@ -32,6 +44,8 @@ describe("formatResetAt", () => {
     expect(formatResetAt(undefined)).toBeNull();
     expect(formatResetAt(null)).toBeNull();
     expect(formatResetAt("not-a-date")).toBeNull();
+    expect(formatResetAt("2027-02-29")).toBeNull();
+    expect(formatResetAt("2027-02-30")).toBeNull();
   });
 });
 
