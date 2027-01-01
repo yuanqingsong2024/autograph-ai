@@ -92,11 +92,20 @@ async function submit() {
     const result = await request.post<{
       success: boolean;
       data?: { ticket: string };
-    }>("/diagnosis/bookings", { ...form, email: form.email || undefined });
+    }>(
+      "/diagnosis/bookings",
+      { ...form, email: form.email || undefined },
+      { silent: true, privateInput: true },
+    );
     if (!result.success || !result.data?.ticket) throw new Error();
     ticket.value = result.data.ticket;
-  } catch {
-    error.value = "未确认登记成功，请检查官网地址和输入内容后重试。";
+  } catch (cause) {
+    const status = (cause as { response?: { status?: number } })?.response
+      ?.status;
+    error.value =
+      status === 429
+        ? "预约入口暂时达到接收上限，已保留输入，请稍后重试。"
+        : "未确认登记成功，请检查官网地址和输入内容后重试。";
   } finally {
     busy.value = false;
   }

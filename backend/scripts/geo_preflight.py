@@ -8,7 +8,7 @@ import httpx
 from sqlalchemy import inspect, text
 from backend.services.sampling.adapters.local_draft import MODEL, valid_config
 
-EXPECTED_REVISION = "geo_review_o_v1"
+EXPECTED_REVISION = "diagnosis_booking_guard_v1"
 
 
 def check_portal(directory):

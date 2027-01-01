@@ -23,6 +23,18 @@ import { createLogger } from "@/utils/logger";
 
 const log = createLogger("API");
 
+// Opt-in for public forms carrying contact or question text: never log the
+// Axios request configuration/body. Keep only the status for diagnostics.
+function errorForLog(err: unknown): unknown {
+  const error = err as {
+    config?: { privateInput?: boolean };
+    response?: { status?: number };
+  };
+  return error?.config?.privateInput === true
+    ? { status: error.response?.status }
+    : err;
+}
+
 // 全局认证状态管理 — 防止401时重复登出和弹窗
 let isLoggingOut = false;
 let authErrorShown = false;
@@ -61,7 +73,7 @@ function createRequestInterceptor(context: string) {
   const onRequestError = (err: unknown): Promise<never> => {
     const appStore = useAppStore();
     updateGlobalLoading(appStore, -1);
-    log.error(`${context}请求错误:`, err);
+    log.error(`${context}请求错误:`, errorForLog(err));
     return Promise.reject(err);
   };
 
@@ -126,12 +138,12 @@ function createResponseInterceptor(context: string) {
     // 这类请求失败已由调用方在自己的 UI 上给出如实说明，再叠一层全局 Toast 就是噪声。
     // ⛔ 只跳过提示，错误照常 reject，调用方仍能感知失败（不掩盖错误）。
     if ((err as { config?: { silent?: boolean } })?.config?.silent === true) {
-      log.error(`${context}响应错误（静默）:`, err);
+      log.error(`${context}响应错误（静默）:`, errorForLog(err));
       return Promise.reject(err);
     }
 
     showFriendlyError(err as Error, { context, showActions: true });
-    log.error(`${context}响应错误:`, err);
+    log.error(`${context}响应错误:`, errorForLog(err));
     return Promise.reject(err);
   };
 
