@@ -123,6 +123,7 @@ def check_reset_safety(
         "geo_production_k_v1",
         "geo_editor_n_v1",
         "geo_review_o_v1",
+        "diagnosis_booking_guard_v1",
     )
     if "p1b_" not in (alembic_version or "") and alembic_version not in _KNOWN_CHAIN_HEADS:
         raise RuntimeError(

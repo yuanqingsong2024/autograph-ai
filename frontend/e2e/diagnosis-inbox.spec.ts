@@ -18,6 +18,13 @@ test("public synthetic booking appears in authenticated admin operations inbox",
     permissions: ["read", "write"],
   };
   let saved = false;
+  let bookingAttempts = 0;
+  let bookingErrorLoggedContact = false;
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes(booking.email)) {
+      bookingErrorLoggedContact = true;
+    }
+  });
   let requestedWebsite = false;
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
@@ -30,6 +37,14 @@ test("public synthetic booking appears in authenticated admin operations inbox",
     if (path.endsWith("/diagnosis/bookings")) {
       if (route.request().method() === "POST") {
         expect(route.request().postDataJSON()).toEqual(booking);
+        bookingAttempts++;
+        if (bookingAttempts === 1) {
+          return route.fulfill({
+            status: 429,
+            headers: { "Retry-After": "30" },
+            json: { detail: "预约入口暂时达到接收上限" },
+          });
+        }
         saved = true;
         return route.fulfill({ json: { success: true, data: { ticket } } });
       }
@@ -78,6 +93,19 @@ test("public synthetic booking appears in authenticated admin operations inbox",
   await page.getByRole("textbox", { name: "联系邮箱" }).fill(booking.email);
   await page.getByRole("button", { name: "提交诊断预约" }).click();
   await expect(
+    page.getByRole("alert").filter({ hasText: "接收上限" }),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "官网" })).toHaveValue(
+    booking.website,
+  );
+  await expect(page.getByRole("textbox", { name: "采购问题" })).toHaveValue(
+    booking.question,
+  );
+  expect(bookingAttempts).toBe(1);
+  expect(bookingErrorLoggedContact).toBe(false);
+  await expect(page.getByTestId("upgrade-link")).toHaveCount(0);
+  await page.getByRole("button", { name: "提交诊断预约" }).click();
+  await expect(
     page.getByRole("status").filter({ hasText: ticket }),
   ).toContainText(ticket);
 
@@ -99,5 +127,6 @@ test("public synthetic booking appears in authenticated admin operations inbox",
     booking.email,
   );
   expect(saved).toBe(true);
+  expect(bookingAttempts).toBe(2);
   expect(requestedWebsite).toBe(false);
 });

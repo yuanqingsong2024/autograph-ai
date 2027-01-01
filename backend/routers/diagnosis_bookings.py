@@ -1,17 +1,15 @@
 """公开诊断预约：只收集线索，不请求用户填写的站点。"""
-import hashlib
-import json
-from datetime import datetime, timezone
-from uuid import uuid4
+from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.core.database import get_db
 from backend.middleware.auth_middleware import require_admin
 from backend.models.delivery_models import DiagnosisBooking
+from backend.services.diagnosis_booking_guard import BookingGuardUnavailable, BookingLimited, save_booking
 
 router = APIRouter(prefix="/api/v1/diagnosis", tags=["诊断预约"])
 
@@ -34,20 +32,17 @@ class Booking(BaseModel):
 
 @router.post("/bookings")
 def book(body: Booking, db: Session = Depends(get_db)):
-    now = datetime.now(timezone.utc)
-    values = body.model_dump(mode="json")
-    key = json.dumps([now.date().isoformat(), values], sort_keys=True)
-    fingerprint = hashlib.sha256(key.encode()).hexdigest()
-    ticket = uuid4().hex
-    db.add(DiagnosisBooking(id=ticket, fingerprint=fingerprint, created_at=now, **values))
     try:
-        db.commit()
-    except IntegrityError:
+        ticket = save_booking(db, body.model_dump(mode="json"))
+    except BookingLimited as exc:
         db.rollback()
-        existing = db.query(DiagnosisBooking.id).filter_by(fingerprint=fingerprint).scalar()
-        if not existing:
-            raise HTTPException(503, "暂时无法保存预约")
-        ticket = existing
+        raise HTTPException(
+            status_code=429, detail="预约入口暂时达到接收上限，请稍后重试",
+            headers={"Retry-After": str(exc.retry_after), "Cache-Control": "no-store"},
+        ) from None
+    except (BookingGuardUnavailable, SQLAlchemyError):
+        db.rollback()
+        raise HTTPException(503, "暂时无法保存预约，请稍后重试") from None
     return {"success": True, "data": {"ticket": ticket}}
 
 

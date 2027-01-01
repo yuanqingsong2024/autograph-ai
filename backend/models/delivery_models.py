@@ -55,6 +55,23 @@ class DiagnosisBooking(Base):
     created_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class DiagnosisBookingGuard(Base):
+    """One aggregate admission row, containing no caller identity or request content."""
+    __tablename__ = "diagnosis_booking_guard"
+    id = Column(Integer, primary_key=True)
+    minute_window = Column(BigInteger, nullable=False)
+    minute_count = Column(Integer, nullable=False)
+    day_window = Column(BigInteger, nullable=False)
+    day_count = Column(Integer, nullable=False)
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_diagnosis_guard_singleton"),
+        CheckConstraint(
+            "minute_window >= 0 AND minute_count >= 0 AND day_window >= 0 AND day_count >= 0",
+            name="ck_diagnosis_guard_nonnegative",
+        ),
+    )
+
+
 class ProductFeedback(Base):
     __tablename__ = "product_feedback"
     id = Column(Integer, primary_key=True)

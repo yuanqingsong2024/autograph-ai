@@ -215,13 +215,13 @@ def test_archive_read_only_guards(monkeypatch, tmp_path):
         "PGUSER": "test",
         "PGDATABASE": "source",
     }
-    proc = Mock(return_value="geo_review_o_v1|0|0|3\n")
+    proc = Mock(return_value="diagnosis_booking_guard_v1|0|0|3\n")
     monkeypatch.setattr(geo_backup.subprocess, "check_output", proc)
     with pytest.raises(ValueError):
         geo_backup.check_restored("source", env)
     assert geo_backup.check_restored("geo_restore_clean", env) == 3
     assert "read_only=on" in proc.call_args.kwargs["env"]["PGOPTIONS"]
-    proc.return_value = "geo_review_o_v1|1|0|0\n"
+    proc.return_value = "diagnosis_booking_guard_v1|1|0|0\n"
     with pytest.raises(RuntimeError):
         geo_backup.check_restored("geo_restore_bad", env)
 

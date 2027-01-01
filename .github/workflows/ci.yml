@@ -244,6 +244,7 @@ jobs:
             tests/integration/test_pgwrite_retain_tz.py
             tests/integration/test_qmark_literal_conversion.py
             tests/api/test_be5_pg_boolean_dialect.py
+            tests/api/test_diagnosis_booking_guard.py
           )
           found=()
           for f in "${candidates[@]}"; do
